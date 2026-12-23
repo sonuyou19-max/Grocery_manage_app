@@ -170,6 +170,12 @@ export async function hydrateCategoryCache(): Promise<void> {
   }
 }
 
+/** Sign-out. In memory too, or the next word learned would write it all back. */
+export function forgetCategories(): void {
+  learned = {};
+  AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+}
+
 /** Remember a resolved category so future adds skip both keywords and AI. */
 export async function learnCategory(name: string, category: ItemCategory): Promise<void> {
   learned[norm(name)] = category;

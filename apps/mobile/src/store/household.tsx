@@ -598,6 +598,13 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
     void refresh();
   }, [refresh]);
 
+  // Signing out took this phone's address off the server, so signing in puts it
+  // back. Never asks: that happens where the question makes sense, below.
+  const reachable = user != null && households.length > 0;
+  useEffect(() => {
+    if (reachable) void registerForPush(language, { ask: false });
+  }, [reachable, language]);
+
   /**
    * The active household: the stored choice when it still resolves, otherwise
    * the first one. Falling back matters — the stored id goes stale whenever the

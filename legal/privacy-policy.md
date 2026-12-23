@@ -30,7 +30,7 @@ Everything in a household can be seen and changed by all of its members.
 
 ## Technical data
 
-- A session token that keeps you signed in.
+- A session token that keeps you signed in. Signing out removes it, and your household's lists, from the phone.
 - A daily count of how often AI features were used, per account, or per internet address (IP address) if you are not signed in. It stops abuse and runaway costs.
 - Crash reports, if they are switched on. They name the screen you were on, never the contents of your lists or receipts.
 - Short-lived server logs at our hosting provider, which include internet addresses.
@@ -52,7 +52,7 @@ Anthropic does not use this data to train its models. Words the AI has sorted ar
 
 ## The camera, and your store cards
 
-If you add supermarket loyalty cards, the card number and its shop are stored **only on your phone**. They are never sent to us or to anyone else, and are not shared with your household. Cards are kept separately for each signed-in account on the phone. Deleting a card, or deleting your account, removes them.
+If you add supermarket loyalty cards, the card number and its shop are stored **only on your phone**. They are never sent to us or to anyone else, and are not shared with your household. Cards are kept separately for each signed-in account on the phone. They stay on the phone when you sign out, hidden until the same account signs in again. Deleting a card, or deleting your account, removes them.
 
 For a store card, the camera or the picture you choose is used only to read the barcode, on the phone; no photo is stored or uploaded. For a receipt, the photo is uploaded to be read, as described above.
 

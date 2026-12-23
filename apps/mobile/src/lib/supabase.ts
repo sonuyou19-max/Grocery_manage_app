@@ -84,6 +84,25 @@ export async function readExpiredSession(): Promise<Session | null> {
 }
 
 /**
+ * End the login on this phone, whatever the network says.
+ *
+ * The client's own sign-out first renews a login that has run out, and gives up
+ * after half a minute without signal WITHOUT signing out. By then this phone's
+ * copy of the lists is already cleared, so the person would still be signed in,
+ * to nothing. The server is asked for a moment; the phone does not depend on it.
+ */
+export async function endLogin(): Promise<void> {
+  const error = await Promise.race([
+    supabase.auth.signOut().then((r) => r.error, (e: unknown) => e),
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 5000)),
+  ]);
+  if (!error) return;
+  await AsyncStorage.multiRemove(
+    ['', '-user', '-code-verifier'].map((end) => SESSION_KEY + end),
+  ).catch(() => {});
+}
+
+/**
  * Headers for a call to an AI edge function.
  *
  * Sends the signed-in user's access token rather than the anon key, so the

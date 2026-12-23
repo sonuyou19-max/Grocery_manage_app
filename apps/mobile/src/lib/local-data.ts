@@ -1,7 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { forgetCategories } from '@/lib/categorize';
 import { forgetAllHomeLists } from '@/lib/item-home-list';
+import { forgetLexicon } from '@/lib/item-lexicon';
+import { forgetItemDetails } from '@/lib/item-memory';
 import { clearOutbox } from '@/lib/outbox';
+import { forgetStorePrefs } from '@/lib/store-prefs';
+import { forgetSwaps } from '@/lib/swaps';
 
 /**
  * Clearing the account's data off the device.
@@ -30,30 +35,42 @@ import { clearOutbox } from '@/lib/outbox';
  * What is NOT cleared, and why
  * ---------------------------------------------------------------------------
  *
- * Only account data goes. What stays is the device's own quality-of-life:
- * remembered quantities and shops per item, the emoji/category caches, the
- * shared lexicon, locale, onboarding flags. None of that describes what you
- * bought — it describes how the app should behave — and wiping it would make
- * the free tier worse for no privacy gain, since the shared lexicon is public
- * by construction and the rest is a handful of preferences.
+ * All of the above rests on "the data is safe in the cloud", and there it is
+ * not always true. Somebody signed in without a household has lists that exist
+ * on this phone and nowhere else, and so has somebody who made lists as a guest
+ * and then joined a household that already had its own. Clearing those is not
+ * tidying up, it is deleting the only copy, and the dialog said they would
+ * stay. So a list goes when the cloud has it, and stays when it does not.
  *
- * Loyalty cards are handled separately, keyed per user (lib/loyalty-cards.ts).
+ * Names somebody typed go with the lists: remembered units, corrected
+ * categories, their own shops, alternatives they looked up. They used to stay,
+ * as "how the app should behave", but the file is a list of what a household
+ * buys. Locale, onboarding flags and the public word list say nothing about
+ * anybody.
+ *
+ * Loyalty cards stay too, out of sight until the same account signs in again:
+ * they are on this phone only (lib/loyalty-cards.ts).
  */
 
+/** The phone's own lists and purchases. Whether they go: see `onlyHere`. */
+const LISTS_KEY = 'korb.lists.v2';
+const PURCHASES_KEY = 'korb.purchaseLog.v1';
+/** Ids of the lists that were carried into a household. */
+const LISTS_UPLOADED_KEY = 'korb.lists.uploaded.v1';
+const PURCHASES_MIGRATED_KEY = 'korb.purchaseLog.migrated.v1';
+const ACTIVE_HOUSEHOLD_KEY = 'korb.activeHousehold.v1';
+const ROSTER_KEY = 'korb.roster.v1';
+
 /**
- * Everything that describes what this account bought, or which household it was
- * looking at. The first two are the guest-mode copies; the rest are
- * household-scoped and become meaningless — or worse, misleading — the moment
- * the account they belong to is gone.
+ * Household-scoped, and meaningless — or worse, misleading — the moment the
+ * account they belong to is gone.
  */
 const LOCAL_DATA_KEYS = [
-  'korb.lists.v2',
-  'korb.purchaseLog.v1',
   // Which household was selected. Left behind, it points at a household the
   // next person to sign in on this device has no business being switched into.
-  'korb.activeHousehold.v1',
+  ACTIVE_HOUSEHOLD_KEY,
   // The households themselves, with the names of everyone in them.
-  'korb.roster.v1',
+  ROSTER_KEY,
   // A cached paragraph of prose ABOUT the household's shopping week.
   // Both versions: sign-out must not leave the previous account's recap behind,
   // and a device that has not yet been through a v2 write still holds the v1
@@ -71,7 +88,11 @@ const LOCAL_DATA_KEYS = [
  * flags still said "migrated", signing up again would strand that month
  * permanently — the migrations check the flag before they check anything else.
  */
-const MIGRATION_FLAG_KEYS = ['korb.lists.migrated.v1', 'korb.purchaseLog.migrated.v1'];
+const MIGRATION_FLAG_KEYS = [
+  'korb.lists.migrated.v1',
+  LISTS_UPLOADED_KEY,
+  PURCHASES_MIGRATED_KEY,
+];
 
 /**
  * Cached copies of cloud data, keyed by household id.
@@ -86,30 +107,89 @@ const CLOUD_CACHE_PREFIXES = [
   'korb.purchaseLog.cloud.',
 ];
 
+const LIST_CACHE_PREFIX = 'korb.lists.cloud.';
+
+const readJson = async <T>(key: string, fallback: T): Promise<T> => {
+  try {
+    return (JSON.parse((await AsyncStorage.getItem(key)) ?? 'null') as T | null) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+/** Does this account keep its lists in a household, or only on this phone? */
+export async function hasHousehold(): Promise<boolean> {
+  if (await AsyncStorage.getItem(ACTIVE_HOUSEHOLD_KEY)) return true;
+  const roster = await readJson<{ households?: unknown[] }>(ROSTER_KEY, {});
+  return (roster.households?.length ?? 0) > 0;
+}
+
 /**
- * Remove every trace of the signed-out account's shopping from this device.
+ * The lists that would be gone for good.
+ *
+ * Known to be in the cloud: the ones recorded when they were uploaded, and the
+ * ones the saved copy of a household contains. An uploaded list keeps its id,
+ * which is what makes the second half work on phones that uploaded theirs
+ * before the first was recorded.
+ */
+async function onlyHere(caches: readonly string[]): Promise<{ id: string }[]> {
+  const inCloud = new Set(await readJson<string[]>(LISTS_UPLOADED_KEY, []));
+  for (const key of caches) {
+    for (const l of await readJson<{ id: string }[]>(key, [])) inCloud.add(l.id);
+  }
+  const mine = await readJson<{ id: string }[]>(LISTS_KEY, []);
+  return mine.filter((l) => !inCloud.has(l.id));
+}
+
+/**
+ * Remove the signed-out account's shopping from this device.
+ *
+ * `everything` is for a deleted account, where nothing may stay, wherever else
+ * it does or does not exist.
  *
  * Best-effort and never throws: sign-out must complete even if storage is
  * misbehaving, because a user who cannot sign out is worse off than one whose
  * cache lingered. The session is dropped either way, so nothing is reachable
  * through the app in the meantime.
  */
-export async function clearAccountDataFromDevice(): Promise<void> {
+export async function clearAccountDataFromDevice({ everything = false } = {}): Promise<void> {
   try {
     const all = await AsyncStorage.getAllKeys();
+    const synced = await hasHousehold();
     const cloudCaches = all.filter((k) => CLOUD_CACHE_PREFIXES.some((p) => k.startsWith(p)));
+
+    // Without a household the phone is where everything lives, so all of it is
+    // the only copy: lists, purchases, and what was learned from typing them.
+    if (synced && !everything) {
+      const keep = await onlyHere(cloudCaches.filter((k) => k.startsWith(LIST_CACHE_PREFIX)));
+      if (keep.length > 0) await AsyncStorage.setItem(LISTS_KEY, JSON.stringify(keep));
+      else await AsyncStorage.removeItem(LISTS_KEY);
+      if ((await AsyncStorage.getItem(PURCHASES_MIGRATED_KEY)) === '1') {
+        await AsyncStorage.removeItem(PURCHASES_KEY);
+      }
+    } else if (everything) {
+      await AsyncStorage.multiRemove([LISTS_KEY, PURCHASES_KEY]);
+    }
+
     await AsyncStorage.multiRemove([
       ...LOCAL_DATA_KEYS,
       ...MIGRATION_FLAG_KEYS,
       ...cloudCaches,
     ]);
     // Unsent changes name what somebody bought. Held in memory too, like the
-    // next one, so the module clears itself.
+    // ones after it, so each module clears itself: with only the file gone, the
+    // next write would put everything back.
     await clearOutbox();
-    // Not a plain key removal: this module holds the whole map in memory, so
-    // deleting the file alone would let the next write put it back. It owns
-    // both halves of its own reset.
     forgetAllHomeLists();
+    if (synced || everything) {
+      // The household's member list has the name too, and brings it back.
+      await AsyncStorage.multiRemove(all.filter((k) => k.startsWith('korb.profileName.')));
+      forgetCategories();
+      forgetItemDetails();
+      forgetSwaps();
+      forgetStorePrefs();
+      await forgetLexicon();
+    }
   } catch {
     // See above.
   }

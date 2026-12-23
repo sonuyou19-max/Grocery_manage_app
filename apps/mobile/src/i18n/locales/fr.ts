@@ -183,7 +183,8 @@ const fr = {
     householdNamePlaceholder: 'Nom du foyer',
     saving: 'Enregistrement…',
     renameFailTitle: 'Renommage impossible',
-    signOutMessage: 'Tes listes locales restent sur cet appareil.',
+    signOutMessage: 'Tes listes sont enregistrées dans ton compte et reviendront à ta prochaine connexion. Ce téléphone les oublie.',
+    signOutMessagePhoneOnly: 'Tes listes n’existent que sur ce téléphone. Elles y restent après la déconnexion.',
     deleteFailTitle: 'Suppression impossible',
     deleteAccountTitle: 'Supprimer le compte ?',
     deleteDetailOwner:

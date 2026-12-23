@@ -310,6 +310,12 @@ function persist(): void {
   AsyncStorage.setItem(CACHE_KEY, JSON.stringify(flat)).catch(() => {});
 }
 
+/** Sign-out. The keys are the names of things somebody looked at. */
+export function forgetSwaps(): void {
+  memory.clear();
+  AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+}
+
 /** What the device already knows, or undefined. Synchronous, for render. */
 export function cachedSwaps(name: string, locale: string): Swaps | undefined {
   return memory.get(cacheKey(name, locale));

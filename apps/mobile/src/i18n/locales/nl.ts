@@ -183,7 +183,8 @@ const nl = {
     householdNamePlaceholder: 'Naam huishouden',
     saving: 'Opslaan…',
     renameFailTitle: 'Hernoemen mislukt',
-    signOutMessage: 'Je lokale lijsten blijven op dit toestel staan.',
+    signOutMessage: 'Je lijsten zijn opgeslagen in je account en komen terug als je weer inlogt. Deze telefoon vergeet ze.',
+    signOutMessagePhoneOnly: 'Je lijsten staan alleen op deze telefoon. Ze blijven hier als je uitlogt.',
     deleteFailTitle: 'Verwijderen mislukt',
     deleteAccountTitle: 'Account verwijderen?',
     deleteDetailOwner:

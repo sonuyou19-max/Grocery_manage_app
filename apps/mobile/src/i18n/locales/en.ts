@@ -192,7 +192,8 @@ const en = {
     householdNamePlaceholder: 'Household name',
     saving: 'Saving…',
     renameFailTitle: 'Couldn’t rename',
-    signOutMessage: 'Your local lists stay on this device.',
+    signOutMessage: 'Your lists are saved to your account and come back when you sign in again. This phone forgets them.',
+    signOutMessagePhoneOnly: 'Your lists are only on this phone. They stay here after you sign out.',
     deleteFailTitle: 'Couldn’t delete',
     deleteAccountTitle: 'Delete account?',
     deleteDetailOwner:

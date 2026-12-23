@@ -73,6 +73,12 @@ export function rememberItemDetails(name: string, usual: Partial<ItemUsual>): vo
   });
 }
 
+/** Sign-out. In memory too, or the next item saved would write it all back. */
+export function forgetItemDetails(): void {
+  memory = {};
+  AsyncStorage.removeItem(CACHE_KEY).catch(() => {});
+}
+
 /** Recall the remembered usuals for an item name, or null if never seen. */
 export function recallItemDetails(name: string): ItemUsual | null {
   return memory[normalizeKey(name)] ?? null;

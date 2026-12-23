@@ -1,6 +1,7 @@
 import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -11,8 +12,10 @@ import {
 import { wipeLoyaltyCards } from '@/lib/loyalty-cards';
 import { clearAccountDataFromDevice } from '@/lib/local-data';
 import { forgetProfileName } from '@/lib/profile-name';
+import { syncLexicon } from '@/lib/item-lexicon';
 import { flushOutbox, setOutboxOwner } from '@/lib/outbox';
-import { expectSignedIn, readExpiredSession, supabase } from '@/lib/supabase';
+import { forgetPushToken } from '@/lib/push';
+import { endLogin, expectSignedIn, readExpiredSession, supabase } from '@/lib/supabase';
 import { useT } from '@/store/locale';
 
 /**
@@ -26,6 +29,8 @@ import { useT } from '@/store/locale';
  */
 
 interface AuthContext {
+  /** Goes up when the phone's own data was erased, so its stores start over. */
+  wipes: number;
   session: Session | null;
   user: User | null;
   initializing: boolean;
@@ -63,19 +68,21 @@ function cleanError(raw: unknown, fallback: string, t: TFn): string {
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const [wipes, setWipes] = useState(0);
   const t = useT();
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
 
+  // One door in, so the outbox and the database client always hear about a
+  // change of user before anything on screen can act on it.
+  const apply = useCallback((next: Session | null) => {
+    setOutboxOwner(next?.user.id ?? null);
+    expectSignedIn(next != null);
+    setSession(next);
+  }, []);
+
   useEffect(() => {
     let answered = false;
-    // One door in, so the outbox and the database client always hear about a
-    // change of user before anything on screen can act on it.
-    const apply = (next: Session | null) => {
-      setOutboxOwner(next?.user.id ?? null);
-      expectSignedIn(next != null);
-      setSession(next);
-    };
 
     // A login that has run out: show the app as this person straight away and
     // let the renewal below happen in its own time. See readExpiredSession.
@@ -118,11 +125,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
 
     return () => sub.subscription.unsubscribe();
-  }, []);
+  }, [apply]);
 
   const value = useMemo<AuthContext>(
     () => ({
       session,
+      wipes,
       user: session?.user ?? null,
       initializing,
       sendCode: async (email) => {
@@ -197,10 +205,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // at which point a fresh fetch replaces it anyway.
         //
         // Before either: whatever is still waiting gets one short chance to be
-        // sent, because without the login it never can be.
-        await flushOutbox(4000);
+        // sent, because without the login it never can be. The same goes for
+        // telling the server that this phone is no longer theirs to notify.
+        await Promise.all([flushOutbox(4000), forgetPushToken(4000)]);
         await clearAccountDataFromDevice();
-        await supabase.auth.signOut();
+        await endLogin();
+        apply(null);
+        void syncLexicon();
       },
       deleteAccount: async () => {
         // Grab the id before anything signs us out — it's the key the local
@@ -214,18 +225,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
           // can't reach them — clear them here or they'd outlive the account.
           await wipeLoyaltyCards(deletedUserId);
           if (deletedUserId) await forgetProfileName(deletedUserId);
-          // The account is gone; drop the now-invalid session locally.
-          await supabase.auth.signOut();
           // The server rows are deleted, so a lingering cache would be a copy
-          // of exactly the data they asked to have destroyed.
-          await clearAccountDataFromDevice();
+          // of exactly the data they asked to have destroyed. Before the login
+          // goes, for the reason given in signOut.
+          await clearAccountDataFromDevice({ everything: true });
+          // Without a household the lists are also in memory, in a store that
+          // would write them back with the next change. This starts it afresh.
+          setWipes((n) => n + 1);
+          // The account is gone; drop the now-invalid session locally.
+          await endLogin();
+          apply(null);
           return {};
         } catch (e) {
           return { error: cleanError(e, t('authError.network'), t) };
         }
       },
     }),
-    [session, initializing, t],
+    [session, initializing, wipes, apply, t],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

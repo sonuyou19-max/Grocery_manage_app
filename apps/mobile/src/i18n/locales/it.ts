@@ -183,7 +183,8 @@ const it = {
     householdNamePlaceholder: 'Nome della famiglia',
     saving: 'Salvataggio…',
     renameFailTitle: 'Impossibile rinominare',
-    signOutMessage: 'Le tue liste locali restano su questo dispositivo.',
+    signOutMessage: 'Le tue liste sono salvate nel tuo account e tornano quando accedi di nuovo. Questo telefono le dimentica.',
+    signOutMessagePhoneOnly: 'Le tue liste sono solo su questo telefono. Restano qui anche dopo l’uscita.',
     deleteFailTitle: 'Impossibile eliminare',
     deleteAccountTitle: 'Eliminare l’account?',
     deleteDetailOwner:

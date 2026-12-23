@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -105,7 +107,9 @@ function notifications(): PushModule | null {
  * `language` travels with the token because the message is composed on the
  * server long after this app has closed. See device_tokens.language.
  */
-export async function registerForPush(language: string): Promise<void> {
+export async function registerForPush(language: string, { ask = true } = {}): Promise<void> {
+  // Merely loading the module prints a warning in Expo Go, on every start.
+  if (!ask && isRunningInExpoGo()) return;
   const Notifications = notifications();
   // An older binary, running a newer bundle. Everything else in this update
   // works; this one thing waits for a build.
@@ -131,7 +135,7 @@ export async function registerForPush(language: string): Promise<void> {
      * looks like a bug when you are watching for the prompt.
      */
     let granted = existing.granted;
-    if (!granted && existing.canAskAgain) {
+    if (!granted && ask && existing.canAskAgain) {
       const asked = await Notifications.requestPermissionsAsync();
       granted = asked.granted;
     }
@@ -177,6 +181,8 @@ export async function registerForPush(language: string): Promise<void> {
       p_language: language,
     });
     reportWriteFailure('device_tokens.register', error);
+    // Kept for sign-out, which has to name it and may have no signal to ask.
+    if (!error) await AsyncStorage.setItem(TOKEN_KEY, token);
   } catch {
     /*
      * Swallowed on purpose, and this is the one catch in the app that reports
@@ -185,6 +191,31 @@ export async function registerForPush(language: string): Promise<void> {
      * which are the normal state of a development machine, and reporting them
      * would bury the real failures in noise.
      */
+  }
+}
+
+/** This phone's push address, as last given to the server. */
+const TOKEN_KEY = 'korb.pushToken.v1';
+
+/**
+ * Sign-out: stop telling this phone about a household it no longer shows.
+ *
+ * The address used to stay on the server, so whoever held the phone next went
+ * on reading "Alex wants to join Home". When the server cannot be told, the
+ * phone stops listening instead; signing in again gets a new address.
+ */
+export async function forgetPushToken(ms: number): Promise<void> {
+  try {
+    const token = await AsyncStorage.getItem(TOKEN_KEY);
+    if (!token) return;
+    await AsyncStorage.removeItem(TOKEN_KEY);
+    const told = await Promise.race([
+      supabase.rpc('forget_device_token', { p_token: token }).then((r) => !r.error),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms)),
+    ]);
+    if (!told) await notifications()?.unregisterForNotificationsAsync();
+  } catch {
+    // Signing out matters more than this does.
   }
 }
 

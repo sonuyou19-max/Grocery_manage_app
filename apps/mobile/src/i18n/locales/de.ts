@@ -183,7 +183,8 @@ const de = {
     householdNamePlaceholder: 'Name des Haushalts',
     saving: 'Wird gespeichert…',
     renameFailTitle: 'Umbenennen fehlgeschlagen',
-    signOutMessage: 'Deine lokalen Listen bleiben auf diesem Gerät.',
+    signOutMessage: 'Deine Listen sind in deinem Konto gespeichert und kommen zurück, wenn du dich wieder anmeldest. Dieses Handy vergisst sie.',
+    signOutMessagePhoneOnly: 'Deine Listen gibt es nur auf diesem Handy. Sie bleiben hier, wenn du dich abmeldest.',
     deleteFailTitle: 'Löschen fehlgeschlagen',
     deleteAccountTitle: 'Konto löschen?',
     deleteDetailOwner:

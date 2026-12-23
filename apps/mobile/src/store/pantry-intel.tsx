@@ -420,7 +420,7 @@ export const PantryIntelCtx = createContext<PantryIntelContext | null>(null);
 // ---------------------------------------------------------------------------
 
 export function PantryIntelProvider({ children }: PropsWithChildren) {
-  const { user } = useAuth();
+  const { user, wipes } = useAuth();
   const { household } = useHousehold();
 
   if (user && household) {
@@ -430,7 +430,7 @@ export function PantryIntelProvider({ children }: PropsWithChildren) {
       </CloudPantryIntelProvider>
     );
   }
-  return <LocalPantryIntelProvider>{children}</LocalPantryIntelProvider>;
+  return <LocalPantryIntelProvider key={`local-${wipes}`}>{children}</LocalPantryIntelProvider>;
 }
 
 // ---------------------------------------------------------------------------

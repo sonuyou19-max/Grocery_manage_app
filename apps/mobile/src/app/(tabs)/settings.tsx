@@ -87,7 +87,9 @@ function Settings() {
   const confirmSignOut = () =>
     Alert.alert(
       t('settings.signOut'),
-      outboxStatus().count > 0 ? t('sync.signOutWarning') : t('settings.signOutMessage'),
+      outboxStatus().count > 0
+        ? t('sync.signOutWarning')
+        : t(households.length > 0 ? 'settings.signOutMessage' : 'settings.signOutMessagePhoneOnly'),
       [
         { text: t('common.cancel'), style: 'cancel' },
         { text: t('settings.signOut'), style: 'destructive', onPress: () => void signOut() },

@@ -338,6 +338,20 @@ export async function syncLexicon(): Promise<void> {
   }
 }
 
+/**
+ * Sign-out. The public word list and the words this person typed first share
+ * one file, and nothing marks which is which, so all of it goes and the public
+ * part is fetched again by the caller, once the login is gone. Until then the
+ * built-in tables answer.
+ */
+export async function forgetLexicon(): Promise<void> {
+  if (saveTimer) clearTimeout(saveTimer);
+  entries = new Map();
+  cursor = null;
+  changed();
+  await AsyncStorage.multiRemove([CACHE_KEY, CURSOR_KEY]).catch(() => {});
+}
+
 /** Test seam: reset module state between check runs. */
 export function __resetLexicon(): void {
   entries = new Map();

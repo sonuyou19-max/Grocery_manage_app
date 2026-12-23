@@ -183,7 +183,8 @@ const es = {
     householdNamePlaceholder: 'Nombre del hogar',
     saving: 'Guardando…',
     renameFailTitle: 'No se pudo renombrar',
-    signOutMessage: 'Tus listas locales se quedan en este dispositivo.',
+    signOutMessage: 'Tus listas están guardadas en tu cuenta y vuelven cuando inicies sesión de nuevo. Este teléfono las olvida.',
+    signOutMessagePhoneOnly: 'Tus listas solo están en este teléfono. Se quedan aquí al cerrar sesión.',
     deleteFailTitle: 'No se pudo eliminar',
     deleteAccountTitle: '¿Eliminar la cuenta?',
     deleteDetailOwner:

@@ -322,7 +322,7 @@ const newItem = (name: string, category: ItemCategory, opts: Partial<Item> = {})
 // ---------------------------------------------------------------------------
 
 export function GroceriesProvider({ children }: PropsWithChildren) {
-  const { user } = useAuth();
+  const { user, wipes } = useAuth();
   const { household, activeId } = useHousehold();
 
   /*
@@ -355,7 +355,7 @@ export function GroceriesProvider({ children }: PropsWithChildren) {
       </CloudGroceriesProvider>
     );
   }
-  return <LocalGroceriesProvider>{children}</LocalGroceriesProvider>;
+  return <LocalGroceriesProvider key={`local-${wipes}`}>{children}</LocalGroceriesProvider>;
 }
 
 // ---------------------------------------------------------------------------
@@ -800,6 +800,8 @@ function withUnsent(rows: DbList[], writes: PendingWrite[], householdId: string)
 
 /** Marks this device's local lists as re-homed. Device-wide, like the log's. */
 const LISTS_MIGRATED_KEY = 'korb.lists.migrated.v1';
+/** Which of them the cloud has. Sign-out keeps the others: see lib/local-data. */
+const LISTS_UPLOADED_KEY = 'korb.lists.uploaded.v1';
 
 /**
  * Carry a guest's lists into the household they just got.
@@ -926,6 +928,7 @@ async function migrateLocalLists(householdId: string, userId: string | null): Pr
     if (itemError) return;
     }
 
+    await AsyncStorage.setItem(LISTS_UPLOADED_KEY, JSON.stringify(local.map((l) => l.id)));
     await AsyncStorage.setItem(LISTS_MIGRATED_KEY, '1');
     // The local copy is deliberately kept, exactly as the purchase log is: it
     // is the only copy if this went somewhere the user didn't intend, and

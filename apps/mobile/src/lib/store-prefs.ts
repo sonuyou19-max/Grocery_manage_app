@@ -47,6 +47,13 @@ export async function hydrateStorePrefs(): Promise<void> {
   }
 }
 
+/** Sign-out. Typed shop names, and which shops were used when. */
+export function forgetStorePrefs(): void {
+  prefs = { custom: [], lastUsed: {} };
+  AsyncStorage.removeItem(PREFS_KEY).catch(() => {});
+  emit();
+}
+
 const isChainId = (store: string) => SUPERMARKETS.some((s) => s.id === store);
 
 /** Record a selection: remembers custom stores and bumps recency. */

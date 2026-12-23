@@ -198,7 +198,8 @@ const pl = {
     householdNamePlaceholder: 'Nazwa gospodarstwa',
     saving: 'Zapisywanie…',
     renameFailTitle: 'Nie udało się zmienić nazwy',
-    signOutMessage: 'Twoje lokalne listy zostaną na tym urządzeniu.',
+    signOutMessage: 'Twoje listy są zapisane na koncie i wrócą, gdy znów się zalogujesz. Ten telefon je zapomni.',
+    signOutMessagePhoneOnly: 'Twoje listy są tylko na tym telefonie. Zostaną tu po wylogowaniu.',
     deleteFailTitle: 'Nie udało się usunąć',
     deleteAccountTitle: 'Usunąć konto?',
     deleteDetailOwner:
