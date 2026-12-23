@@ -323,6 +323,10 @@ function Settings() {
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
         </Pressable>
       </Card>
+      {/* The set is CC0 and asks for nothing. Said anyway, because the pictures
+          are generated: they show what kind of thing an item is, not the packet
+          on the shelf. */}
+      <Text style={[type.sub, { color: colors.muted }]}>{t('settings.pictures')}</Text>
 
       {/* Dev-only: load sample data to preview the Vibe Check without waiting days. */}
       {__DEV__ && (

@@ -175,6 +175,7 @@ const fr = {
     legal: 'Mentions légales',
     privacy: 'Politique de confidentialité',
     terms: 'Conditions d’utilisation',
+    pictures: 'Les images de produits sont générées par IA et proviennent de la collection libre Ingredient Atlas.',
     you: '(toi)',
     owner: 'Propriétaire',
     renameTitle: 'Renommer le foyer',

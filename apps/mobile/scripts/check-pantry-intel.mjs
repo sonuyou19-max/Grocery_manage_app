@@ -923,12 +923,12 @@ check(
   check('...with no card around it', has(/IntervalChart|insightBody|styles\.badge/), false);
 
   /*
-   * A glyph, never a photograph. There is no image source in the app, and the
-   * failure mode decides it: right for "Spinach", blank for the receipt-fed
-   * names that make up much of a real pantry.
+   * The same picture as every other screen, and no other one. ItemEmoji decides
+   * between a photograph and the emoji from the name (see check-item-picture); a
+   * second image source here would be a second opinion about the same item.
    */
   check('the header draws the item glyph', has(/<ItemEmoji name=\{item\.display\} category=\{item\.category\} size=\{38\}/), true);
-  check('...and no photograph', /<Image|source=\{\{ uri/.test(sheet), false);
+  check('...and no image source of its own', /<Image|source=\{\{ uri/.test(sheet), false);
 
   /*
    * And no nutrition claims. "High in iron" is a regulated claim in the EU with

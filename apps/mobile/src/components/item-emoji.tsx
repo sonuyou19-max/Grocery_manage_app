@@ -3,13 +3,20 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { ItemCategory } from '@korb/shared';
 
+import { ItemPicture } from '@/components/item-picture';
 import { aisleTint } from '@/lib/aisle';
 import { emojiFor } from '@/lib/item-emoji';
 import { lexiconVersion, subscribeLexicon } from '@/lib/item-lexicon';
+import { pictureFor } from '@/lib/item-picture';
 import { radii, useTheme } from '@/theme';
 
 /**
  * The little picture in front of an item's name.
+ *
+ * A photograph of the product when there is one that is certainly right, and the
+ * emoji it always drew when there is not — see lib/item-picture for why "not
+ * sure" means the emoji. Every screen draws items through this component, so
+ * that decision is made once and no two screens can disagree about a tomato.
  *
  * Three things it does that a bare `<Text>{emoji}</Text>` wouldn't:
  *
@@ -45,6 +52,13 @@ export function ItemEmoji({
    */
   glyph,
   /**
+   * The picture to go with an explicit `glyph`, by file name. For the same
+   * callers and the same reason: they know which one they mean, and a key like
+   * `sprouts` or `fruit_veg` is not a name anybody typed. Without it, `glyph`
+   * draws the glyph.
+   */
+  picture,
+  /**
    * Draw it on a soft tile instead of bare — the leading column of a row.
    *
    * ---------------------------------------------------------------------------
@@ -75,23 +89,49 @@ export function ItemEmoji({
   size?: number;
   dim?: boolean;
   glyph?: string;
+  picture?: string;
   tile?: boolean;
 }) {
   useSyncExternalStore(subscribeLexicon, lexiconVersion, lexiconVersion);
   const { scheme } = useTheme();
 
-  const mark = (
+  const slug = picture ?? (glyph === undefined ? pictureFor(name, category) : null);
+
+  const emoji = (
     <Text
       accessibilityElementsHidden
       importantForAccessibility="no"
       style={[
         styles.glyph,
         { fontSize: size, width: size * 1.45, lineHeight: size * 1.3 },
-        dim && styles.dim,
+        dim && !tile && styles.dim,
       ]}
     >
       {glyph ?? emojiFor(name, category)}
     </Text>
+  );
+
+  /*
+   * The box is the glyph's box exactly, so a row is the same height and its name
+   * starts at the same place whichever of the two is in front of it. The picture
+   * itself is drawn a little past the top and bottom of that box: a glyph's line
+   * height is mostly air, and a photograph shrunk to fit inside it is too small
+   * to tell a yoghurt from a cream.
+   */
+  const mark = slug ? (
+    <View
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+      style={[
+        styles.picture,
+        { width: size * 1.45, height: size * 1.3 },
+        dim && !tile && styles.dim,
+      ]}
+    >
+      <ItemPicture slug={slug} size={size * (tile ? 1.5 : 1.4)} fallback={emoji} />
+    </View>
+  ) : (
+    emoji
   );
 
   if (!tile) return mark;
@@ -118,6 +158,7 @@ export function ItemEmoji({
 
 const styles = StyleSheet.create({
   glyph: { textAlign: 'center' },
+  picture: { alignItems: 'center', justifyContent: 'center' },
   dim: { opacity: 0.45 },
   tile: { alignItems: 'center', justifyContent: 'center' },
 });

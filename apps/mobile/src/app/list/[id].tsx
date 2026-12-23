@@ -53,6 +53,7 @@ import { CATEGORY_ORDER } from "@/lib/categorize";
 import { useCoachMark } from "@/lib/coach-marks";
 import { findEquivalent } from "@/lib/item-dup";
 import { emojiFor } from "@/lib/item-emoji";
+import { pictureFor } from "@/lib/item-picture";
 import { haptics } from "@/lib/haptics";
 import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
@@ -346,7 +347,11 @@ function ListDetail() {
       if (w === 0 && h === 0) return;
       const from = overlay.toLocal(x + 34, y + h / 2);
       const to = overlay.toLocal(bagPoint.current!.x, bagPoint.current!.y);
-      overlay.launch(emojiFor(item.name, item.category), from, to);
+      const mark = {
+        glyph: emojiFor(item.name, item.category),
+        picture: pictureFor(item.name, item.category),
+      };
+      overlay.launch(mark, from, to);
     });
   };
 

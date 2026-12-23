@@ -184,6 +184,7 @@ const en = {
     legal: 'Legal',
     privacy: 'Privacy Policy',
     terms: 'Terms of Service',
+    pictures: 'Product pictures are AI-generated, from the free Ingredient Atlas set.',
     you: '(you)',
     owner: 'Owner',
     renameTitle: 'Rename household',

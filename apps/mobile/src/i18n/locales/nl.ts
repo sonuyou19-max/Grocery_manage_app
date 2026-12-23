@@ -175,6 +175,7 @@ const nl = {
     legal: 'Juridisch',
     privacy: 'Privacybeleid',
     terms: 'Servicevoorwaarden',
+    pictures: 'De productafbeeldingen zijn door AI gemaakt en komen uit de vrije verzameling Ingredient Atlas.',
     you: '(jij)',
     owner: 'Eigenaar',
     renameTitle: 'Huishouden hernoemen',

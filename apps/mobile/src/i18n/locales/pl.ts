@@ -190,6 +190,7 @@ const pl = {
     legal: 'Informacje prawne',
     privacy: 'Polityka prywatności',
     terms: 'Warunki korzystania',
+    pictures: 'Zdjęcia produktów są generowane przez AI i pochodzą z wolnego zbioru Ingredient Atlas.',
     you: '(Ty)',
     owner: 'Właściciel',
     renameTitle: 'Zmień nazwę gospodarstwa',

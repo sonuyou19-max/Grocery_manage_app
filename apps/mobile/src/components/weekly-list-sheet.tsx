@@ -198,7 +198,7 @@ const SuggestionRow = memo(function SuggestionRow({
       accessibilityLabel={item.display}
       style={styles.row}
     >
-      <ItemEmoji name={item.display} category={item.category} />
+      <ItemEmoji name={item.display} category={item.category} size={22} />
       <View style={styles.grow}>
         <Text style={[type.body, { color: on ? colors.ink : colors.muted }]} numberOfLines={1}>
           {item.display}

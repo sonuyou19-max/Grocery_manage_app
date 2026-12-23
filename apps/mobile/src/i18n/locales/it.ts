@@ -175,6 +175,7 @@ const it = {
     legal: 'Note legali',
     privacy: 'Informativa sulla privacy',
     terms: 'Termini di servizio',
+    pictures: 'Le immagini dei prodotti sono generate con l’IA e provengono dalla raccolta libera Ingredient Atlas.',
     you: '(tu)',
     owner: 'Proprietario',
     renameTitle: 'Rinomina famiglia',

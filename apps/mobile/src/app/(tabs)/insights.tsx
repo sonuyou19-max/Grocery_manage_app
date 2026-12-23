@@ -36,10 +36,11 @@ import {
 } from "@/lib/eco";
 import { ItemEmoji } from "@/components/item-emoji";
 import { CATEGORY_EMOJI } from "@/lib/item-emoji";
+import { CATEGORY_PICTURE } from "@/lib/item-picture";
 import { ecoScoreFor } from "@/lib/item-carbon";
 import { basketBalance, basketItems } from "@/lib/nutrition";
 import { hasStopped } from "@/lib/pantry-intel";
-import { bandForRegion, inSeason, PRODUCE_EMOJI } from "@/lib/seasonal";
+import { bandForRegion, inSeason, PRODUCE_EMOJI, PRODUCE_PICTURE } from "@/lib/seasonal";
 import {
   cheaperStoreHints,
   spendByStore,
@@ -654,6 +655,7 @@ function SignedInInsights() {
                       name={x.category}
                       category={x.category}
                       glyph={CATEGORY_EMOJI[x.category]}
+                      picture={CATEGORY_PICTURE[x.category]}
                     />
                     <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
                       {categoryLabel(x.category, t)}
@@ -1317,6 +1319,7 @@ function SeasonCard({ now, order }: { now: number; order?: number }) {
                 name={key}
                 category="fruit_veg"
                 glyph={PRODUCE_EMOJI[key]}
+                picture={PRODUCE_PICTURE[key]}
               />
               <Text
                 style={[type.sub, styles.grow, { color: colors.ink }]}

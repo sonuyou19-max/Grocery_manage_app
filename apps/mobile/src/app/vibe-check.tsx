@@ -19,12 +19,14 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassView } from '@/components/glass';
+import { ItemPicture } from '@/components/item-picture';
 import { ListPickerSheet } from '@/components/list-picker-sheet';
 import { MeshBackground } from '@/components/mesh-background';
 import { PressScale } from '@/components/press-scale';
 import { Pressable } from '@/components/pressable';
 import { haptics } from '@/lib/haptics';
 import { emojiFor } from '@/lib/item-emoji';
+import { pictureFor } from '@/lib/item-picture';
 import { SPRING, springTo } from '@/lib/motion';
 import { useEvent } from '@/lib/row';
 
@@ -427,10 +429,19 @@ function SignedInVibeCheck() {
   );
 }
 
+/** The one place a picture is drawn large; the files are made to stand it. */
+const CARD_PICTURE = 112;
+
 /** The star: a big glass card with the item name and a muted subtitle. */
 function VibeCard({ card }: { card: DeckCard }) {
   const { colors } = useTheme();
   const t = useT();
+  const picture = pictureFor(card.display, card.category);
+  const emoji = (
+    <Text style={styles.cardEmoji} accessibilityElementsHidden importantForAccessibility="no">
+      {emojiFor(card.display, card.category)}
+    </Text>
+  );
   return (
     <GlassView radius={24} style={styles.card}>
       {/* Staples say so, so it's clear why this one is at the front of the deck.
@@ -443,9 +454,7 @@ function VibeCard({ card }: { card: DeckCard }) {
       )}
       {/* Big and above the name, not inline: this card is the whole screen, and
           the picture is what you read from across the kitchen. */}
-      <Text style={styles.cardEmoji} accessibilityElementsHidden importantForAccessibility="no">
-        {emojiFor(card.display, card.category)}
-      </Text>
+      {picture ? <ItemPicture slug={picture} size={CARD_PICTURE} fallback={emoji} /> : emoji}
       <Text style={[styles.itemName, { color: colors.ink }]} numberOfLines={3} adjustsFontSizeToFit>
         {card.display}
       </Text>

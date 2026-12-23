@@ -175,6 +175,7 @@ const de = {
     legal: 'Rechtliches',
     privacy: 'Datenschutzerklärung',
     terms: 'Nutzungsbedingungen',
+    pictures: 'Die Produktbilder sind KI-generiert und stammen aus der freien Sammlung Ingredient Atlas.',
     you: '(du)',
     owner: 'Eigentümer',
     renameTitle: 'Haushalt umbenennen',

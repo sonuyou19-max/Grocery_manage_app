@@ -1,5 +1,6 @@
 import { forwardRef, useCallback, useImperativeHandle, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { ItemPicture } from '@/components/item-picture';
 import { DURATION } from '@/lib/motion';
 import Animated, {
   Easing,
@@ -44,13 +45,21 @@ export interface FlightPoint {
   y: number;
 }
 
+/** What the row was drawing, so the same thing leaves it. */
+export interface FlightMark {
+  glyph: string;
+  picture: string | null;
+}
+
 export interface FlyToCartHandle {
   /**
    * Send one item on its way. Safe to call again mid-flight: each launch is
    * independent, so checking three rows quickly gives three overlapping arcs
    * rather than one that keeps getting retargeted.
+   *
+   * `picture` is the item's own, when it has one; the glyph flies otherwise.
    */
-  launch: (glyph: string, from: FlightPoint, to: FlightPoint) => void;
+  launch: (mark: FlightMark, from: FlightPoint, to: FlightPoint) => void;
   /**
    * Translate window coordinates (what measureInWindow reports) into the
    * overlay's own space.
@@ -72,7 +81,7 @@ const END_SCALE = 0.45;
 
 interface Flight {
   id: number;
-  glyph: string;
+  mark: FlightMark;
   from: FlightPoint;
   to: FlightPoint;
 }
@@ -91,9 +100,9 @@ export const FlyToCart = forwardRef<FlyToCartHandle, { onArrive?: () => void }>(
     useImperativeHandle(
       ref,
       () => ({
-        launch: (glyph, from, to) => {
+        launch: (mark, from, to) => {
           nextId.current += 1;
-          setFlights((prev) => [...prev, { id: nextId.current, glyph, from, to }]);
+          setFlights((prev) => [...prev, { id: nextId.current, mark, from, to }]);
         },
         toLocal: (windowX, windowY) => ({
           x: windowX - origin.current.x,
@@ -189,9 +198,15 @@ function FlyingGlyph({ flight, onDone }: { flight: Flight; onDone: () => void })
     };
   });
 
+  const glyph = <Text style={styles.glyphText}>{flight.mark.glyph}</Text>;
+
   return (
     <Animated.View style={[styles.glyph, style]}>
-      <Text style={styles.glyphText}>{flight.glyph}</Text>
+      {flight.mark.picture ? (
+        <ItemPicture slug={flight.mark.picture} size={START_SIZE * 1.2} fallback={glyph} />
+      ) : (
+        glyph
+      )}
     </Animated.View>
   );
 }

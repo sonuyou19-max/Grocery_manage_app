@@ -191,6 +191,21 @@ export const PRODUCE_EMOJI: Record<SeasonalProduce, string> = {
 };
 
 /**
+ * The same keys as a picture (file names in assets/pictures). Grapes and
+ * redcurrants have none that is right, and keep the glyph above.
+ */
+export const PRODUCE_PICTURE: Partial<Record<SeasonalProduce, string>> = {
+  apples: 'apple', asparagus: 'purple-asparagus', blackberries: 'blackberry', blueberries: 'blueberry',
+  cabbage: 'cabbage', celeriac: 'celeriac', cherries: 'sweet-cherry', courgettes: 'zucchini',
+  greenBeans: 'green-bean', kale: 'kale', leeks: 'leek', lettuce: 'lettuce',
+  mushrooms: 'brown-mushrooms', newPotatoes: 'potato', oranges: 'orange', parsnips: 'parsnip',
+  peas: 'pea', peppers: 'bell-pepper', pears: 'bartlett-pear', plums: 'plum', pumpkin: 'pumpkin',
+  radishes: 'breakfast-radish', raspberries: 'raspberry', rhubarb: 'rhubarb',
+  spinach: 'spinach', sprouts: 'brussels-sprout', strawberries: 'strawberry', sweetcorn: 'corn',
+  tomatoes: 'tomato',
+};
+
+/**
  * Month index 0–11, as `Date.getMonth()` returns it.
  *
  * Every month carries at least one fruit and at least one vegetable, which

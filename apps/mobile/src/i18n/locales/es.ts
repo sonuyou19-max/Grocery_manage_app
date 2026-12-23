@@ -175,6 +175,7 @@ const es = {
     legal: 'Legal',
     privacy: 'Política de privacidad',
     terms: 'Términos del servicio',
+    pictures: 'Las imágenes de productos están generadas con IA y proceden de la colección libre Ingredient Atlas.',
     you: '(tú)',
     owner: 'Propietario',
     renameTitle: 'Renombrar hogar',
