@@ -10,6 +10,7 @@ import { Screen } from '@/components/screen';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { languageByCode, regionByCode } from '@/i18n';
 import { billingAvailable } from '@/lib/billing';
+import { collectMyData, shareMyData } from '@/lib/export-data';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 import { outboxStatus } from '@/lib/outbox';
 import { normalizeKey } from '@/lib/pantry-intel';
@@ -127,6 +128,19 @@ function Settings() {
           ]),
       },
     ]);
+  };
+
+  const [exporting, setExporting] = useState(false);
+  const downloadMyData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      await shareMyData(await collectMyData(user, t('settings.exportAbout')), t('settings.exportData'));
+    } catch {
+      Alert.alert(t('settings.exportFailTitle'), t('settings.exportFail'));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const openLegal = (doc: 'privacy' | 'terms') => {
@@ -328,6 +342,21 @@ function Settings() {
           <Ionicons name="document-text-outline" size={22} color={colors.accent} />
           <Text style={[type.body, styles.grow, { color: colors.ink }]}>{t('settings.terms')}</Text>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+        </Pressable>
+        <View style={[styles.divider, { backgroundColor: colors.line }]} />
+        <Pressable
+          onPress={() => void downloadMyData()}
+          disabled={exporting}
+          style={styles.row}
+          hitSlop={6}
+        >
+          <Ionicons name="download-outline" size={22} color={colors.accent} />
+          <View style={styles.grow}>
+            <Text style={[type.body, { color: colors.ink }]}>{t('settings.exportData')}</Text>
+            <Text style={[type.sub, { color: colors.muted }]}>
+              {exporting ? t('settings.exporting') : t('settings.exportHint')}
+            </Text>
+          </View>
         </Pressable>
       </Card>
       {/* The set is CC0 and asks for nothing. Said anyway, because the pictures

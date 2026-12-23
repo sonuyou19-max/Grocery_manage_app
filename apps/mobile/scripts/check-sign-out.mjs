@@ -137,7 +137,7 @@ check('the dialog says which of the two happens',
 
 // Every key that holds something somebody typed has to be dealt with here.
 const KNOWN = {
-  settings: ['locale', 'onboarded', 'getStarted', 'coachMarks', 'trialNudgeDismissed'],
+  settings: ['locale', 'onboarded', 'getStarted', 'coachMarks', 'trialNudgeDismissed', 'sessionHere'],
   elsewhere: ['loyaltyCards', 'profileName', 'pushToken', 'outbox', 'itemHomeList', 'categoryCache', 'itemMemory', 'swaps', 'storePrefs', 'itemLexicon'],
 };
 const localData = read('lib', 'local-data.ts');

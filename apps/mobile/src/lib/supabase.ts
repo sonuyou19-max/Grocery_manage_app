@@ -1,6 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type Session } from '@supabase/supabase-js';
 import 'react-native-url-polyfill/auto';
+
+import { sessionStore } from '@/lib/session-store';
 
 /**
  * Project URL and anon/publishable key are safe to commit: they ship inside
@@ -55,7 +56,7 @@ const memberFetch: typeof fetch = (input, init) => {
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   global: { fetch: memberFetch },
   auth: {
-    storage: AsyncStorage,
+    storage: sessionStore,
     storageKey: SESSION_KEY,
     autoRefreshToken: true,
     persistSession: true,
@@ -73,7 +74,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
  */
 export async function readExpiredSession(): Promise<Session | null> {
   try {
-    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    const raw = await sessionStore.getItem(SESSION_KEY);
     const s = raw ? (JSON.parse(raw) as Partial<Session>) : null;
     if (!s?.access_token || !s.refresh_token || !s.user?.id || !s.expires_at) return null;
     // The client's own margin: inside it, getSession goes to the network.
@@ -97,8 +98,8 @@ export async function endLogin(): Promise<void> {
     new Promise((resolve) => setTimeout(() => resolve('timeout'), 5000)),
   ]);
   if (!error) return;
-  await AsyncStorage.multiRemove(
-    ['', '-user', '-code-verifier'].map((end) => SESSION_KEY + end),
+  await Promise.all(
+    ['', '-user', '-code-verifier'].map((end) => sessionStore.removeItem(SESSION_KEY + end)),
   ).catch(() => {});
 }
 

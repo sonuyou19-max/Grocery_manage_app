@@ -108,11 +108,11 @@ Ending a Korb Plus subscription does **not** delete anything: older history stop
 
 ## Your rights
 
-If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent, for example by switching off notifications in your phone's settings. You can delete everything yourself in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
+If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent, for example by switching off notifications in your phone's settings. You can download your data in Settings → Download my data and delete everything in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
 
 ## Security
 
-Data is encrypted in transit, and access to household data is enforced at the database level so only members can read or change it. No system is perfectly secure, but we take reasonable measures to protect your information.
+Data is encrypted in transit, and access to household data is enforced at the database level so only members can read or change it. Your login is kept in your phone's protected storage. No system is perfectly secure, but we take reasonable measures to protect your information.
 
 ## Changes
 
