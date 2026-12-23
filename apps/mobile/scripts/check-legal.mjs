@@ -89,5 +89,37 @@ check('a guest\'s words are not sent out for sorting',
     sort.indexOf('if (!isSignedIn()) return null;') < sort.indexOf('fetch('),
   'The policy says everything a guest types stays on the phone.');
 
+/* ------------------------------------------------- periods, on both sides */
+
+const MIGRATIONS = join(ROOT, 'supabase', 'migrations');
+const latest = (fn) => {
+  let found = '';
+  for (const f of readdirSync(MIGRATIONS).sort()) {
+    const m = read(MIGRATIONS, f).match(
+      new RegExp(`create or replace function (?:public\\.)?${fn}\\(\\)[\\s\\S]*?\\$\\$;`),
+    );
+    if (m) found = m[0].replace(/--.*$/gm, '');
+  }
+  return found;
+};
+const cleanup = latest('forget_old_data');
+check('purchases go after a year, as promised',
+  has(/Purchases: one year\./) &&
+    cleanup.includes("delete from price_entries where recorded_at < now() - interval '1 year'"));
+check('unsaved scans go after a day, as promised',
+  has(/not yet saved: up to a day or two\./) &&
+    cleanup.includes("delete from scan_jobs where created_at < now() - interval '1 day'"));
+check('AI use counts go after a week, as promised',
+  has(/including internet addresses: about a week\./) &&
+    /delete from ai_usage where day < [^;]*::date - 7;/.test(cleanup));
+check('something runs the clean-up',
+  readdirSync(MIGRATIONS).some((f) => read(MIGRATIONS, f).includes("'select public.forget_old_data()'")));
+const goodbye = latest('delete_account');
+for (const [table, column] of [['scan_jobs', 'caller'], ['ai_usage', 'bucket']]) {
+  check(`deleting an account also clears ${table}`,
+    goodbye.includes(`delete from ${table} where ${column} = 'user:' || uid;`),
+    'It names the person as text, so no foreign key does this.');
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);
