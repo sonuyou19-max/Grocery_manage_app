@@ -374,14 +374,16 @@ function TabButton({
       {/* Tab labels translate longer than English ("Settings" →
           "Einstellungen"/"Instellingen"), which overruns a quarter of the pill
           on narrow phones. Shrink a little before falling back to truncation. */}
-      <Text
-        style={[styles.label, { color: focused ? colors.accent : colors.muted }]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-      >
-        {label}
-      </Text>
+      <View style={styles.labelBox}>
+        <Text
+          style={[styles.label, { color: focused ? colors.accent : colors.muted }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+        >
+          {label}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -443,7 +445,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconZone: { height: BUBBLE_H, alignItems: 'center', justifyContent: 'center' },
-  // A little past its own quarter of the bar on both sides: "Einstellungen" and
-  // "Garde-manger" need it, and no neighbour is long enough to be touched.
-  label: { fontSize: 12, fontWeight: '600', marginTop: 3, marginHorizontal: -6 },
+  // Three points past its slot on both sides. The longest names (Einstellungen,
+  // Garde-manger) then shrink to about nine tenths on a phone instead of eight,
+  // and stay clear of the next name and of the round end of the bar. The browser
+  // cannot shrink text and shows an ellipsis; a phone does not.
+  labelBox: { alignSelf: 'stretch', marginTop: 3, marginHorizontal: -3 },
+  label: { fontSize: 12, fontWeight: '600', textAlign: 'center' },
 });
