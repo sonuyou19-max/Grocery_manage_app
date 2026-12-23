@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { Basket } from "@/components/basket";
 import { InviteButton } from "@/components/invite-button";
@@ -18,6 +18,7 @@ import { MemberAvatars, type AvatarMember } from "@/components/member-avatars";
 import { usePlusGate } from "@/lib/plus-gate";
 import { PlusBadge } from "@/components/plus-badge";
 import { HouseholdNudge } from "@/components/household-nudge";
+import { SyncNote } from "@/components/sync-note";
 import { JoinRequests } from "@/components/join-requests";
 import { PendingJoins } from "@/components/pending-joins";
 import { TrialNudge } from "@/components/trial-nudge";
@@ -67,7 +68,7 @@ export default function ListsScreen() {
 function Lists() {
   const { colors, scheme } = useTheme();
   const t = useT();
-  const { lists, addOrReviveItem, deleteList, renameList, reorderLists } =
+  const { lists, known, unreachable, addOrReviveItem, deleteList, renameList, reorderLists } =
     useGroceries();
   const { household, members, myName } = useHousehold();
   const { showToast } = useToast();
@@ -333,6 +334,7 @@ function Lists() {
             backed up" outranks "your free month is ending", and both render
             nothing at all in the ordinary case. See the components. */}
         <HouseholdNudge />
+        <SyncNote />
         {/* Somebody is waiting on an answer, or you are waiting on one. Both go
             at the top of the first screen for the same reason the nudge does:
             they are about a person, and a queue nobody visits is worse than no
@@ -359,7 +361,15 @@ function Lists() {
                 <View style={styles.emptyFront} />
               </Basket>
             </View>
-            <EmptyState title={t("lists.emptyTitle")} body={t("lists.emptyBody")} />
+            {/* Three different kinds of nothing. "No lists yet" is only for
+                somebody we know has none. */}
+            {known ? (
+              <EmptyState title={t("lists.emptyTitle")} body={t("lists.emptyBody")} />
+            ) : unreachable ? (
+              <EmptyState title={t("sync.offlineTitle")} body={t("sync.offlineBody")} />
+            ) : (
+              <ActivityIndicator color={colors.accent} />
+            )}
           </>
         ) : (
           <>
@@ -419,7 +429,7 @@ function Lists() {
             )}
           </>
         )}
-        {empty && pantryNews}
+        {empty && known && pantryNews}
       </Screen>
 
       {/* The green "+ New list" Fab used to live here. Creating a list now

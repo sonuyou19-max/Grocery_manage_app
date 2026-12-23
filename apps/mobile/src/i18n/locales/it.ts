@@ -832,6 +832,13 @@ const it = {
     inviteGetApp: 'Scarica l’app: %{url}',
     inviteInApp: 'Nell’app: Impostazioni → Famiglia → Unisciti, poi inserisci il codice.',
   },
+  sync: {
+    waiting: 'In attesa di connessione. Le tue modifiche sono salvate su questo telefono.',
+    refused: 'Non è stato possibile salvare una modifica, quindi è stata annullata.',
+    offlineTitle: 'Korb non è raggiungibile al momento',
+    offlineBody: 'Le tue liste compariranno qui appena c’è una connessione.',
+    signOutWarning: 'Alcune modifiche non sono ancora state inviate. Se esci adesso andranno perse.',
+  },
   shop: {
     allDoneTitle: 'Tutto nel carrello',
     allDoneBody: 'Tutto spuntato. Bella spesa.',

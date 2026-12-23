@@ -19,6 +19,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { BootGate } from '@/components/boot-gate';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { SyncMessages } from '@/components/sync-note';
 import { ToastProvider } from '@/components/toast';
 import { hydrateCategoryCache } from '@/lib/categorize';
 import { hydrateItemHomeLists } from '@/lib/item-home-list';
@@ -142,6 +143,7 @@ export default function RootLayout() {
       <ThemeProvider value={scheme === 'dark' ? navDark : navLight}>
         <LocaleProvider>
         <ToastProvider>
+        <SyncMessages />
         <AuthProvider>
           {/* Under Auth because it is keyed on the user, and above the data
               providers because Pantry Intel waits on its answer before reading

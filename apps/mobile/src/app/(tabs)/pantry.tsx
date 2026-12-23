@@ -33,6 +33,7 @@ import { StapleSheet } from '@/components/staple-sheet';
 import { StockJar } from '@/components/stock-jar';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { useToast } from '@/components/toast';
+import { SyncNote } from '@/components/sync-note';
 import { categorizeSync } from '@/lib/categorize';
 import { coachMarkDue, useCoachMark } from '@/lib/coach-marks';
 import { haptics } from '@/lib/haptics';
@@ -462,6 +463,7 @@ function SignedInPantry() {
           </View>
         }
       >
+        <SyncNote />
         {items.length === 0 && stopped.length === 0 ? (
           <EmptyState
             icon="file-tray-full-outline"

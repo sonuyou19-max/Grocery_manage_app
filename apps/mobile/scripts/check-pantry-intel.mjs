@@ -570,12 +570,12 @@ const remember = homeLib.slice(
 );
 check(
   'rememberItemList writes the home list through to the household',
-  /home_list_id/.test(remember) && /from\('pantry_items'\)/.test(remember),
+  /home_list_id/.test(remember) && /table: 'pantry_items'/.test(remember),
   true,
 );
 check(
   'the shared write is an update, never an upsert',
-  /\.update\(/.test(remember) && !/\.upsert\(/.test(remember),
+  /verb: 'update'/.test(remember) && !/upsert'/.test(remember),
   true,
 );
 check(

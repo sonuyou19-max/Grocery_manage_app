@@ -219,8 +219,12 @@ if (!scanOk) {
  * the state 0030 forbids.
  */
 const lone = [];
+let writes = 0;
 for (const f of storeSrc) {
-  for (const m of f.src.matchAll(/\.(?:update|insert|upsert)\(\s*\{([^{}]*)\}/g)) {
+  // Direct writes, and the `set` and `rows` a queued one carries (lib/outbox).
+  for (const m of f.src.matchAll(
+    /(?:\.(?:update|insert|upsert)\(\s*|\bset:\s*|\brows:\s*\[\s*)\{([^{}]*)\}/g,
+  )) {
     // The closing brace is re-attached: a property written last has nothing
     // after it inside the capture, so `{ checked }` would otherwise match
     // NEITHER test and the two would agree at false — a check that passes by
@@ -228,6 +232,7 @@ for (const f of storeSrc) {
     const body = m[1] + '}';
     const hasCol = /\bchecked\s*[,:}]/.test(body);
     const hasStamp = /\bchecked_at\s*[,:}]/.test(body);
+    if (hasCol) writes += 1;
     if (hasCol !== hasStamp) {
       lone.push(`${f.name}: { ${body.trim().replace(/\s+/g, ' ').slice(0, 70)} }`);
     }
@@ -241,8 +246,14 @@ if (!scanOk) {
     'Migration 0030 rejects the resulting row, so this write fails on device.',
     'Set both in the same statement — see store/groceries.tsx toggleItem.',
   ]);
+} else if (writes < 3) {
+  // Ticking, reviving and importing a bought row. Fewer means the shape of a
+  // write changed and this is looking at nothing.
+  fail(`found only ${writes} write(s) that set checked`, [
+    'The pattern above no longer matches how the stores write.',
+  ]);
 } else {
-  console.log('ok   every write sets checked and checked_at together');
+  console.log(`ok   every write sets checked and checked_at together (${writes})`);
 }
 
 // The same pairing in the LOCAL backend, which no constraint can reach.

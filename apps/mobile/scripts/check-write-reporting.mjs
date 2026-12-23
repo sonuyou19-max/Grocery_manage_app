@@ -197,6 +197,61 @@ if (dynamicOps.length) {
   console.log('ok   ...with a literal op, so each one groups on its own');
 }
 
+/* ------------------------- what goes through the outbox ------------------ */
+
+/*
+ * Lists and pantry are saved through lib/outbox, which keeps a change until the
+ * server has it and reports the ones it refuses. A direct write to one of its
+ * tables is the bug the outbox was built to end: sent once, gone if that fails.
+ * It would also overtake whatever is still waiting.
+ */
+const OUTBOX_TABLES = "shopping_lists|list_items|pantry_items|price_entries";
+const queued = [];
+const badOps = [];
+const direct = [];
+for (const f of files) {
+  if (f.rel === 'lib/outbox.ts') continue;
+  for (const m of f.src.matchAll(/queueWrite\(\{\s*op:\s*([^,]+),/g)) {
+    queued.push(m[1]);
+    if (!/^'[a-zA-Z_.]+'$/.test(m[1].trim())) badOps.push(`${f.rel}: ${m[1].trim()}`);
+  }
+  for (const m of f.src.matchAll(
+    new RegExp(`\\.from\\('(${OUTBOX_TABLES})'\\)\\s*\\.(insert|update|upsert|delete)\\(`, 'g'),
+  )) {
+    // The once-only moves of a guest's data report for themselves and retry on
+    // the next start: the flag that ends them is written after they succeed.
+    const after = f.src.slice(m.index, m.index + 2600);
+    if (/reportWriteFailure\('[a-z_]+\.(migrate|seed)'/.test(after)) continue;
+    direct.push(`${f.rel}: ${m[0].replace(/\s+/g, '')}`);
+  }
+}
+const calls = files.reduce(
+  (n, f) => n + (f.rel === 'lib/outbox.ts' ? 0 : (f.src.match(/\bqueueWrite\(/g) ?? []).length),
+  0,
+);
+if (queued.length < 20 || queued.length !== calls) {
+  fail(`${queued.length} of ${calls} queued writes could be read`, [
+    'Every queueWrite call starts with its op, so it can be checked here.',
+  ]);
+} else if (badOps.length) {
+  fail('a queued write has an op that is not a literal', badOps.map((b) => `  ${b}`));
+} else {
+  console.log(`ok   ${queued.length} list and pantry writes go through the outbox, each with a literal op`);
+}
+if (direct.length) {
+  fail('a list or pantry write goes round the outbox', [
+    ...direct.map((d) => `  ${d}`),
+    'Without signal it is lost, and it can overtake a change still waiting.',
+    'Use queueWrite from lib/outbox.',
+  ]);
+} else {
+  console.log('ok   ...and none goes round it');
+}
+const box = files.find((f) => f.rel === 'lib/outbox.ts');
+if (!box || !/reportWriteFailure\(w\.op, answer\.error\)/.test(box.src)) {
+  fail('the outbox no longer reports the writes the server refuses');
+}
+
 /* --------------------- the reporter itself must stay safe ---------------- */
 
 const monitoring = files.find((f) => f.rel === 'lib/monitoring.ts');

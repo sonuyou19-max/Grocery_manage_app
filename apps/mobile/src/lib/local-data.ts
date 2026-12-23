@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { forgetAllHomeLists } from '@/lib/item-home-list';
+import { clearOutbox } from '@/lib/outbox';
 
 /**
  * Clearing the account's data off the device.
@@ -51,6 +52,8 @@ const LOCAL_DATA_KEYS = [
   // Which household was selected. Left behind, it points at a household the
   // next person to sign in on this device has no business being switched into.
   'korb.activeHousehold.v1',
+  // The households themselves, with the names of everyone in them.
+  'korb.roster.v1',
   // A cached paragraph of prose ABOUT the household's shopping week.
   // Both versions: sign-out must not leave the previous account's recap behind,
   // and a device that has not yet been through a v2 write still holds the v1
@@ -100,6 +103,9 @@ export async function clearAccountDataFromDevice(): Promise<void> {
       ...MIGRATION_FLAG_KEYS,
       ...cloudCaches,
     ]);
+    // Unsent changes name what somebody bought. Held in memory too, like the
+    // next one, so the module clears itself.
+    await clearOutbox();
     // Not a plain key removal: this module holds the whole map in memory, so
     // deleting the file alone would let the next write put it back. It owns
     // both halves of its own reset.

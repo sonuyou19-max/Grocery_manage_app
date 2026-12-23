@@ -46,6 +46,7 @@ import { ecoScoreFor } from "@/lib/item-carbon";
 import { ItemEmoji } from "@/components/item-emoji";
 import { ItemSheet } from "@/components/item-sheet";
 import { ListPantryStrip } from "@/components/list-pantry-strip";
+import { SyncNote } from "@/components/sync-note";
 import { MeshBackground } from "@/components/mesh-background";
 import { QuickAddSheet } from "@/components/quick-add-sheet";
 import { ReceiptSourceSheet } from "@/components/receipt-source-sheet";
@@ -705,6 +706,7 @@ function ListDetail() {
 
                 {/* Renders nothing when you're the only one here. */}
                 <ShoppersBadge names={shopperNames} onTint />
+                <SyncNote onTint />
 
                 {leftCount > 0 && (
                   <PressScale

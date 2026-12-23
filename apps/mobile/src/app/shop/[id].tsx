@@ -28,6 +28,7 @@ import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { TickBox } from '@/components/tick-box';
+import { SyncNote } from '@/components/sync-note';
 import { CATEGORY_ORDER } from '@/lib/categorize';
 import { haptics } from '@/lib/haptics';
 import { basketTint } from '@/lib/list-tint';
@@ -205,6 +206,7 @@ export default function ShoppingModeScreen() {
             )}
             {/* Renders nothing when you're shopping alone. */}
             <ShoppersBadge names={shopperNames} />
+            <SyncNote />
           </View>
           <Pressable
             onPress={() => goBack()}

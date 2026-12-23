@@ -16,6 +16,8 @@ import { categorizeSync } from '@/lib/categorize';
 import { singularKey } from '@/lib/item-plural';
 import { recallItemList } from '@/lib/item-home-list';
 import { reportWriteFailure } from '@/lib/monitoring';
+import { onOutbox, outboxReady, outboxSnapshot, queueWrite, waitingSince } from '@/lib/outbox';
+import { applyWrites } from '@/lib/outbox-core';
 import { supabase } from '@/lib/supabase';
 import { waitingKeys } from '@/lib/item-dup';
 import { uuidv4 } from '@/lib/uuid';
@@ -825,6 +827,8 @@ function CloudPantryIntelProvider({
   );
 
   const fetchStats = useCallback(async () => {
+    await outboxReady;
+    const waiting = outboxSnapshot();
     const { data, error } = await supabase
       .from('pantry_items')
       .select(
@@ -833,7 +837,10 @@ function CloudPantryIntelProvider({
       .eq('household_id', householdId);
     if (!error && data) {
       const map: StatMap = {};
-      for (const row of data as DbPantryRow[]) {
+      const rows = applyWrites(data as DbPantryRow[], waitingSince(waiting), 'pantry_items', {
+        household_id: householdId,
+      });
+      for (const row of rows) {
         const s = mapRow(row);
         map[s.key] = s;
       }
@@ -859,6 +866,8 @@ function CloudPantryIntelProvider({
    */
   const fetchPurchases = useCallback(async () => {
     const since = new Date(cutoffRef.current ?? Date.now() - PURCHASE_WINDOW_MS).toISOString();
+    await outboxReady;
+    const waiting = outboxSnapshot();
     const { data, error } = await supabase
       .from('price_entries')
       /*
@@ -879,7 +888,11 @@ function CloudPantryIntelProvider({
       .gte('recorded_at', since)
       .order('recorded_at', { ascending: false })
       .limit(LOCAL_PURCHASE_CAP);
-    if (!error && data) applyPurchases((data as DbPriceRow[]).map(mapPriceRow));
+    if (error || !data) return;
+    const rows = applyWrites(data as DbPriceRow[], waitingSince(waiting), 'price_entries', {
+      household_id: householdId,
+    });
+    applyPurchases(rows.map(mapPriceRow).sort((a, b) => b.at - a.at));
   }, [householdId, applyPurchases]);
 
   /**
@@ -906,6 +919,14 @@ function CloudPantryIntelProvider({
     }, 300);
   }, [fetchStats, fetchPurchases]);
 
+  useEffect(
+    () =>
+      onOutbox((e) => {
+        if (e.type === 'stale') scheduleRefetch();
+      }),
+    [scheduleRefetch],
+  );
+
   // While backgrounded we drop the socket; on return we refetch to catch up and
   // re-open it (see useAppActive).
   useEffect(() => {
@@ -919,6 +940,7 @@ function CloudPantryIntelProvider({
 
     void fetchStats();
 
+    let joined = false;
     const channel = supabase
       .channel(`pantry-${householdId}`)
       .on(
@@ -926,7 +948,12 @@ function CloudPantryIntelProvider({
         { event: '*', schema: 'public', table: 'pantry_items', filter: `household_id=eq.${householdId}` },
         scheduleRefetch,
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (status !== 'SUBSCRIBED') return;
+        // Joined again after losing the connection: catch up on what was missed.
+        if (joined) scheduleRefetch();
+        joined = true;
+      });
 
     return () => {
       alive = false;
@@ -989,13 +1016,13 @@ function CloudPantryIntelProvider({
     const upsert = (keys: string[], map: StatMap) => {
       const rows = keys.map((k) => map[k]).filter(Boolean).map((s) => toRow(householdId, s));
       if (rows.length === 0) return;
-      supabase
-        .from('pantry_items')
-        .upsert(rows, { onConflict: 'household_id,item_key' })
-        .then(({ error }) => {
-          reportWriteFailure('pantry_items.upsert', error);
-          if (error) scheduleRefetch();
-        });
+      queueWrite({
+        op: 'pantry_items.upsert',
+        table: 'pantry_items',
+        verb: 'upsert',
+        rows,
+        onConflict: 'household_id,item_key',
+      });
     };
 
     return {
@@ -1035,22 +1062,24 @@ function CloudPantryIntelProvider({
           // ledger could not say where the price came from.
           receipt_id: detail?.receiptId ?? null,
         };
-        const write = open
+        if (open) {
           // Correcting: keep the original row and its recorded_at, so a long
           // shop cannot keep pushing its own window forward.
-          ? supabase.from('price_entries').update(row).eq('id', open.id)
-          : supabase
-              .from('price_entries')
-              .insert({ ...row, id: entry.id, recorded_at: new Date(entry.at).toISOString() });
-
-        write.then(({ error }) => {
-          // Re-sync on failure so the optimistic row doesn't linger as a
-          // purchase that only this device believes in — and report it, because
-          // that resync is silent and a lost purchase is a hole in the spend
-          // history nobody will ever notice from the inside.
-          reportWriteFailure(open ? 'price_entries.update' : 'price_entries.insert', error);
-          if (error) void fetchPurchases();
-        });
+          queueWrite({
+            op: 'price_entries.update',
+            table: 'price_entries',
+            verb: 'update',
+            set: row,
+            match: [['id', 'eq', open.id]],
+          });
+        } else {
+          queueWrite({
+            op: 'price_entries.insert',
+            table: 'price_entries',
+            verb: 'insert',
+            rows: [{ ...row, id: entry.id, recorded_at: new Date(entry.at).toISOString() }],
+          });
+        }
       },
       unlogRecent: (typed) => {
         // The same resolution as logPurchase, or unticking "Carrot" would look
@@ -1072,22 +1101,20 @@ function CloudPantryIntelProvider({
         } else {
           // Its only purchase — the pantry row was created by the mistake, so
           // it goes with it.
-          void supabase
-            .from('pantry_items')
-            .delete()
-            .eq('household_id', householdId)
-            .eq('item_key', key)
-            .then(({ error }) => reportWriteFailure('pantry_items.delete', error));
+          queueWrite({
+            op: 'pantry_items.delete',
+            table: 'pantry_items',
+            verb: 'delete',
+            match: [['household_id', 'eq', householdId], ['item_key', 'eq', key]],
+          });
         }
 
-        supabase
-          .from('price_entries')
-          .delete()
-          .eq('id', doomed.id)
-          .then(({ error }) => {
-            reportWriteFailure('price_entries.delete', error);
-            if (error) void fetchPurchases();
-          });
+        queueWrite({
+          op: 'price_entries.delete',
+          table: 'price_entries',
+          verb: 'delete',
+          match: [['id', 'eq', doomed.id]],
+        });
       },
       markAlmostOut: (key) => {
         const next = applyAlmostOut(statsRef.current, key);
@@ -1119,8 +1146,8 @@ function CloudPantryIntelProvider({
       forgetItem: (key) => {
         // Local state first, both halves, so the row leaves the Pantry and the
         // Insights figures drop it on the same frame. Neither read waits on the
-        // network; a failed delete is surfaced by the refetch below putting the
-        // rows back, which is the honest outcome rather than a row that looks
+        // network; a delete the server refuses makes the outbox ask for a fresh
+        // read, which puts the rows back rather than leaving one that looks
         // gone until the next launch.
         const next = { ...statsRef.current };
         delete next[key];
@@ -1129,24 +1156,21 @@ function CloudPantryIntelProvider({
         const doomed = purchasesRef.current.filter((p) => p.key === key);
         applyPurchases(purchasesRef.current.filter((p) => p.key !== key));
 
-        void supabase
-          .from('pantry_items')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('item_key', key)
-          .then(({ error }) => reportWriteFailure('pantry_items.delete', error));
+        queueWrite({
+          op: 'pantry_items.delete',
+          table: 'pantry_items',
+          verb: 'delete',
+          match: [['household_id', 'eq', householdId], ['item_key', 'eq', key]],
+        });
 
         // By key, which reaches rows older than the 52-week window the client
         // never loaded — the point of this action is that nothing is left.
-        void supabase
-          .from('price_entries')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('item_key', key)
-          .then(({ error }) => {
-            reportWriteFailure('price_entries.delete', error);
-            if (error) void fetchPurchases();
-          });
+        queueWrite({
+          op: 'price_entries.delete',
+          table: 'price_entries',
+          verb: 'delete',
+          match: [['household_id', 'eq', householdId], ['item_key', 'eq', key]],
+        });
 
         // And by id for what IS loaded, because item_key is nullable: rows
         // written before 0013 were backfilled with `lower(btrim(name))`, which
@@ -1155,15 +1179,12 @@ function CloudPantryIntelProvider({
         // reappear on the next fetch as an item the user had just deleted.
         const ids = doomed.map((p) => p.id);
         if (ids.length > 0) {
-          void supabase
-            .from('price_entries')
-            .delete()
-            .eq('household_id', householdId)
-            .in('id', ids)
-            .then(({ error }) => {
-              reportWriteFailure('price_entries.delete', error);
-              if (error) void fetchPurchases();
-            });
+          queueWrite({
+            op: 'price_entries.delete',
+            table: 'price_entries',
+            verb: 'delete',
+            match: [['household_id', 'eq', householdId], ['id', 'in', ids]],
+          });
         }
       },
       amendReceipt: (receiptId, planned) => {
@@ -1235,64 +1256,56 @@ function CloudPantryIntelProvider({
         }
         apply(rebuilt);
 
-        void supabase
-          .from('price_entries')
-          .delete()
-          .eq('household_id', householdId)
-          .eq('receipt_id', receiptId)
-          .then(({ error }) => {
-            reportWriteFailure('price_entries.amendDelete', error);
-            // Bailing out before the insert, deliberately. If the delete failed
+        const cleared = queueWrite({
+          op: 'price_entries.amendDelete',
+          table: 'price_entries',
+          verb: 'delete',
+          match: [['household_id', 'eq', householdId], ['receipt_id', 'eq', receiptId]],
+        });
+
+        const rows = entries.map((e) => ({
+          id: e.id,
+          household_id: householdId,
+          item_key: e.key,
+          item_name: e.name,
+          store: e.store,
+          price_cents: e.priceCents,
+          bio: e.bio,
+          quantity: e.quantity,
+          packs: e.packs,
+          unit: e.unit,
+          category: e.category,
+          brand: e.brand ?? null,
+          description: e.description ?? null,
+          receipt_id: receiptId,
+          recorded_at: new Date(e.at).toISOString(),
+        }));
+
+        // Nothing left to write is a real outcome: a receipt corrected down to
+        // no included lines. The delete above is the whole of that amendment.
+        if (rows.length > 0) {
+          queueWrite({
+            op: 'price_entries.amendInsert',
+            table: 'price_entries',
+            verb: 'insert',
+            rows,
+            // Never without the delete, deliberately. If the delete was refused
             // the old rows are still there, and inserting on top of them is the
-            // double-count this whole method exists to prevent — far worse than
-            // a correction that did not take. The refetch puts the screen back
-            // to what the server actually holds.
-            if (error) {
-              void fetchPurchases();
-              return;
-            }
-
-            const rows = entries.map((e) => ({
-              id: e.id,
-              household_id: householdId,
-              item_key: e.key,
-              item_name: e.name,
-              store: e.store,
-              price_cents: e.priceCents,
-              bio: e.bio,
-              quantity: e.quantity,
-              packs: e.packs,
-              unit: e.unit,
-              category: e.category,
-              brand: e.brand ?? null,
-              description: e.description ?? null,
-              receipt_id: receiptId,
-              recorded_at: new Date(e.at).toISOString(),
-            }));
-
-            // Nothing left to write is a real outcome: a receipt corrected
-            // down to no included lines. The delete above is the whole of that
-            // amendment, and an insert of zero rows is a round trip to say so.
-            if (rows.length === 0) return;
-
-            void supabase
-              .from('price_entries')
-              .insert(rows)
-              .then(({ error: insertError }) => {
-                reportWriteFailure('price_entries.amendInsert', insertError);
-                if (insertError) void fetchPurchases();
-              });
+            // double-count this whole method exists to prevent: far worse than
+            // a correction that did not take.
+            after: cleared,
           });
+        }
 
         // The pantry rows: the survivors updated, the emptied ones deleted.
         upsert([...touched].filter((k) => rebuilt[k]), rebuilt);
         if (gone.length > 0) {
-          void supabase
-            .from('pantry_items')
-            .delete()
-            .eq('household_id', householdId)
-            .in('item_key', gone)
-            .then(({ error }) => reportWriteFailure('pantry_items.amendDelete', error));
+          queueWrite({
+            op: 'pantry_items.amendDelete',
+            table: 'pantry_items',
+            verb: 'delete',
+            match: [['household_id', 'eq', householdId], ['item_key', 'in', gone]],
+          });
         }
       },
       seedDemo: () => {
@@ -1304,7 +1317,7 @@ function CloudPantryIntelProvider({
         );
       },
     };
-  }, [stats, purchases, householdId, apply, applyPurchases, fetchPurchases, scheduleRefetch]);
+  }, [stats, purchases, householdId, apply, applyPurchases]);
 
   return <PantryIntelCtx.Provider value={value}>{children}</PantryIntelCtx.Provider>;
 }

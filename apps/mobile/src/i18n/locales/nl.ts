@@ -831,6 +831,13 @@ const nl = {
     inviteGetApp: 'Download de app: %{url}',
     inviteInApp: 'In de app: Instellingen → Huishouden → Deelnemen, voer dan de code in.',
   },
+  sync: {
+    waiting: 'Wachten op verbinding. Je wijzigingen zijn op deze telefoon opgeslagen.',
+    refused: 'Een wijziging kon niet worden opgeslagen en is teruggedraaid.',
+    offlineTitle: 'Korb is nu niet bereikbaar',
+    offlineBody: 'Je lijsten verschijnen hier zodra er verbinding is.',
+    signOutWarning: 'Sommige wijzigingen zijn nog niet verstuurd. Als je nu uitlogt, gaan ze verloren.',
+  },
   shop: {
     allDoneTitle: 'Alles in het mandje',
     allDoneBody: 'Alles afgevinkt. Fijn gewinkeld.',

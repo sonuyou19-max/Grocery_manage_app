@@ -18,6 +18,20 @@ import { forgetHomeList, rememberItemList } from '@/lib/item-home-list';
 import { findDuplicate, findEquivalent } from '@/lib/item-dup';
 import { recallItemDetails } from '@/lib/item-memory';
 import { reportWriteFailure } from '@/lib/monitoring';
+import {
+  kickOutbox,
+  onOutbox,
+  outboxReady,
+  outboxSnapshot,
+  queueWrite,
+  waitingSince,
+} from '@/lib/outbox';
+import {
+  applyWrites,
+  retryDelayMs,
+  type OutboxRow,
+  type PendingWrite,
+} from '@/lib/outbox-core';
 import { supabase } from '@/lib/supabase';
 import { useAppActive } from '@/lib/use-app-active';
 import { uuidv4 } from '@/lib/uuid';
@@ -216,6 +230,14 @@ interface GroceriesContext {
    * point: a flag that settles over the network can fail to settle at all.
    */
   hydrated: boolean;
+  /**
+   * Whether an empty `lists` can be believed. False for a signed-in person on a
+   * phone with no saved copy whose lists have not arrived yet: they may well
+   * have some, and "No lists yet" would tell them theirs are gone.
+   */
+  known: boolean;
+  /** The last read got no answer. Another one is already on its way. */
+  unreachable: boolean;
 }
 
 /** Exported for store/hold-still and nothing else. Read it through the hook. */
@@ -345,6 +367,10 @@ export function GroceriesProvider({ children }: PropsWithChildren) {
 const LOCAL_KEY = 'korb.lists.v2';
 
 function LocalGroceriesProvider({ children }: PropsWithChildren) {
+  // Also where someone signed in waits until their household has been read.
+  const { user } = useAuth();
+  const { needsHousehold, unreachable } = useHousehold();
+  const known = !user || needsHousehold;
   const [lists, setLists] = useState<List[]>([]);
   const hydrated = useRef(false);
   // Same fact as the ref, in state: the ref gates the debounced save (read
@@ -641,8 +667,20 @@ function LocalGroceriesProvider({ children }: PropsWithChildren) {
       setClaim: () => {},
       shoppersOnline: EMPTY_SHOPPERS,
       hydrated: hydratedState,
+      known,
+      unreachable: !known && unreachable,
     }),
-    [lists, visibleLists, hydratedState, patchItem, setChecked, insertParsed, resolveIfUnknown],
+    [
+      lists,
+      visibleLists,
+      hydratedState,
+      known,
+      unreachable,
+      patchItem,
+      setChecked,
+      insertParsed,
+      resolveIfUnknown,
+    ],
   );
 
   return <GroceriesCtx.Provider value={value}>{children}</GroceriesCtx.Provider>;
@@ -732,6 +770,33 @@ const mapList = (r: DbList): List => ({
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map(mapItem),
 });
+
+/**
+ * The state before anything is known. Compared by identity: an empty array from
+ * the server means "this household has no lists", and this one does not.
+ */
+const NOTHING_YET: List[] = [];
+
+/** The server's rows with everything not yet saved laid over them. */
+function withUnsent(rows: DbList[], writes: PendingWrite[], householdId: string): DbList[] {
+  if (writes.length === 0) return rows;
+  return applyWrites(rows, writes, 'shopping_lists', { household_id: householdId }, () => ({
+    store: null,
+  }))
+    .map((l) => ({
+      ...l,
+      list_items: applyWrites(l.list_items ?? [], writes, 'list_items', { list_id: l.id }, (w) => ({
+        price_cents: null,
+        checked: false,
+        checked_at: null,
+        claimed_by: null,
+        claimed_at: null,
+        bio: false,
+        created_at: new Date(w.at).toISOString(),
+      })),
+    }))
+    .sort((a, b) => a.position - b.position);
+}
 
 /** Marks this device's local lists as re-homed. Device-wide, like the log's. */
 const LISTS_MIGRATED_KEY = 'korb.lists.migrated.v1';
@@ -876,7 +941,7 @@ function CloudGroceriesProvider({
 }: PropsWithChildren<{ householdId: string }>) {
   const { user } = useAuth();
   const appActive = useAppActive();
-  const [lists, setLists] = useState<List[]>([]);
+  const [lists, setLists] = useState<List[]>(NOTHING_YET);
   // Set once the cache read below settles, however it settles. See the
   // `hydrated` note on GroceriesContext: local only, never the network.
   const [hydratedState, setHydratedState] = useState(false);
@@ -884,17 +949,27 @@ function CloudGroceriesProvider({
   const [shoppers, setShoppers] = useState<string[]>(EMPTY_SHOPPERS);
   const cacheKey = `korb.lists.cloud.${householdId}`;
   const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The last read got no answer. */
+  const [unreachable, setUnreachable] = useState(false);
+  const misses = useRef(0);
+  /** On screen and in the foreground, so asking again is worth it. */
+  const watching = useRef(false);
 
-  const applyServer = useCallback(
-    (rows: DbList[]) => {
-      const mapped = rows.map(mapList);
-      setLists(mapped);
-      AsyncStorage.setItem(cacheKey, JSON.stringify(mapped)).catch(() => {});
-    },
-    [cacheKey],
-  );
+  /*
+   * What is on screen is what is kept, unsent changes included.
+   *
+   * The copy used to be written only when the server answered, so everything
+   * ticked without signal existed in memory alone and a restart lost it. Not
+   * before the copy has been read, or the empty start would overwrite it.
+   */
+  useEffect(() => {
+    if (!hydratedState || lists === NOTHING_YET) return;
+    AsyncStorage.setItem(cacheKey, JSON.stringify(lists)).catch(() => {});
+  }, [lists, hydratedState, cacheKey]);
 
   const fetchLists = useCallback(async () => {
+    await outboxReady;
+    const waiting = outboxSnapshot();
     const { data, error } = await supabase
       .from('shopping_lists')
       /*
@@ -920,8 +995,27 @@ function CloudGroceriesProvider({
       .eq('household_id', householdId)
       .eq('archived', false)
       .order('position');
-    if (!error && data) applyServer(data as unknown as DbList[]);
-  }, [householdId, applyServer]);
+    if (error || !data) {
+      setUnreachable(true);
+      // Ask again by itself: standing in the shop with one bar, nobody thinks
+      // to close the app and open it.
+      if (!watching.current) return;
+      if (refetchTimer.current) clearTimeout(refetchTimer.current);
+      refetchTimer.current = setTimeout(
+        () => void fetchLists(),
+        retryDelayMs(misses.current),
+      );
+      misses.current += 1;
+      return;
+    }
+    misses.current = 0;
+    setUnreachable(false);
+    setLists(
+      withUnsent(data as unknown as DbList[], waitingSince(waiting), householdId).map(mapList),
+    );
+    // The server answers, so whatever is waiting can go.
+    if (waiting.length > 0) kickOutbox();
+  }, [householdId]);
 
   // One-time: bring a guest's lists into their first household. Runs after the
   // first fetch so it can see whether the household already has any.
@@ -932,48 +1026,36 @@ function CloudGroceriesProvider({
     refetchTimer.current = setTimeout(() => void fetchLists(), 300);
   }, [fetchLists]);
 
-  /**
-   * Handle a failed write by re-syncing with the server.
-   *
-   * A unique-violation (23505) is not really a failure: it means another member
-   * won a race to add the same item, and migration 0018 refused our duplicate.
-   * The right answer is the row they created, so we resync at once rather than
-   * on the debounce — the optimistic row we already painted is the phantom, and
-   * it should disappear in the same beat the user sees, not a third of a second
-   * later. Everything else keeps the debounce, which coalesces bursts.
-   */
-  const recoverFrom = useCallback(
-    (op: string, error: { code?: string; message?: string } | null) => {
-      if (!error) return;
-      /*
-       * Recover, then say so. The resync below puts the screen back to the
-       * truth, which is right and is also the whole problem: the user watches
-       * the thing they just added vanish and there is no other trace that it
-       * ever failed. `op` is a literal at each call site so one Sentry issue
-       * means one code path — see reportWriteFailure for what is and is not
-       * sent with it.
-       */
-      reportWriteFailure(op, error);
-      if (error.code === '23505') void fetchLists();
-      else scheduleRefetch();
-    },
-    [fetchLists, scheduleRefetch],
+  // A change was refused, or an outage has just ended: the outbox knows, and
+  // the rows on screen may no longer be the server's.
+  useEffect(
+    () =>
+      onOutbox((e) => {
+        if (e.type === 'stale') void fetchLists();
+      }),
+    [fetchLists],
   );
 
   // Initial load (cache first for instant paint), then live subscription.
   // While backgrounded we drop the socket; on return we refetch to catch up and
   // re-open it (see useAppActive).
+  const readCopy = useRef(false);
   useEffect(() => {
     let alive = true;
-    AsyncStorage.getItem(cacheKey)
-      .then((raw) => {
-        if (alive && raw) setLists(withPacks(JSON.parse(raw) as List[]));
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setHydratedState(true);
-      });
+    // Once. From then on the screen is ahead of the copy, never behind it.
+    if (!readCopy.current) {
+      readCopy.current = true;
+      AsyncStorage.getItem(cacheKey)
+        .then((raw) => {
+          if (!raw) return;
+          const saved = withPacks(JSON.parse(raw) as List[]);
+          setLists((prev) => (prev === NOTHING_YET ? saved : prev));
+        })
+        .catch(() => {})
+        .finally(() => setHydratedState(true));
+    }
     if (!appActive) return () => { alive = false; };
+    watching.current = true;
 
     // Bring a guest's lists across on the first cloud mount, then reload so the
     // just-uploaded rows are what the screen shows. Guarded by a ref as well as
@@ -992,6 +1074,7 @@ function CloudGroceriesProvider({
     // genuinely ephemeral — "who has the app open right now" should vanish when
     // someone closes it, which is exactly what a socket-scoped membership does
     // for free. (Claims are the opposite and live on the row; see 0015.)
+    let joined = false;
     const channel = supabase
       .channel(`lists-${householdId}`, { config: { presence: { key: user?.id ?? 'anon' } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'list_items' }, scheduleRefetch)
@@ -1008,6 +1091,13 @@ function CloudGroceriesProvider({
         );
       })
       .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          // Joined again after losing the connection: send what is waiting, and
+          // catch up on what other people changed while nobody could tell us.
+          if (joined || misses.current > 0) void fetchLists();
+          joined = true;
+          kickOutbox();
+        }
         // Announce ourselves only once the socket is actually joined; tracking
         // earlier is dropped silently.
         if (status === 'SUBSCRIBED' && user?.id) void channel.track({ at: Date.now() });
@@ -1015,6 +1105,7 @@ function CloudGroceriesProvider({
 
     return () => {
       alive = false;
+      watching.current = false;
       if (refetchTimer.current) clearTimeout(refetchTimer.current);
       // Leaving the channel drops our presence, so backgrounding the app takes
       // us out of "shopping now" rather than leaving a ghost behind.
@@ -1058,7 +1149,7 @@ function CloudGroceriesProvider({
    * `addTimeUnit` is the unit already computed (and already written) when the
    * row was first inserted. Passed in rather than re-read, purely so the DB
    * update below can skip itself when we already know it would be a no-op —
-   * the `.is('unit', null)` guard makes that safe either way, this just saves
+   * the `unit is null` guard makes that safe either way, this just saves
    * the round trip.
    */
   const resolveIfUnknown = useCallback(
@@ -1067,24 +1158,29 @@ function CloudGroceriesProvider({
       resolveCategoryAsync(name).then((res) => {
         if (!res || res.category === 'other') return;
         patchLocalItem(listId, itemId, { category: res.category });
-        void supabase
-          .from('list_items')
-          .update({ category: res.category })
-          .eq('id', itemId)
-          .then(({ error }) => reportWriteFailure('list_items.category', error));
+        queueWrite({
+          op: 'list_items.category',
+          table: 'list_items',
+          verb: 'update',
+          set: { category: res.category },
+          match: [['id', 'eq', itemId]],
+          quiet: true,
+        });
         // See the local store: only when the row still has no unit, since the
         // user may have picked one while the call was in flight. The
-        // `is('unit', null)` on the update is the same guard applied to the
-        // row another member might have edited from their phone.
+        // `unit is null` on the update is the same guard applied to the row
+        // another member might have edited from their phone.
         const learnedUnit = seedUnit(name, res.category, res.unit, null);
         if (learnedUnit && addTimeUnit == null) {
           fillUnitIfEmpty(listId, itemId, learnedUnit);
-          void supabase
-            .from('list_items')
-            .update({ unit: learnedUnit })
-            .eq('id', itemId)
-            .is('unit', null)
-            .then(({ error }) => reportWriteFailure('list_items.unit', error));
+          queueWrite({
+            op: 'list_items.unit',
+            table: 'list_items',
+            verb: 'update',
+            set: { unit: learnedUnit },
+            match: [['id', 'eq', itemId], ['unit', 'is', null]],
+            quiet: true,
+          });
         }
         void learnCategory(name, res.category);
       });
@@ -1113,8 +1209,7 @@ function CloudGroceriesProvider({
    *
    * Two steps here where local needed one, because the rows live on a server:
    * `visibleLists` makes the UI correct immediately and offline, and the effect
-   * removes the rows for good. If the delete fails there is nothing to retry —
-   * the filter already hid them, and the next launch tries again.
+   * removes the rows for good, whenever there is a connection to do it over.
    *
    * Deliberately not gated on "am I the one who ticked it": any member sweeping
    * is the right outcome, and the delete is idempotent, so two phones doing it
@@ -1122,23 +1217,27 @@ function CloudGroceriesProvider({
    */
   const day = useLocalDay();
   const visibleLists = useMemo(() => liveLists(lists, day), [lists, day]);
+  const swept = useRef(new Set<string>());
   useEffect(() => {
-    const doomed = lists.flatMap((l) => settledIds(l.items, day));
+    // Each row once: they stay in `lists` until the next read, and this runs
+    // on every change to it.
+    const doomed = lists
+      .flatMap((l) => settledIds(l.items, day))
+      .filter((id) => !swept.current.has(id));
     if (doomed.length === 0) return;
-    void supabase
-      .from('list_items')
-      .delete()
-      .in('id', doomed)
-      // No refetch: the filter has already hidden these rows, so a failure
-      // costs nothing today and the next launch tries again. It is still worth
-      // knowing about — a sweep that never succeeds means the table grows
-      // without bound behind a UI that looks fine.
-      .then(({ error }) => reportWriteFailure('list_items.sweep', error));
+    for (const id of doomed) swept.current.add(id);
+    queueWrite({
+      op: 'list_items.sweep',
+      table: 'list_items',
+      verb: 'delete',
+      match: [['id', 'in', doomed]],
+      quiet: true,
+    });
   }, [lists, day]);
 
   const value = useMemo<GroceriesContext>(() => {
-    const dbPatch = (patch: InternalPatch): Record<string, unknown> => {
-      const db: Record<string, unknown> = {};
+    const dbPatch = (patch: InternalPatch): OutboxRow => {
+      const db: OutboxRow = {};
       if (patch.name !== undefined) db.name = patch.name;
       if (patch.category !== undefined) db.category = patch.category;
       if (patch.quantity !== undefined) db.quantity = patch.quantity;
@@ -1177,21 +1276,23 @@ function CloudGroceriesProvider({
             : l,
         ),
       );
-      supabase
-        .from('list_items')
-        .insert({
-          id,
-          list_id: listId,
-          name: p.name,
-          category: p.category,
-          quantity,
-          unit,
-          store,
-          added_by: user?.id ?? null,
-        })
-        .then(({ error }) => {
-          recoverFrom('list_items.insert.parsed', error);
-        });
+      queueWrite({
+        op: 'list_items.insert.parsed',
+        table: 'list_items',
+        verb: 'insert',
+        rows: [
+          {
+            id,
+            list_id: listId,
+            name: p.name,
+            category: p.category,
+            quantity,
+            unit,
+            store,
+            added_by: user?.id ?? null,
+          },
+        ],
+      });
       rememberItemList(p.name, listId);
       resolveIfUnknown(listId, id, p.name, p.category, unit);
     };
@@ -1201,13 +1302,12 @@ function CloudGroceriesProvider({
       addList: (name) => {
         const id = uuidv4();
         setLists((prev) => [...prev, { id, name, store: null, items: [] }]);
-        supabase
-          .from('shopping_lists')
-          .insert({ id, household_id: householdId, name, position: lists.length })
-          .then(({ error }) => {
-            reportWriteFailure('shopping_lists.insert', error);
-            if (error) scheduleRefetch();
-          });
+        queueWrite({
+          op: 'shopping_lists.insert',
+          table: 'shopping_lists',
+          verb: 'insert',
+          rows: [{ id, household_id: householdId, name, position: lists.length }],
+        });
         return id;
       },
       renameList: (listId, name) => {
@@ -1216,26 +1316,23 @@ function CloudGroceriesProvider({
         setLists((prev) =>
           prev.map((l) => (l.id === listId ? { ...l, name: clean } : l)),
         );
-        supabase
-          .from('shopping_lists')
-          .update({ name: clean })
-          .eq('id', listId)
-          .then(({ error }) => {
-            reportWriteFailure('shopping_lists.rename', error);
-            if (error) scheduleRefetch();
-          });
+        queueWrite({
+          op: 'shopping_lists.rename',
+          table: 'shopping_lists',
+          verb: 'update',
+          set: { name: clean },
+          match: [['id', 'eq', listId]],
+        });
       },
       deleteList: (listId) => {
         setLists((prev) => prev.filter((l) => l.id !== listId));
         forgetHomeList(listId);
-        supabase
-          .from('shopping_lists')
-          .delete()
-          .eq('id', listId)
-          .then(({ error }) => {
-            reportWriteFailure('shopping_lists.delete', error);
-            if (error) scheduleRefetch();
-          });
+        queueWrite({
+          op: 'shopping_lists.delete',
+          table: 'shopping_lists',
+          verb: 'delete',
+          match: [['id', 'eq', listId]],
+        });
       },
       reorderLists: (orderedIds) => {
         setLists((prev) => {
@@ -1245,11 +1342,14 @@ function CloudGroceriesProvider({
           );
         });
         orderedIds.forEach((id, i) => {
-          void supabase
-            .from('shopping_lists')
-            .update({ position: i })
-            .eq('id', id)
-            .then(({ error }) => reportWriteFailure('shopping_lists.reorder', error));
+          queueWrite({
+            op: 'shopping_lists.reorder',
+            table: 'shopping_lists',
+            verb: 'update',
+            set: { position: i },
+            match: [['id', 'eq', id]],
+            quiet: true,
+          });
         });
       },
       addItem: (listId, name) => {
@@ -1268,21 +1368,23 @@ function CloudGroceriesProvider({
               : l,
           ),
         );
-        supabase
-          .from('list_items')
-          .insert({
-            id,
-            list_id: listId,
-            name: clean,
-            category,
-            quantity: null,
-            unit,
-            store: null,
-            added_by: user?.id ?? null,
-          })
-          .then(({ error }) => {
-            recoverFrom('list_items.insert', error);
-          });
+        queueWrite({
+          op: 'list_items.insert',
+          table: 'list_items',
+          verb: 'insert',
+          rows: [
+            {
+              id,
+              list_id: listId,
+              name: clean,
+              category,
+              quantity: null,
+              unit,
+              store: null,
+              added_by: user?.id ?? null,
+            },
+          ],
+        });
         rememberItemList(clean, listId);
         resolveIfUnknown(listId, id, clean, category, unit);
         return id;
@@ -1313,13 +1415,13 @@ function CloudGroceriesProvider({
           }
           // Ticked off from a previous shop: bring that row back to "to buy".
           setCheckedLocal(listId, existing.id, false);
-          supabase
-            .from('list_items')
-            .update({ checked: false, checked_at: null })
-            .eq('id', existing.id)
-            .then(({ error }) => {
-              recoverFrom('list_items.revive', error);
-            });
+          queueWrite({
+            op: 'list_items.revive',
+            table: 'list_items',
+            verb: 'update',
+            set: { checked: false, checked_at: null },
+            match: [['id', 'eq', existing.id]],
+          });
           rememberItemList(p.name, listId);
           return 'revived';
         }
@@ -1331,28 +1433,30 @@ function CloudGroceriesProvider({
         setLists((prev) =>
           prev.map((l) => (l.id === listId ? { ...l, items: [...l.items, row] } : l)),
         );
-        supabase
-          .from('list_items')
-          .insert({
-            id: row.id,
-            list_id: listId,
-            name: row.name,
-            category: row.category,
-            quantity: row.quantity,
-            unit: row.unit,
-            packs: row.packs,
-            price_cents: row.priceCents,
-            store: row.store,
-            // Both columns in one insert. A row whose `checked` and
-            // `checked_at` disagree either never settles or settles while still
-            // on the list — see lib/list-sweep, which owns that rule.
-            checked: true,
-            checked_at: new Date(row.checkedAt ?? Date.now()).toISOString(),
-            added_by: user?.id ?? null,
-          })
-          .then(({ error }) => {
-            recoverFrom('list_items.insert.bought', error);
-          });
+        queueWrite({
+          op: 'list_items.insert.bought',
+          table: 'list_items',
+          verb: 'insert',
+          rows: [
+            {
+              id: row.id,
+              list_id: listId,
+              name: row.name,
+              category: row.category,
+              quantity: row.quantity,
+              unit: row.unit,
+              packs: row.packs,
+              price_cents: row.priceCents,
+              store: row.store,
+              // Both columns in one insert. A row whose `checked` and
+              // `checked_at` disagree either never settles or settles while
+              // still on the list. See lib/list-sweep, which owns that rule.
+              checked: true,
+              checked_at: new Date(row.checkedAt ?? Date.now()).toISOString(),
+              added_by: user?.id ?? null,
+            },
+          ],
+        });
         rememberItemList(item.name, listId);
       },
       toggleItem: (listId, itemId) => {
@@ -1365,23 +1469,23 @@ function CloudGroceriesProvider({
         // they are never written apart — see lib/list-sweep.ts.
         const at = next ? new Date().toISOString() : null;
         setCheckedLocal(listId, itemId, next);
-        supabase
-          .from('list_items')
-          .update({ checked: next, checked_at: at })
-          .eq('id', itemId)
-          .then(({ error }) => {
-            recoverFrom('list_items.toggle', error);
-          });
+        queueWrite({
+          op: 'list_items.toggle',
+          table: 'list_items',
+          verb: 'update',
+          set: { checked: next, checked_at: at },
+          match: [['id', 'eq', itemId]],
+        });
       },
       updateItem: (listId, itemId, patch) => {
         patchLocalItem(listId, itemId, patch);
-        supabase
-          .from('list_items')
-          .update(dbPatch(patch))
-          .eq('id', itemId)
-          .then(({ error }) => {
-            recoverFrom('list_items.update', error);
-          });
+        queueWrite({
+          op: 'list_items.update',
+          table: 'list_items',
+          verb: 'update',
+          set: dbPatch(patch),
+          match: [['id', 'eq', itemId]],
+        });
         if (patch.category) {
           const target = lists.find((l) => l.id === listId)?.items.find((it) => it.id === itemId);
           if (target) void learnCategory(target.name, patch.category);
@@ -1400,27 +1504,25 @@ function CloudGroceriesProvider({
         const conflict = findDuplicate(items, clean, itemId);
         if (conflict) return { ok: false, conflict };
         patchLocalItem(listId, itemId, { name: clean });
-        supabase
-          .from('list_items')
-          .update({ name: clean })
-          .eq('id', itemId)
-          .then(({ error }) => {
-            recoverFrom('list_items.rename', error);
-          });
+        queueWrite({
+          op: 'list_items.rename',
+          table: 'list_items',
+          verb: 'update',
+          set: { name: clean },
+          match: [['id', 'eq', itemId]],
+        });
         return { ok: true };
       },
       deleteItem: (listId, itemId) => {
         setLists((prev) =>
           prev.map((l) => (l.id === listId ? { ...l, items: l.items.filter((it) => it.id !== itemId) } : l)),
         );
-        supabase
-          .from('list_items')
-          .delete()
-          .eq('id', itemId)
-          .then(({ error }) => {
-            reportWriteFailure('list_items.delete', error);
-            if (error) scheduleRefetch();
-          });
+        queueWrite({
+          op: 'list_items.delete',
+          table: 'list_items',
+          verb: 'delete',
+          match: [['id', 'eq', itemId]],
+        });
       },
       setClaim: (listId, itemId, claimed) => {
         const claimedBy = claimed ? user?.id ?? null : null;
@@ -1440,31 +1542,32 @@ function CloudGroceriesProvider({
               : l,
           ),
         );
-        supabase
-          .from('list_items')
-          .update({
+        queueWrite({
+          op: 'list_items.claim',
+          table: 'list_items',
+          verb: 'update',
+          set: {
             claimed_by: claimedBy,
             claimed_at: claimedAt ? new Date(claimedAt).toISOString() : null,
-          })
-          .eq('id', itemId)
-          .then(({ error }) => {
-            reportWriteFailure('list_items.claim', error);
-            if (error) scheduleRefetch();
-          });
+          },
+          match: [['id', 'eq', itemId]],
+          quiet: true,
+        });
       },
       shoppersOnline: shoppers,
       hydrated: hydratedState,
+      known: lists !== NOTHING_YET,
+      unreachable,
     };
   }, [
     lists,
     hydratedState,
+    unreachable,
     shoppers,
     householdId,
     user,
     patchLocalItem,
     setCheckedLocal,
-    scheduleRefetch,
-    recoverFrom,
     resolveIfUnknown,
   ]);
 

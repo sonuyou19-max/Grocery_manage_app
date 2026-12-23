@@ -1,8 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { reportWriteFailure } from '@/lib/monitoring';
+import { queueWrite } from '@/lib/outbox';
 import { normalizeKey } from '@/lib/pantry-intel';
-import { supabase } from '@/lib/supabase';
 
 /**
  * Per-item "home list" memory — which list an item belongs on.
@@ -89,17 +88,17 @@ export function rememberItemList(name: string, listId: string): void {
 
   // Signed out, there is no household to share with and `scope` says so.
   if (scope === 'local') return;
-  supabase
-    .from('pantry_items')
-    .update({ home_list_id: listId })
-    .eq('household_id', scope)
-    .eq('item_key', key)
-    .then(({ error }) => {
-      // Reported, not retried, and never surfaced: the local write above has
-      // already made this device behave correctly, so a failure here costs the
-      // OTHER member's chips until the next add — not this user's.
-      reportWriteFailure('pantry_items.homeList', error);
-    });
+  queueWrite({
+    op: 'pantry_items.homeList',
+    table: 'pantry_items',
+    verb: 'update',
+    set: { home_list_id: listId },
+    match: [['household_id', 'eq', scope], ['item_key', 'eq', key]],
+    // Never surfaced: the local write above has already made this device behave
+    // correctly, so a refusal costs the OTHER member's chips until the next
+    // add, not this user's.
+    quiet: true,
+  });
 }
 
 /**

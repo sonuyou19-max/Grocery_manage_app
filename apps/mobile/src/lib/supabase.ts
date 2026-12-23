@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type Session } from '@supabase/supabase-js';
 import 'react-native-url-polyfill/auto';
 
 /**
@@ -16,14 +16,70 @@ const KORB_SUPABASE_ANON_KEY =
 export const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? KORB_SUPABASE_URL;
 export const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? KORB_SUPABASE_ANON_KEY;
 
+/** The client's own default, spelled out because readExpiredSession needs it too. */
+const SESSION_KEY = `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`;
+
+let signedIn = false;
+
+/** Told by the auth store. See `memberFetch`. */
+export function expectSignedIn(yes: boolean): void {
+  signedIn = yes;
+}
+
+/**
+ * Never ask the database for a signed-in person's data as a stranger.
+ *
+ * When a login has run out and cannot be renewed, because there is no signal at
+ * that moment, supabase-js quietly sends the public key instead. The database
+ * then answers honestly: a stranger has no lists, and an update by a stranger
+ * matches no rows. Both come back as a SUCCESS, so the app would replace the
+ * saved lists with nothing and call an unsaved change saved.
+ *
+ * Failing here turns that into what it is, a request that did not get through,
+ * and everything that handles bad reception handles this too.
+ */
+const memberFetch: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (
+    signedIn &&
+    url.includes('/rest/v1/') &&
+    new Headers(init?.headers).get('Authorization') === `Bearer ${supabaseAnonKey}`
+  ) {
+    return Promise.reject(new TypeError('login not renewed yet'));
+  }
+  return fetch(input, init);
+};
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  global: { fetch: memberFetch },
   auth: {
     storage: AsyncStorage,
+    storageKey: SESSION_KEY,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
   },
 });
+
+/**
+ * The session as it was last saved on this phone, but only if it has run out.
+ *
+ * `getSession()` answers "signed out" when an old login cannot be renewed, and
+ * takes up to half a minute to say so. That is the shop with no reception: the
+ * app would open as a guest, with no lists. The person is still signed in and
+ * this is who they are; the client renews the login when there is signal.
+ */
+export async function readExpiredSession(): Promise<Session | null> {
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    const s = raw ? (JSON.parse(raw) as Partial<Session>) : null;
+    if (!s?.access_token || !s.refresh_token || !s.user?.id || !s.expires_at) return null;
+    // The client's own margin: inside it, getSession goes to the network.
+    return s.expires_at * 1000 - Date.now() < 90_000 ? (s as Session) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Headers for a call to an AI edge function.

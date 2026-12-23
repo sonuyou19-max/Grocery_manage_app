@@ -843,6 +843,13 @@ const en = {
     inviteGetApp: 'Get the app: %{url}',
     inviteInApp: 'In the app: Settings → Household → Join, then enter the code.',
   },
+  sync: {
+    waiting: 'Waiting for a connection. Your changes are saved on this phone.',
+    refused: 'A change couldn’t be saved, so it was undone.',
+    offlineTitle: 'Can’t reach Korb right now',
+    offlineBody: 'Your lists will appear here as soon as there’s a connection.',
+    signOutWarning: 'Some changes haven’t been sent yet. Signing out now loses them.',
+  },
   shop: {
     allDoneTitle: 'All in the cart',
     allDoneBody: "Everything's ticked off. Nice shop.",

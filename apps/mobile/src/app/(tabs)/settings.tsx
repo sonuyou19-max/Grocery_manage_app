@@ -11,6 +11,7 @@ import { TextPromptModal } from '@/components/text-prompt-modal';
 import { languageByCode, regionByCode } from '@/i18n';
 import { billingAvailable } from '@/lib/billing';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/legal';
+import { outboxStatus } from '@/lib/outbox';
 import { normalizeKey } from '@/lib/pantry-intel';
 import { useAuth } from '@/store/auth';
 import { useEntitlement } from '@/store/entitlement';
@@ -84,10 +85,14 @@ function Settings() {
   };
 
   const confirmSignOut = () =>
-    Alert.alert(t('settings.signOut'), t('settings.signOutMessage'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('settings.signOut'), style: 'destructive', onPress: () => void signOut() },
-    ]);
+    Alert.alert(
+      t('settings.signOut'),
+      outboxStatus().count > 0 ? t('sync.signOutWarning') : t('settings.signOutMessage'),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('settings.signOut'), style: 'destructive', onPress: () => void signOut() },
+      ],
+    );
 
   const [deleting, setDeleting] = useState(false);
 

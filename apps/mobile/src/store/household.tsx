@@ -138,6 +138,8 @@ interface HouseholdContext {
    * perfectly well backed up.
    */
   needsHousehold: boolean;
+  /** The last read got no answer, so an empty roster says nothing. */
+  unreachable: boolean;
   refresh: () => Promise<void>;
   /** Creates and switches to it. */
   /**
@@ -240,6 +242,21 @@ const friendlyError = (message: string, t: TFn): string => {
 const ACTIVE_KEY = 'korb.activeHousehold.v1';
 
 /**
+ * The households and their members as last seen, for a start without signal.
+ *
+ * The lists have always had a copy on the phone; the household they belong to
+ * did not. So an offline start showed the lists and, one layer down, filed what
+ * was ticked off them as a guest's purchases, in a log that nothing ever sends.
+ */
+const ROSTER_KEY = 'korb.roster.v1';
+
+interface Roster {
+  userId: string;
+  households: Household[];
+  members: Record<string, Member[]>;
+}
+
+/**
  * Which household the app should be looking at.
  *
  * ---------------------------------------------------------------------------
@@ -318,6 +335,7 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
    */
   const [requests, setRequests] = useState<JoinRequest[]>([]);
   const [loading, setLoading] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   /**
    * The user id the current `households` answer belongs to, or undefined before
    * any fetch has finished.
@@ -443,6 +461,24 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
    * know yet" and "we asked, and the answer is none" are different states and
    * this is the only function in a position to tell them apart.
    */
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    let alive = true;
+    AsyncStorage.getItem(ROSTER_KEY)
+      .then((raw) => {
+        const saved = raw ? (JSON.parse(raw) as Roster) : null;
+        // Only until the server has answered, and only this person's own.
+        if (!alive || !saved || saved.userId !== userId || sigRef.current) return;
+        setHouseholds((prev) => (prev.length > 0 ? prev : saved.households));
+        setByHousehold((prev) => (Object.keys(prev).length > 0 ? prev : saved.members));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
   const refresh = useCallback(async () => {
     // Nothing to say yet, and saying it is the bug. Not an early state to be
     // tidied away: `initializing` goes false exactly once, so this only ever
@@ -499,6 +535,7 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
        * Only the households query is checked. The other two decorate what is on
        * screen; this one is what the selection is resolved against.
        */
+      setUnreachable(householdsError != null);
       if (householdsError) return;
 
       const list = ((householdRows as Household[] | null) ?? []).sort((a, b) =>
@@ -544,6 +581,8 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
         setHouseholds(list);
         setByHousehold(grouped);
         setRequests(pending);
+        const roster: Roster = { userId: user.id, households: list, members: grouped };
+        AsyncStorage.setItem(ROSTER_KEY, JSON.stringify(roster)).catch(() => {});
       }
       // Here, not in the finally: this is the only line that has seen the
       // query answer. A throw or an error above leaves the previous verdict
@@ -695,6 +734,7 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
       myName,
       loading,
       needsHousehold,
+      unreachable,
       refresh,
       createHousehold: async (name, displayName) => {
         if (!user) return { error: t('householdError.signInFirst') };
@@ -883,6 +923,7 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
       rememberName,
       loading,
       needsHousehold,
+      unreachable,
       refresh,
       user,
       t,

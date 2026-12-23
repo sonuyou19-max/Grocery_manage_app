@@ -834,6 +834,13 @@ const de = {
     inviteGetApp: 'App laden: %{url}',
     inviteInApp: 'In der App: Einstellungen → Haushalt → Beitreten, dann den Code eingeben.',
   },
+  sync: {
+    waiting: 'Warte auf Verbindung. Deine Änderungen sind auf diesem Handy gespeichert.',
+    refused: 'Eine Änderung konnte nicht gespeichert werden und wurde zurückgenommen.',
+    offlineTitle: 'Korb ist gerade nicht erreichbar',
+    offlineBody: 'Deine Listen erscheinen hier, sobald es eine Verbindung gibt.',
+    signOutWarning: 'Einige Änderungen wurden noch nicht übertragen. Wenn du dich jetzt abmeldest, gehen sie verloren.',
+  },
   shop: {
     allDoneTitle: 'Alles im Wagen',
     allDoneBody: 'Alles abgehakt. Guter Einkauf.',

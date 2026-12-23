@@ -709,7 +709,7 @@ assert(
   assert(row != null && /brand: entry\.brand/.test(row[0]), 'brand is on the written row');
   assert(row != null && /receipt_id: detail\?\.receiptId/.test(row[0]), 'receipt_id is on the written row');
   assert(
-    row != null && intel.indexOf('.update(row)') > intel.indexOf(row[0]),
+    row != null && intel.indexOf('set: row,') > intel.indexOf(row[0]),
     'the same row is used for the amendment',
     'a brand written only on inserts would be missing from every purchase a receipt corrected — which is most of them',
   );

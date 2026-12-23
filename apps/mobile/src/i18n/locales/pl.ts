@@ -935,6 +935,13 @@ const pl = {
     inviteGetApp: 'Pobierz aplikację: %{url}',
     inviteInApp: 'W aplikacji: Ustawienia → Gospodarstwo → Dołącz, a potem wpisz kod.',
   },
+  sync: {
+    waiting: 'Czekam na połączenie. Twoje zmiany są zapisane na tym telefonie.',
+    refused: 'Nie udało się zapisać zmiany, więc została cofnięta.',
+    offlineTitle: 'Nie można teraz połączyć się z Korb',
+    offlineBody: 'Twoje listy pojawią się tutaj, gdy tylko będzie połączenie.',
+    signOutWarning: 'Niektóre zmiany nie zostały jeszcze wysłane. Jeśli teraz się wylogujesz, przepadną.',
+  },
   shop: {
     allDoneTitle: 'Wszystko w koszyku',
     allDoneBody: 'Wszystko odhaczone. Udanych zakupów.',

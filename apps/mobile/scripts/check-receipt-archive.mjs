@@ -193,14 +193,17 @@ assert('amendReceipt is extractable', amend.length > 0);
  * a second import, and it has to be scoped to THIS receipt — a delete by item
  * key would take purchases the shopper logged by hand.
  */
-assert('a correction deletes what the receipt wrote', /\.eq\('receipt_id', receiptId\)/.test(amend));
+assert('a correction deletes what the receipt wrote', /\['receipt_id', 'eq', receiptId\]/.test(amend));
 assert(
   '...scoped to this receipt and no other',
   /const previous = purchasesRef\.current\.filter\(\(p\) => p\.receiptId === receiptId\)/.test(amend),
 );
 assert(
   '...and does not insert when the delete failed',
-  /if \(error\) \{\s*void fetchPurchases\(\);\s*return;\s*\}/.test(amend),
+  // The insert names the delete it depends on; lib/outbox drops it if that one
+  // is refused, which check-outbox runs.
+  /const cleared = queueWrite\(\{\s*op: 'price_entries\.amendDelete'/.test(amend) &&
+    /op: 'price_entries\.amendInsert'[\s\S]*?after: cleared,/.test(amend),
 );
 
 /*
@@ -216,7 +219,7 @@ assert('...for both sides of the change', /for \(const p of previous\) touched\.
 assert('...and for what the correction adds', /for \(const e of entries\) touched\.add/.test(amend));
 assert(
   '...with an emptied item removed entirely',
-  /delete rebuilt\[key\]/.test(amend) && /\.in\('item_key', gone\)/.test(amend),
+  /delete rebuilt\[key\]/.test(amend) && /\['item_key', 'in', gone\]/.test(amend),
 );
 /*
  * Settings survive. A staple flag or a pinned cadence is not a consequence of a

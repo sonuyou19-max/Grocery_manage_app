@@ -832,6 +832,13 @@ const fr = {
     inviteGetApp: 'Télécharge l’app : %{url}',
     inviteInApp: 'Dans l’app : Réglages → Foyer → Rejoindre, puis saisis le code.',
   },
+  sync: {
+    waiting: 'En attente de connexion. Tes modifications sont enregistrées sur ce téléphone.',
+    refused: 'Une modification n’a pas pu être enregistrée et a été annulée.',
+    offlineTitle: 'Korb est injoignable pour l’instant',
+    offlineBody: 'Tes listes apparaîtront ici dès qu’il y aura une connexion.',
+    signOutWarning: 'Certaines modifications n’ont pas encore été envoyées. Si tu te déconnectes maintenant, elles seront perdues.',
+  },
   shop: {
     allDoneTitle: 'Tout est dans le panier',
     allDoneBody: 'Tout est coché. Bonnes courses.',

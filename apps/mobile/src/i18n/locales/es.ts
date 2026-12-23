@@ -832,6 +832,13 @@ const es = {
     inviteGetApp: 'Descarga la app: %{url}',
     inviteInApp: 'En la app: Ajustes → Hogar → Unirse, y luego introduce el código.',
   },
+  sync: {
+    waiting: 'Esperando conexión. Tus cambios están guardados en este teléfono.',
+    refused: 'No se pudo guardar un cambio, así que se ha deshecho.',
+    offlineTitle: 'No se puede conectar con Korb ahora',
+    offlineBody: 'Tus listas aparecerán aquí en cuanto haya conexión.',
+    signOutWarning: 'Algunos cambios aún no se han enviado. Si cierras sesión ahora, se perderán.',
+  },
   shop: {
     allDoneTitle: 'Todo en el carrito',
     allDoneBody: 'Todo marcado. Buena compra.',

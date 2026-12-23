@@ -1,4 +1,4 @@
-import type { Session, User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import {
   createContext,
   useContext,
@@ -11,7 +11,8 @@ import {
 import { wipeLoyaltyCards } from '@/lib/loyalty-cards';
 import { clearAccountDataFromDevice } from '@/lib/local-data';
 import { forgetProfileName } from '@/lib/profile-name';
-import { supabase } from '@/lib/supabase';
+import { flushOutbox, setOutboxOwner } from '@/lib/outbox';
+import { expectSignedIn, readExpiredSession, supabase } from '@/lib/supabase';
 import { useT } from '@/store/locale';
 
 /**
@@ -67,10 +68,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
+    let answered = false;
+    // One door in, so the outbox and the database client always hear about a
+    // change of user before anything on screen can act on it.
+    const apply = (next: Session | null) => {
+      setOutboxOwner(next?.user.id ?? null);
+      expectSignedIn(next != null);
+      setSession(next);
+    };
+
+    // A login that has run out: show the app as this person straight away and
+    // let the renewal below happen in its own time. See readExpiredSession.
+    void readExpiredSession().then((stored) => {
+      if (answered || !stored) return;
+      apply(stored);
+      setInitializing(false);
+    });
+
     supabase.auth
       .getSession()
-      .then(({ data }) => {
-        setSession(data.session);
+      .then(({ data, error }) => {
+        // No signal is not a sign-out. The stored session above stands.
+        if (!data.session && isAuthRetryableFetchError(error)) return;
+        answered = true;
+        apply(data.session);
       })
       /*
        * getSession() reads the stored session, and will hit the network to
@@ -79,19 +100,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
        * `initializing`; the moment the splash gate did, one failed refresh
        * meant an app that never finished launching.
        *
-       * Signed out is the correct interpretation of "we could not establish a
-       * session", and it is also the recoverable one: the sign-in screen works
-       * offline, whereas a permanent splash does not.
+       * Whatever is stored on the phone is left standing. If there is nothing,
+       * the session is already null and the app opens signed out, which is the
+       * recoverable state: a permanent splash is not.
        */
-      .catch(() => {
-        setSession(null);
-      })
+      .catch(() => {})
       .finally(() => {
         setInitializing(false);
       });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-      setSession(next);
+    const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
+      // The client also announces "no session" when it merely failed to renew
+      // one. Only an actual sign-out, or a login the server has ended, is one.
+      if (!next && event !== 'SIGNED_OUT') return;
+      answered = true;
+      apply(next);
     });
 
     return () => sub.subscription.unsubscribe();
@@ -172,6 +195,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         // flight can rewrite its own cache. That cache is keyed per household
         // and is only ever read again after signing back in as the same user,
         // at which point a fresh fetch replaces it anyway.
+        //
+        // Before either: whatever is still waiting gets one short chance to be
+        // sent, because without the login it never can be.
+        await flushOutbox(4000);
         await clearAccountDataFromDevice();
         await supabase.auth.signOut();
       },
