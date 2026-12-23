@@ -207,11 +207,6 @@ const fr = {
       'Rejoins notre liste de courses « %{name} » sur Korb. Code d’invitation : %{code}',
   },
   lists: {
-    vibeTitle: 'Point garde-manger',
-    vibeReview: {
-      one: '%{count} article à vérifier',
-      other: '%{count} articles à vérifier',
-    },
     vibeListedTitle: 'Déjà réglé 🧺',
     vibeLearningTitle: "J'apprends encore ton rythme",
     vibeLearningBody: "Fais tes courses comme d'habitude. Après quelques passages, je te préviendrai avant que tu sois à court.",
@@ -235,6 +230,10 @@ const fr = {
     allBought: 'Tout est acheté',
     nothingOnIt: 'Encore vide',
     buildWeekly: 'Composer ma liste de la semaine',
+    mightNeed: {
+      one: '%{count} article dont tu as peut-être besoin',
+      other: '%{count} articles dont tu as peut-être besoin',
+    },
     emptyTitle: 'Aucune liste',
     emptyBody:
       'Appuie sur + en bas pour commencer — une liste vierge ou une recette dont Korb extrait les ingrédients. Ajoute des articles, coche-les en faisant tes courses et partage la liste en direct avec tes proches.',
@@ -337,7 +336,7 @@ const fr = {
     section: 'Je n’achète plus',
     sectionHint: 'Korb garde leur historique mais les exclut de tout le reste.',
     action: 'Je n’achète plus ça',
-    hint: 'L’article quitte le mix de placard, le Vibe Check et tes insights. L’historique et les prix sont gardés, et un nouvel achat le ramène aussitôt.',
+    hint: 'L’article quitte le mix de placard, la liste de la semaine et tes insights. L’historique et les prix sont gardés, et un nouvel achat le ramène aussitôt.',
     badge: 'Arrêté',
     resume: 'Je le rachète',
     resumeFor: 'Racheter %{item}',
@@ -399,7 +398,7 @@ const fr = {
   staple: {
     badge: 'Essentiel',
     keepTitle: 'Toujours en avoir',
-    keepHint: 'Passe en premier dans le Check garde-manger quand c’est le moment — pour ne jamais en manquer.',
+    keepHint: 'Passe en premier sur la liste de la semaine quand c’est le moment — pour ne jamais en manquer.',
     cadenceTitle: 'À quelle fréquence tu en rachètes',
     cadenceAuto: 'Laisser Korb apprendre',
     everyDays: { one: 'Tous les %{count} jour', other: 'Tous les %{count} jours' },
@@ -572,7 +571,7 @@ const fr = {
       history: 'Une année entière',
       moves: 'Variations de prix',
       cheaper: 'Moins cher ailleurs',
-      vibe: 'Vibe Check',
+      vibe: 'Liste de la semaine',
     },
     pillar: {
       moneyTitle: 'ÉCONOMISER',
@@ -599,7 +598,7 @@ const fr = {
       ecoTitle: 'Vois ton impact baisser',
       ecoBody: 'Ton score climat, semaine après semaine, pour voir si ton panier change vraiment.',
       vibeTitle: 'Fini le « il nous manque quoi ? »',
-      vibeBody: 'Quelques swipes et la liste de la semaine se construit toute seule à partir de ce qui manque vraiment.',
+      vibeBody: 'Korb repère ce qui va manquer et prépare la liste de la semaine. Garde ce qu’il te faut, laisse le reste.',
       pantryMixTitle: 'Tout le panier d’un coup d’œil',
       pantryMixBody: 'Fruits et légumes, protéines, féculents — la façon dont ton foyer mange vraiment, pas juste ce que tu as acheté.',
       staplesTitle: 'Fini de refaire la même liste',
@@ -882,6 +881,7 @@ const fr = {
     lapsed: 'Pas achetés depuis un moment',
     tickAll: 'Tout cocher',
     untickAll: 'Tout décocher',
+    oneByOne: 'Passer en revue un par un',
     nothing: 'Rien cette semaine',
     recapThisWeek: 'Cette semaine',
     recapWriting: 'Rédaction de ton récap…',
@@ -907,9 +907,9 @@ const fr = {
     syncTitle: 'Une liste, tout le monde synchro',
     syncBody:
       'Partage un foyer et tes listes se mettent à jour en direct sur chaque téléphone. Celui qui prend le lait, tout le monde le voit.',
-    vibeTitle: 'Point garde-manger',
+    vibeTitle: 'Ta liste de la semaine, déjà prête',
     vibeBody:
-      'Korb apprend à quelle vitesse tu épuises les choses et te laisse réapprovisionner d’un swipe — avant que ça manque.',
+      'Korb apprend à quelle vitesse tu épuises les choses et te suggère quoi acheter — avant que ça manque.',
     insightsTitle: 'Des analyses qui te comprennent',
     insightsBody:
       'Vois l’équilibre de ton panier, tes incontournables et un récap hebdo chaleureux de ta façon de faire les courses.',

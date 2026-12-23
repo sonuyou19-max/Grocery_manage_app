@@ -56,10 +56,14 @@ import { useVibeDeck, usePantryIntel, type DeckCard } from '@/store/pantry-intel
 import { DISPLAY_FONT, radii, spacing, type, useTheme } from '@/theme';
 
 /**
- * Pantry Vibe Check — a swipe through everything the app thinks is running low.
- * Left = "Almost Out" (adds it to a list), right = "Still Good" (teaches the
- * model to wait longer). Weighty physics, soft haptics, then a glow and "All
- * Set." on the last card.
+ * This week's list, one card at a time. Opened from the list itself; it was a
+ * card of its own on Home, called the Vibe Check, and nobody reads that name on
+ * screen any more.
+ *
+ * Left adds it to a list, and shortens how long Korb thinks it lasts if it ran
+ * out early. Right is "still good": it is left alone for a while and nothing is
+ * learned from it (see applyStillGood). Weighty physics, soft haptics, then a
+ * glow and "All Set." on the last card.
  */
 /**
  * The gate. This route is reachable by deep link, so guarding the Pantry tab
@@ -337,7 +341,7 @@ function SignedInVibeCheck() {
             <Ionicons name="close" size={28} color="#FFFFFF" />
           </Pressable>
           <View style={styles.headerMid}>
-            <Text style={[type.h3, styles.headerTitle]}>{t('lists.vibeTitle')}</Text>
+            <Text style={[type.h3, styles.headerTitle]}>{t('weekly.oneByOne')}</Text>
             {!done && remaining.length > 0 && (
               <Text style={styles.headerCount}>
                 {t('vibeCheck.left', { count: remaining.length })}

@@ -332,7 +332,7 @@ function Settings() {
             <Card>
               <View style={styles.row}>
                 <Ionicons name="flask-outline" size={22} color={colors.accent} />
-                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview Vibe Check</Text>
+                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview one by one</Text>
                 <Ionicons name="chevron-forward" size={20} color={colors.muted} />
               </View>
             </Card>

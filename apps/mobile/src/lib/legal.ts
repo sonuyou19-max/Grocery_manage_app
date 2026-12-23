@@ -129,7 +129,7 @@ Korb is free to use. Everything you need to run a household costs nothing: your 
 - a full year of spending history, instead of only the most recent weeks;
 - price-change tracking, and cheaper-elsewhere comparisons between shops;
 - your written weekly recap;
-- the pantry-mix and staples breakdowns, the vibe check, and your itemised purchase history;
+- the pantry-mix and staples breakdowns, the weekly list built from your pantry, and your itemised purchase history;
 - your climate score week by week;
 - importing a recipe from a link or pasted text, checked against your pantry;
 - no limit on the number of households you create.

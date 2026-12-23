@@ -224,13 +224,6 @@ const pl = {
     shareInvite: 'Dołącz do naszej listy zakupów „%{name}” w Korb. Kod zaproszenia: %{code}',
   },
   lists: {
-    vibeTitle: 'Przegląd spiżarni',
-    vibeReview: {
-      one: '%{count} produkt do sprawdzenia',
-      few: '%{count} produkty do sprawdzenia',
-      many: '%{count} produktów do sprawdzenia',
-      other: '%{count} produktów do sprawdzenia',
-    },
     vibeListedTitle: 'Już ogarnięte 🧺',
     vibeLearningTitle: 'Wciąż poznaję twój rytm',
     vibeLearningBody: 'Rób zakupy tak jak zwykle. Po kilku wizytach uprzedzę cię, zanim coś się skończy.',
@@ -254,6 +247,12 @@ const pl = {
     allBought: 'Wszystko kupione',
     nothingOnIt: 'Jeszcze pusta',
     buildWeekly: 'Ułóż listę na ten tydzień',
+    mightNeed: {
+      one: '%{count} produkt, który może się przydać',
+      few: '%{count} produkty, które mogą się przydać',
+      many: '%{count} produktów, które mogą się przydać',
+      other: '%{count} produktów, które mogą się przydać',
+    },
     emptyTitle: 'Nie masz jeszcze list',
     emptyBody:
       'Dotknij + na dole, aby zacząć — pusta lista albo przepis, z którego Korb wyciągnie składniki. Dodawaj produkty, odhaczaj je podczas zakupów i udostępniaj listę na żywo osobom, dla których kupujesz.',
@@ -364,7 +363,7 @@ const pl = {
     section: 'Już nie kupuję',
     sectionHint: 'Korb zachowuje ich historię, ale pomija je wszędzie indziej.',
     action: 'Już tego nie kupuję',
-    hint: 'Znika ze spiżarni, z Vibe Check i z Twoich statystyk. Historia i ceny zostają, a ponowny zakup od razu je przywraca.',
+    hint: 'Znika ze spiżarni, z listy na ten tydzień i z Twoich statystyk. Historia i ceny zostają, a ponowny zakup od razu je przywraca.',
     badge: 'Zatrzymane',
     resume: 'Kupuję ponownie',
     resumeFor: 'Znów kupuj %{item}',
@@ -426,7 +425,7 @@ const pl = {
   staple: {
     badge: 'Podstawa',
     keepTitle: 'Zawsze miej w domu',
-    keepHint: 'Trafia na początek Przeglądu spiżarni, gdy przyjdzie czas — żeby nigdy nie skończyło się niepostrzeżenie.',
+    keepHint: 'Trafia na początek listy na ten tydzień, gdy przyjdzie czas — żeby nigdy nie skończyło się niepostrzeżenie.',
     cadenceTitle: 'Jak często to uzupełniasz',
     cadenceAuto: 'Niech Korb się nauczy',
     everyDays: {
@@ -636,7 +635,7 @@ const pl = {
       history: 'Cały rok',
       moves: 'Zmiany cen',
       cheaper: 'Taniej gdzie indziej',
-      vibe: 'Vibe Check',
+      vibe: 'Lista na tydzień',
     },
     pillar: {
       moneyTitle: 'OSZCZĘDZAJ',
@@ -663,7 +662,7 @@ const pl = {
       ecoTitle: 'Zobacz, jak spada Twój wpływ',
       ecoBody: 'Twój wynik klimatyczny, tydzień po tygodniu — żeby zobaczyć, czy koszyk naprawdę się zmienia.',
       vibeTitle: 'Koniec z „czego nam brakuje?”',
-      vibeBody: 'Kilka przesunięć i lista na ten tydzień układa się sama z tego, czego naprawdę brakuje.',
+      vibeBody: 'Korb zauważa, co się kończy, i przygotowuje listę na ten tydzień. Zostaw to, czego potrzebujesz, resztę pomiń.',
       pantryMixTitle: 'Cały koszyk na jednym ekranie',
       pantryMixBody: 'Warzywa i owoce, białko, węglowodany — jak naprawdę je Twój dom, nie tylko co trafiło do koszyka.',
       staplesTitle: 'Koniec z układaniem tej samej listy',
@@ -984,6 +983,7 @@ const pl = {
     lapsed: 'Dawno niekupowane',
     tickAll: 'Zaznacz wszystko',
     untickAll: 'Odznacz wszystko',
+    oneByOne: 'Przejrzyj po kolei',
     nothing: 'Nic w tym tygodniu',
     recapThisWeek: 'Ten tydzień',
     recapWriting: 'Piszę Twoje podsumowanie…',
@@ -1009,9 +1009,9 @@ const pl = {
     syncTitle: 'Jedna lista, wszyscy na bieżąco',
     syncBody:
       'Udostępnij gospodarstwo, a Twoje listy zaktualizują się na żywo na każdym telefonie. Kto weźmie mleko, zobaczą wszyscy.',
-    vibeTitle: 'Przegląd spiżarni',
+    vibeTitle: 'Lista na ten tydzień już gotowa',
     vibeBody:
-      'Korb uczy się, jak szybko coś Ci się kończy, i pozwala uzupełnić zapasy jednym przesunięciem — zanim Cię zabraknie.',
+      'Korb uczy się, jak szybko coś Ci się kończy, i podpowiada, co kupić — zanim Ci zabraknie.',
     insightsTitle: 'Analizy, które Cię rozumieją',
     insightsBody:
       'Zobacz równowagę koszyka, swoje podstawy i ciepłe tygodniowe podsumowanie tego, jak naprawdę robisz zakupy.',

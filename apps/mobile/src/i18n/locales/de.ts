@@ -207,11 +207,6 @@ const de = {
     shareInvite: 'Mach mit bei unserer Einkaufsliste „%{name}“ auf Korb. Einladungscode: %{code}',
   },
   lists: {
-    vibeTitle: 'Vorrats-Check',
-    vibeReview: {
-      one: '%{count} Artikel prüfen',
-      other: '%{count} Artikel prüfen',
-    },
     vibeListedTitle: 'Schon erledigt 🧺',
     vibeLearningTitle: 'Ich lerne noch deinen Rhythmus',
     vibeLearningBody: 'Kauf einfach wie gewohnt ein. Nach ein paar Einkäufen sage ich dir Bescheid, bevor etwas ausgeht.',
@@ -235,6 +230,10 @@ const de = {
     allBought: 'Alles gekauft',
     nothingOnIt: 'Noch nichts drauf',
     buildWeekly: 'Wochenliste zusammenstellen',
+    mightNeed: {
+      one: '%{count} Artikel, den du vielleicht brauchst',
+      other: '%{count} Artikel, die du vielleicht brauchst',
+    },
     emptyTitle: 'Noch keine Listen',
     emptyBody:
       'Tippe unten auf +, um zu starten — eine leere Liste oder ein Rezept, aus dem Korb die Zutaten zieht. Füge Artikel hinzu, hake sie beim Einkaufen ab und teile die Liste live mit den Menschen, für die du einkaufst.',
@@ -337,7 +336,7 @@ const de = {
     section: 'Kaufe ich nicht mehr',
     sectionHint: 'Korb behält den Verlauf, lässt sie aber überall sonst weg.',
     action: 'Das kaufe ich nicht mehr',
-    hint: 'Es verschwindet aus dem Vorratsmix, dem Vibe Check und deinen Insights. Verlauf und Preise bleiben erhalten, und ein neuer Kauf holt es sofort zurück.',
+    hint: 'Es verschwindet aus dem Vorratsmix, der Wochenliste und deinen Insights. Verlauf und Preise bleiben erhalten, und ein neuer Kauf holt es sofort zurück.',
     badge: 'Gestoppt',
     resume: 'Kaufe ich wieder',
     resumeFor: '%{item} wieder kaufen',
@@ -399,7 +398,7 @@ const de = {
   staple: {
     badge: 'Basis',
     keepTitle: 'Immer vorrätig halten',
-    keepHint: 'Kommt im Vorrats-Check zuerst, wenn es fällig ist — damit es nie unbemerkt ausgeht.',
+    keepHint: 'Steht auf der Wochenliste ganz oben, wenn es fällig ist — damit es nie unbemerkt ausgeht.',
     cadenceTitle: 'Wie oft du nachkaufst',
     cadenceAuto: 'Korb lernen lassen',
     everyDays: { one: 'Alle %{count} Tag', other: 'Alle %{count} Tage' },
@@ -572,7 +571,7 @@ const de = {
       history: 'Ein ganzes Jahr',
       moves: 'Preisänderungen',
       cheaper: 'Woanders günstiger',
-      vibe: 'Vibe-Check',
+      vibe: 'Wochenliste',
     },
     pillar: {
       moneyTitle: 'GELD SPAREN',
@@ -599,7 +598,7 @@ const de = {
       ecoTitle: 'Sieh deine Wirkung sinken',
       ecoBody: 'Dein Klimawert, Woche für Woche – damit du siehst, ob sich dein Einkauf wirklich ändert.',
       vibeTitle: 'Schluss mit „Was ist eigentlich alle?“',
-      vibeBody: 'Einmal kurz durchwischen, und die Liste dieser Woche baut sich aus dem, was wirklich zur Neige geht.',
+      vibeBody: 'Korb merkt, was zur Neige geht, und legt dir die Wochenliste bereit. Behalte, was du brauchst, und lass den Rest weg.',
       pantryMixTitle: 'Der ganze Warenkorb auf einen Blick',
       pantryMixBody: 'Obst und Gemüse, Eiweiß, Kohlenhydrate – wie dein Haushalt wirklich isst, nicht nur was du gekauft hast.',
       staplesTitle: 'Schluss mit derselben Liste von vorn',
@@ -883,6 +882,7 @@ const de = {
     lapsed: 'Länger nicht gekauft',
     tickAll: 'Alle auswählen',
     untickAll: 'Alle abwählen',
+    oneByOne: 'Einzeln durchgehen',
     nothing: 'Diese Woche nichts',
     recapThisWeek: 'Diese Woche',
     recapWriting: 'Dein Rückblick wird geschrieben…',
@@ -909,9 +909,9 @@ const de = {
     syncTitle: 'Eine Liste, alle im Gleichklang',
     syncBody:
       'Teile einen Haushalt und deine Listen aktualisieren sich live auf jedem Handy. Wer die Milch nimmt, sehen alle.',
-    vibeTitle: 'Vorrats-Check',
+    vibeTitle: 'Deine Wochenliste, schon fertig',
     vibeBody:
-      'Korb lernt, wie schnell dir Dinge ausgehen, und lässt dich mit einem Wisch nachkaufen — bevor du überrascht wirst.',
+      'Korb lernt, wie schnell dir Dinge ausgehen, und schlägt vor, was du kaufen solltest — bevor du überrascht wirst.',
     insightsTitle: 'Einblicke, die dich verstehen',
     insightsBody:
       'Sieh die Balance deines Korbs, deine Basics und einen warmen Wochenrückblick, wie du wirklich einkaufst.',

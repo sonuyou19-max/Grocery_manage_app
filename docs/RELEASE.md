@@ -504,7 +504,7 @@ eas submit --profile production --platform android
 
 - Sign in with an email code; create a household; invite via WhatsApp.
 - Add items (manual + AI quick-add), check items off, swipe-delete.
-- Pantry search + Running low / In stock sections; Vibe Check.
+- Pantry search + Running low / In stock sections; this week's list, and going through it one by one.
 - Insights: basket balance, weekly recap.
 - Settings → Legal opens both docs; **Delete account** removes the account and
   returns you to logged-out.

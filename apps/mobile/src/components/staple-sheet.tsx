@@ -39,7 +39,7 @@ import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
  * Why both, when they sound like one thing:
  *
  * - **Always keep in stock** is a priority claim. It doesn't move the due date —
- *   it decides what wins a place in the capped Vibe Check deck, because running
+ *   it decides what comes first on this week's list, because running
  *   out of a declared staple is the failure worth preventing first.
  * - **Cadence** is a correction. The engine learns intervals by watching
  *   check-offs, which is wrong when it has no history (it's guessing from the

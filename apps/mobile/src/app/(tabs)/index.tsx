@@ -9,7 +9,6 @@ import { EditList } from "@/components/edit-list";
 import { EmptyState } from "@/components/empty-state";
 import { ListBasket } from "@/components/list-basket";
 import { ListPickerSheet } from "@/components/list-picker-sheet";
-import { PantryNudges } from "@/components/pantry-nudges";
 import { Pressable } from "@/components/pressable";
 import { Screen } from "@/components/screen";
 import { useToast } from "@/components/toast";
@@ -22,6 +21,7 @@ import { HouseholdNudge } from "@/components/household-nudge";
 import { JoinRequests } from "@/components/join-requests";
 import { PendingJoins } from "@/components/pending-joins";
 import { TrialNudge } from "@/components/trial-nudge";
+import { WeekCard } from "@/components/week-card";
 import { WeeklyListSheet } from "@/components/weekly-list-sheet";
 import { dedupeByName, waitingKeys } from "@/lib/item-dup";
 import { recallItemList } from "@/lib/item-home-list";
@@ -259,7 +259,7 @@ function Lists() {
   }, [empty, editing]);
 
   /*
-   * What the pantry has to say. See components/pantry-nudges for the shape.
+   * What the pantry has to say. See components/week-card for the shape.
    *
    * ---------------------------------------------------------------------------
    * Who sees it
@@ -278,11 +278,10 @@ function Lists() {
    */
   const pantryNews =
     editing || !user || locked ? null : due.length > 0 ? (
-      <PantryNudges
+      <WeekCard
         items={due}
         stacked={fontScale > 1.25}
-        onCheck={() => router.push("/vibe-check")}
-        onBuild={() => setBuilderOpen(true)}
+        onPress={() => setBuilderOpen(true)}
       />
     ) : (
       <View style={styles.calm}>
@@ -432,6 +431,7 @@ function Lists() {
         suggestions={suggestions}
         onClose={() => setBuilderOpen(false)}
         onBuild={onBuild}
+        onOneByOne={() => router.push("/vibe-check")}
       />
       {/* Rename, opened by tapping a list's name in edit mode. Kept out here
           with the other sheets rather than inside EditList so the row stays a

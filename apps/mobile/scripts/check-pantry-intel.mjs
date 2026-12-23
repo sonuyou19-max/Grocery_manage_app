@@ -1197,5 +1197,28 @@ check('...and a ceiling, so a slow one cannot vanish for a month',
 }
 
 
+/* ============ one card on Home, and one name for it ============ */
+
+{
+  /*
+   * Home had two cards drawn from the same items: the Vibe Check and this
+   * week's list. Same number, same three pictures, no way to tell which to
+   * press. Going through them one at a time is part of the list now, and the
+   * old name is gone from everything a person can read.
+   */
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const src = join(here, '..', 'src');
+  const home = strip(readFileSync(join(src, 'app', '(tabs)', 'index.tsx'), 'utf8'));
+  const sheet = strip(readFileSync(join(src, 'components', 'weekly-list-sheet.tsx'), 'utf8'));
+  check('Home shows one card for the pantry', (home.match(/<WeekCard/g) ?? []).length, 1);
+  check('...and reaches the cards only through the list',
+    (home.match(/\/vibe-check/g) ?? []).length === 1 && /onOneByOne=\{\(\) => router\.push\("\/vibe-check"\)\}/.test(home), true);
+  // It opens a screen while a Modal is up, which iOS refuses: see modal-nav.
+  check('...after the list has really closed', /onPress=\{\(\) => dismiss\(onOneByOne\)\}/.test(sheet), true);
+  const named = ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl'].filter((l) =>
+    /'[^'\n]*vibe[ -]?check[^'\n]*'/i.test(readFileSync(join(src, 'i18n', 'locales', `${l}.ts`), 'utf8')));
+  check('no language still says Vibe Check', named, []);
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

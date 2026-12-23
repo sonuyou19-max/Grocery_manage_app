@@ -29,13 +29,13 @@ household and it stays in sync on everyone’s phone, live: whoever grabs the
 milk, everyone sees it.
 
 The more you shop, the smarter it gets. Korb quietly learns how fast you get
-through things and gives you a quick swipe to restock before you run out — no
+through things and has this week’s list ready before you run out — no
 more “I thought we had eggs.”
 
 WHY YOU’LL LIKE IT
 • Quick add in plain language — Korb categorises everything automatically
 • Shared households — one list, everyone in sync, in real time
-• Running low, handled — a quick swipe to top up your staples
+• Running low, handled — this week’s list, ready to check and add
 • Insights — your basket balance, your staples, and a friendly weekly recap
 • Beautiful, fast, and calm — built to get you in and out
 
@@ -116,7 +116,7 @@ Suggested shots:
 2. A list with items sorted, store badges, one checked
 3. AI quick-add in action
 4. Pantry — Running low / In stock
-5. Pantry Vibe Check card
+5. This week's list, built from what is running low
 6. Insights — weekly recap + basket balance
 
 ## After launch

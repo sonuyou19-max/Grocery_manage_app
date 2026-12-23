@@ -206,11 +206,6 @@ const nl = {
     shareInvite: 'Doe mee met onze boodschappenlijst “%{name}” op Korb. Uitnodigingscode: %{code}',
   },
   lists: {
-    vibeTitle: 'Voorraadcheck',
-    vibeReview: {
-      one: '%{count} item om te bekijken',
-      other: '%{count} items om te bekijken',
-    },
     vibeListedTitle: 'Al geregeld 🧺',
     vibeLearningTitle: 'Ik leer je ritme nog',
     vibeLearningBody: 'Doe gewoon boodschappen zoals je gewend bent. Na een paar keer waarschuw ik je voordat iets opraakt.',
@@ -234,6 +229,10 @@ const nl = {
     allBought: 'Alles gekocht',
     nothingOnIt: 'Nog leeg',
     buildWeekly: 'Stel je weeklijst samen',
+    mightNeed: {
+      one: '%{count} item dat je misschien nodig hebt',
+      other: '%{count} items die je misschien nodig hebt',
+    },
     emptyTitle: 'Nog geen lijsten',
     emptyBody:
       'Tik onderaan op + om te beginnen — een lege lijst of een recept waar Korb de ingrediënten uit haalt. Voeg items toe, vink ze af tijdens het winkelen en deel de lijst live met de mensen voor wie je winkelt.',
@@ -336,7 +335,7 @@ const nl = {
     section: 'Koop ik niet meer',
     sectionHint: 'Korb bewaart hun geschiedenis maar laat ze verder overal weg.',
     action: 'Dit koop ik niet meer',
-    hint: 'Het verdwijnt uit de voorraadmix, de Vibe Check en je inzichten. De geschiedenis en prijzen blijven bewaard, en opnieuw kopen brengt het meteen terug.',
+    hint: 'Het verdwijnt uit de voorraadmix, je weeklijst en je inzichten. De geschiedenis en prijzen blijven bewaard, en opnieuw kopen brengt het meteen terug.',
     badge: 'Gestopt',
     resume: 'Koop ik weer',
     resumeFor: '%{item} weer kopen',
@@ -398,7 +397,7 @@ const nl = {
   staple: {
     badge: 'Basis',
     keepTitle: 'Altijd op voorraad houden',
-    keepHint: 'Komt als eerste in de Voorraadcheck wanneer het tijd is, zodat het nooit stil opraakt.',
+    keepHint: 'Staat bovenaan je weeklijst wanneer het tijd is, zodat het nooit stil opraakt.',
     cadenceTitle: 'Hoe vaak je het aanvult',
     cadenceAuto: 'Korb laten leren',
     everyDays: { one: 'Elke %{count} dag', other: 'Elke %{count} dagen' },
@@ -571,7 +570,7 @@ const nl = {
       history: 'Een heel jaar',
       moves: 'Prijsveranderingen',
       cheaper: 'Elders goedkoper',
-      vibe: 'Vibe Check',
+      vibe: 'Weeklijst',
     },
     pillar: {
       moneyTitle: 'GELD BESPAREN',
@@ -598,7 +597,7 @@ const nl = {
       ecoTitle: 'Zie je impact dalen',
       ecoBody: 'Je klimaatscore, week na week, zodat je ziet of je mandje echt verandert.',
       vibeTitle: 'Geen “wat is er op?” meer',
-      vibeBody: 'Even snel swipen en de lijst van deze week bouwt zichzelf op uit wat echt bijna op is.',
+      vibeBody: 'Korb ziet wat bijna op is en zet je weeklijst klaar. Houd wat je nodig hebt en laat de rest weg.',
       pantryMixTitle: 'De hele mand in één blik',
       pantryMixBody: 'Groente en fruit, eiwit, koolhydraten — hoe je huishouden echt eet, niet alleen wat je kocht.',
       staplesTitle: 'Nooit meer dezelfde lijst opnieuw',
@@ -880,6 +879,7 @@ const nl = {
     lapsed: 'Al een tijdje niet gekocht',
     tickAll: 'Alles aanvinken',
     untickAll: 'Alles uitvinken',
+    oneByOne: 'Eén voor één doorlopen',
     nothing: 'Niets deze week',
     recapThisWeek: 'Deze week',
     recapWriting: 'Je overzicht wordt geschreven…',
@@ -905,9 +905,9 @@ const nl = {
     syncTitle: 'Eén lijst, iedereen gelijk',
     syncBody:
       'Deel een huishouden en je lijsten worden live bijgewerkt op elke telefoon. Wie de melk pakt, iedereen ziet het.',
-    vibeTitle: 'Voorraadcheck',
+    vibeTitle: 'Je weeklijst staat al klaar',
     vibeBody:
-      'Korb leert hoe snel je dingen opmaakt en laat je met een swipe aanvullen — voordat je misgrijpt.',
+      'Korb leert hoe snel je dingen opmaakt en stelt voor wat je kunt kopen — voordat je misgrijpt.',
     insightsTitle: 'Inzichten die je snappen',
     insightsBody:
       'Zie je mandjebalans, je vaste producten en een warm weekoverzicht van hoe je echt winkelt.',

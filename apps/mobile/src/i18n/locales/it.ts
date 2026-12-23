@@ -206,11 +206,6 @@ const it = {
     shareInvite: 'Unisciti alla nostra lista della spesa “%{name}” su Korb. Codice invito: %{code}',
   },
   lists: {
-    vibeTitle: 'Check dispensa',
-    vibeReview: {
-      one: '%{count} articolo da controllare',
-      other: '%{count} articoli da controllare',
-    },
     vibeListedTitle: 'Già sistemato 🧺',
     vibeLearningTitle: 'Sto ancora imparando il tuo ritmo',
     vibeLearningBody: 'Fai la spesa come al solito. Dopo qualche giro ti avviserò prima che le cose finiscano.',
@@ -234,6 +229,10 @@ const it = {
     allBought: 'Tutto comprato',
     nothingOnIt: 'Ancora vuota',
     buildWeekly: 'Crea la lista della settimana',
+    mightNeed: {
+      one: '%{count} articolo che potrebbe servirti',
+      other: '%{count} articoli che potrebbero servirti',
+    },
     emptyTitle: 'Ancora nessuna lista',
     emptyBody:
       'Tocca + in basso per iniziare — una lista vuota o una ricetta da cui Korb estrae gli ingredienti. Aggiungi articoli, spuntali mentre fai la spesa e condividi la lista in tempo reale con chi conta su di te.',
@@ -336,7 +335,7 @@ const it = {
     section: 'Non lo compro più',
     sectionHint: 'Korb conserva la loro storia ma li esclude da tutto il resto.',
     action: 'Non lo compro più',
-    hint: 'Esce dalla dispensa, dal Vibe Check e dai tuoi insight. La storia e i prezzi restano, e ricomprarlo lo riporta subito.',
+    hint: 'Esce dalla dispensa, dalla lista della settimana e dai tuoi insight. La storia e i prezzi restano, e ricomprarlo lo riporta subito.',
     badge: 'Fermato',
     resume: 'Lo ricompro',
     resumeFor: 'Ricomprare %{item}',
@@ -398,7 +397,7 @@ const it = {
   staple: {
     badge: 'Essenziale',
     keepTitle: 'Tienilo sempre in casa',
-    keepHint: 'Arriva per primo nel Check dispensa quando è il momento, così non finisce mai di nascosto.',
+    keepHint: 'Compare per primo nella lista della settimana quando è il momento, così non finisce mai di nascosto.',
     cadenceTitle: 'Ogni quanto lo ricompri',
     cadenceAuto: 'Lascia imparare a Korb',
     everyDays: { one: 'Ogni %{count} giorno', other: 'Ogni %{count} giorni' },
@@ -571,7 +570,7 @@ const it = {
       history: 'Un anno intero',
       moves: 'Variazioni di prezzo',
       cheaper: 'Più conveniente altrove',
-      vibe: 'Vibe Check',
+      vibe: 'Lista della settimana',
     },
     pillar: {
       moneyTitle: 'RISPARMIARE',
@@ -598,7 +597,7 @@ const it = {
       ecoTitle: 'Guarda il tuo impatto scendere',
       ecoBody: 'Il tuo punteggio climatico, settimana per settimana, per vedere se la spesa sta davvero cambiando.',
       vibeTitle: 'Basta con «cosa ci manca?»',
-      vibeBody: 'Qualche swipe e la lista della settimana si costruisce da sola con ciò che sta finendo davvero.',
+      vibeBody: 'Korb nota cosa sta finendo e ti prepara la lista della settimana. Tieni quello che ti serve, lascia il resto.',
       pantryMixTitle: 'Tutto il carrello a colpo d’occhio',
       pantryMixBody: 'Frutta e verdura, proteine, carboidrati — come mangia davvero la tua casa, non solo cosa hai comprato.',
       staplesTitle: 'Basta rifare la stessa lista',
@@ -882,6 +881,7 @@ const it = {
     lapsed: 'Non comprati da un po’',
     tickAll: 'Seleziona tutto',
     untickAll: 'Deseleziona tutto',
+    oneByOne: 'Controlla uno per uno',
     nothing: 'Niente questa settimana',
     recapThisWeek: 'Questa settimana',
     recapWriting: 'Sto scrivendo il tuo riepilogo…',
@@ -907,9 +907,9 @@ const it = {
     syncTitle: 'Una lista, tutti allineati',
     syncBody:
       'Condividi una famiglia e le liste si aggiornano in tempo reale su ogni telefono. Chi prende il latte, lo vedono tutti.',
-    vibeTitle: 'Check dispensa',
+    vibeTitle: 'La lista della settimana, già pronta',
     vibeBody:
-      'Korb impara quanto in fretta finisci le cose e ti fa rifornire con uno swipe — prima che ti manchino.',
+      'Korb impara quanto in fretta finisci le cose e ti suggerisce cosa comprare — prima che ti manchino.',
     insightsTitle: 'Analisi che ti capiscono',
     insightsBody:
       'Guarda l’equilibrio del carrello, i tuoi immancabili e un riepilogo settimanale di come fai davvero la spesa.',

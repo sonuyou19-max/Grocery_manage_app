@@ -26,6 +26,8 @@ interface WeeklyListSheetProps {
   onClose: () => void;
   /** Every row, sorted into the ones left ticked and the ones that were not. */
   onBuild: (selected: WeeklySuggestion[], skipped: WeeklySuggestion[]) => void;
+  /** The same items a card at a time. Called once this sheet has really gone. */
+  onOneByOne: () => void;
 }
 
 /**
@@ -35,18 +37,27 @@ interface WeeklyListSheetProps {
  * untick what you don't need, then Add. Things not bought in a while come last
  * and start unticked. Add answers every row on the sheet (see applyAnswers), so
  * the list is empty afterwards instead of refilling behind you.
+ *
+ * "Go through one by one" is the same question asked a card at a time. It was a
+ * second card on Home called the Vibe Check, showing the same items under
+ * another name.
  */
-export function WeeklyListSheet({ visible, suggestions, onClose, onBuild }: WeeklyListSheetProps) {
+export function WeeklyListSheet({ visible, onClose, ...body }: WeeklyListSheetProps) {
   return (
     <Sheet visible={visible} onClose={onClose} scrim gutter={0}>
       {/* The Modal inside a Sheet only builds its children while it is showing,
           so this starts afresh every time the sheet opens. */}
-      <Body suggestions={suggestions} onClose={onClose} onBuild={onBuild} />
+      <Body onClose={onClose} {...body} />
     </Sheet>
   );
 }
 
-function Body({ suggestions, onClose, onBuild }: Omit<WeeklyListSheetProps, "visible">) {
+function Body({
+  suggestions,
+  onClose,
+  onBuild,
+  onOneByOne,
+}: Omit<WeeklyListSheetProps, "visible">) {
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
@@ -78,6 +89,9 @@ function Body({ suggestions, onClose, onBuild }: Omit<WeeklyListSheetProps, "vis
   });
 
   const count = selected.size;
+  // Deferred for the reason BuildFooter gives: it opens a screen of its own.
+  const dismiss = useSheetDismiss();
+  const due = firstLapsed < 0 ? rows.length : firstLapsed;
 
   return (
     <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
@@ -98,20 +112,32 @@ function Body({ suggestions, onClose, onBuild }: Omit<WeeklyListSheetProps, "vis
       </View>
       <Text style={[type.sub, styles.subtitle, { color: colors.muted }]}>{t("weekly.subtitle")}</Text>
 
-      {rows.length > 3 && (
-        <Pressable
-          onPress={() => {
-            haptics.tick();
-            setSelected(new Set(count > 0 ? [] : rows.map((s) => s.key)));
-          }}
-          accessibilityRole="button"
-          style={styles.tickAll}
-        >
-          <Text style={[type.body, { color: colors.accent }]}>
-            {count > 0 ? t("weekly.untickAll") : t("weekly.tickAll")}
-          </Text>
-        </Pressable>
-      )}
+      <View style={styles.tools}>
+        {rows.length > 3 && (
+          <Pressable
+            onPress={() => {
+              haptics.tick();
+              setSelected(new Set(count > 0 ? [] : rows.map((s) => s.key)));
+            }}
+            accessibilityRole="button"
+            style={styles.tool}
+          >
+            <Text style={[type.body, { color: colors.accent }]}>
+              {count > 0 ? t("weekly.untickAll") : t("weekly.tickAll")}
+            </Text>
+          </Pressable>
+        )}
+        {due > 1 && (
+          <Pressable
+            onPress={() => dismiss(onOneByOne)}
+            accessibilityRole="button"
+            style={styles.tool}
+          >
+            <Ionicons name="albums-outline" size={18} color={colors.accent} />
+            <Text style={[type.body, { color: colors.accent }]}>{t("weekly.oneByOne")}</Text>
+          </Pressable>
+        )}
+      </View>
 
       <ScrollView
         {...scrollIndicator}
@@ -281,12 +307,15 @@ const styles = StyleSheet.create({
   // small screens, but with the cap in place it should never have to act.
   scrollArea: { flexShrink: 1 },
   subtitle: { paddingHorizontal: spacing.lg },
-  tickAll: {
-    alignSelf: "flex-start",
-    minHeight: 44,
-    justifyContent: "center",
+  // Wraps: in Polish on a small phone the two do not fit on one line.
+  tools: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: spacing.lg,
     paddingHorizontal: spacing.lg,
   },
+  tool: { flexDirection: "row", alignItems: "center", gap: spacing.xs + 2, minHeight: 44 },
   body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   grow: { flex: 1, minWidth: 0 },
   row: {

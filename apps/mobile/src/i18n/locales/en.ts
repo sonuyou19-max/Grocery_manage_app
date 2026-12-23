@@ -215,11 +215,6 @@ const en = {
     shareInvite: 'Join our “%{name}” grocery list on Korb. Invite code: %{code}',
   },
   lists: {
-    vibeTitle: 'Pantry Vibe Check',
-    vibeReview: {
-      one: '%{count} item to review',
-      other: '%{count} items to review',
-    },
     vibeListedTitle: 'Already sorted 🧺',
     vibeLearningTitle: 'Still learning your rhythm',
     vibeLearningBody: "Shop like you normally would. After a few trips I'll give you a heads-up before things run out.",
@@ -243,6 +238,10 @@ const en = {
     allBought: 'All bought',
     nothingOnIt: 'Nothing on it yet',
     buildWeekly: "Build this week's list",
+    mightNeed: {
+      one: '%{count} item you might need',
+      other: '%{count} items you might need',
+    },
     emptyTitle: 'No lists yet',
     emptyBody:
       'Tap + below to start one — a blank list, or a recipe Korb turns into ingredients. Add items, tick them off as you shop, and share the list live with the people you shop for.',
@@ -348,7 +347,7 @@ const en = {
     section: 'Stopped buying',
     sectionHint: 'Korb keeps their history but leaves them out of everything else.',
     action: 'I’ve stopped buying this',
-    hint: 'It leaves the pantry mix, the Vibe Check and your insights. The history and what you paid are kept, and buying it again brings it straight back.',
+    hint: 'It leaves the pantry mix, this week’s list and your insights. The history and what you paid are kept, and buying it again brings it straight back.',
     badge: 'Stopped',
     resume: 'Buying again',
     resumeFor: 'Start buying %{item} again',
@@ -410,7 +409,7 @@ const en = {
   staple: {
     badge: 'Staple',
     keepTitle: 'Always keep in stock',
-    keepHint: 'Comes first in the Vibe Check when it’s due, so it never quietly runs out.',
+    keepHint: 'Comes first on this week’s list when it’s due, so it never quietly runs out.',
     cadenceTitle: 'How often you restock',
     cadenceAuto: 'Let Korb learn',
     everyDays: { one: 'Every %{count} day', other: 'Every %{count} days' },
@@ -583,7 +582,7 @@ const en = {
       history: 'A full year',
       moves: 'Price changes',
       cheaper: 'Cheaper elsewhere',
-      vibe: 'Vibe Check',
+      vibe: 'This week’s list',
     },
     pillar: {
       moneyTitle: 'SAVE MONEY',
@@ -610,7 +609,7 @@ const en = {
       ecoTitle: 'Watch your impact come down',
       ecoBody: 'Your climate score, week by week, so you can see whether your basket is actually changing.',
       vibeTitle: 'No more “what are we out of?”',
-      vibeBody: 'A quick swipe through and this week’s list builds itself from what’s actually low.',
+      vibeBody: 'Korb notices what’s running low and has this week’s list ready. Keep what you need, skip the rest.',
       pantryMixTitle: 'See the whole basket',
       pantryMixBody: 'Produce, protein, carbs — the shape of how your household eats, not just what you bought.',
       staplesTitle: 'No more rebuilding the same list',
@@ -891,6 +890,7 @@ const en = {
     lapsed: 'Not bought in a while',
     tickAll: 'Tick all',
     untickAll: 'Untick all',
+    oneByOne: 'Go through one by one',
     nothing: 'Nothing this week',
     recapThisWeek: 'This week',
     recapWriting: 'Writing your recap…',
@@ -915,9 +915,9 @@ const en = {
     syncTitle: 'One list, everyone in sync',
     syncBody:
       'Share a household and your lists update live on every phone. Whoever grabs the milk, everyone sees it.',
-    vibeTitle: 'Pantry Vibe Check',
+    vibeTitle: 'This week’s list, ready to go',
     vibeBody:
-      'Korb learns how fast you run out of things and lets you restock with a swipe — before you’re caught short.',
+      'Korb learns how fast you run out of things and suggests what to buy — before you’re caught short.',
     insightsTitle: 'Insights that get you',
     insightsBody:
       'See your basket balance, your staples, and a warm weekly recap of how you actually shop.',

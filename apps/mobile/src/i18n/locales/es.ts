@@ -206,11 +206,6 @@ const es = {
     shareInvite: 'Únete a nuestra lista de la compra «%{name}» en Korb. Código de invitación: %{code}',
   },
   lists: {
-    vibeTitle: 'Repaso de despensa',
-    vibeReview: {
-      one: '%{count} artículo por revisar',
-      other: '%{count} artículos por revisar',
-    },
     vibeListedTitle: 'Ya está resuelto 🧺',
     vibeLearningTitle: 'Todavía estoy aprendiendo tu ritmo',
     vibeLearningBody: 'Compra como lo harías normalmente. Después de unas cuantas compras te avisaré antes de que se acaben las cosas.',
@@ -234,6 +229,10 @@ const es = {
     allBought: 'Todo comprado',
     nothingOnIt: 'Aún está vacía',
     buildWeekly: 'Crear la lista de esta semana',
+    mightNeed: {
+      one: '%{count} artículo que quizá necesites',
+      other: '%{count} artículos que quizá necesites',
+    },
     emptyTitle: 'Aún no hay listas',
     emptyBody:
       'Toca + abajo para empezar — una lista en blanco o una receta de la que Korb saca los ingredientes. Añade artículos, márcalos mientras compras y comparte la lista en directo con la gente para la que compras.',
@@ -336,7 +335,7 @@ const es = {
     section: 'Ya no lo compro',
     sectionHint: 'Korb guarda su historial pero los deja fuera de todo lo demás.',
     action: 'Ya no compro esto',
-    hint: 'Sale de la mezcla de despensa, del Vibe Check y de tus insights. El historial y lo que pagaste se guardan, y volver a comprarlo lo trae de vuelta.',
+    hint: 'Sale de la mezcla de despensa, de la lista de la semana y de tus insights. El historial y lo que pagaste se guardan, y volver a comprarlo lo trae de vuelta.',
     badge: 'Parado',
     resume: 'Lo compro otra vez',
     resumeFor: 'Volver a comprar %{item}',
@@ -398,7 +397,7 @@ const es = {
   staple: {
     badge: 'Básico',
     keepTitle: 'Tenerlo siempre en casa',
-    keepHint: 'Aparece primero en el Repaso de despensa cuando toca, así nunca se acaba sin avisar.',
+    keepHint: 'Sale primero en la lista de la semana cuando toca, así nunca se acaba sin avisar.',
     cadenceTitle: 'Cada cuánto lo repones',
     cadenceAuto: 'Que lo aprenda Korb',
     everyDays: { one: 'Cada %{count} día', other: 'Cada %{count} días' },
@@ -571,7 +570,7 @@ const es = {
       history: 'Un año entero',
       moves: 'Cambios de precio',
       cheaper: 'Más barato fuera',
-      vibe: 'Vibe Check',
+      vibe: 'Lista de la semana',
     },
     pillar: {
       moneyTitle: 'AHORRAR DINERO',
@@ -598,7 +597,7 @@ const es = {
       ecoTitle: 'Ve cómo baja tu impacto',
       ecoBody: 'Tu puntuación climática, semana a semana, para ver si tu cesta cambia de verdad.',
       vibeTitle: 'Se acabó el «¿qué nos falta?»',
-      vibeBody: 'Un repaso rápido deslizando y la lista de la semana se arma sola con lo que de verdad se está acabando.',
+      vibeBody: 'Korb ve lo que se está acabando y te prepara la lista de la semana. Quédate con lo que necesites y deja el resto.',
       pantryMixTitle: 'Toda la cesta de un vistazo',
       pantryMixBody: 'Fruta y verdura, proteína, hidratos: cómo come de verdad tu casa, no solo lo que compraste.',
       staplesTitle: 'Se acabó rehacer la misma lista',
@@ -881,6 +880,7 @@ const es = {
     lapsed: 'Hace tiempo que no lo compras',
     tickAll: 'Marcar todo',
     untickAll: 'Desmarcar todo',
+    oneByOne: 'Revisar uno a uno',
     nothing: 'Nada esta semana',
     recapThisWeek: 'Esta semana',
     recapWriting: 'Escribiendo tu resumen…',
@@ -906,9 +906,9 @@ const es = {
     syncTitle: 'Una lista, todos al día',
     syncBody:
       'Comparte un hogar y tus listas se actualizan en directo en cada teléfono. Quien coja la leche, lo ven todos.',
-    vibeTitle: 'Repaso de despensa',
+    vibeTitle: 'La lista de la semana, ya preparada',
     vibeBody:
-      'Korb aprende lo rápido que se te acaban las cosas y te deja reponer deslizando — antes de que te pillen sin nada.',
+      'Korb aprende lo rápido que se te acaban las cosas y te sugiere qué comprar — antes de que te pillen sin nada.',
     insightsTitle: 'Análisis que te entienden',
     insightsBody:
       'Mira el equilibrio de tu cesta, tus básicos y un resumen semanal cercano de cómo compras de verdad.',
