@@ -95,11 +95,13 @@ const CURRENCY_SYMBOL: Record<string, string> = {
   RON: 'lei',
   HUF: 'Ft',
   GBP: '£',
+  // Not a region here, but on receipts brought home from a trip.
+  USD: '$',
 };
 
 /** The bare symbol for a currency (e.g. "€", "zł"), for price-entry prefixes. */
 export const currencySymbolFor = (currency: string): string =>
-  CURRENCY_SYMBOL[currency] ?? '€';
+  CURRENCY_SYMBOL[currency] ?? currency;
 
 /** Symbol-suffix currencies (zł, kr, Kč, lei, Ft) read better after the number. */
 const SUFFIX_CURRENCIES = ['PLN', 'SEK', 'DKK', 'NOK', 'CZK', 'RON', 'HUF'];
@@ -120,7 +122,8 @@ export interface MoneyParts {
  */
 export function moneyParts(currency: string, region: string): MoneyParts {
   return {
-    symbol: CURRENCY_SYMBOL[currency] ?? '€',
+    // An unknown one shows its code. It used to show €, which is a wrong price.
+    symbol: currencySymbolFor(currency),
     // From the REGION. See Region.decimal for why the language was wrong.
     comma: decimalMarkFor(region) === ',',
     suffix: SUFFIX_CURRENCIES.includes(currency),
@@ -145,7 +148,8 @@ export function assembleMoney(minor: number, p: MoneyParts): string {
   'worklet';
   const amount = (minor / 100).toFixed(2);
   const shown = p.comma ? amount.replace('.', ',') : amount;
-  return p.suffix ? `${shown} ${p.symbol}` : `${p.symbol}${p.comma ? ' ' : ''}${shown}`;
+  const space = p.comma || p.symbol.length > 1;
+  return p.suffix ? `${shown} ${p.symbol}` : `${p.symbol}${space ? ' ' : ''}${shown}`;
 }
 
 /**

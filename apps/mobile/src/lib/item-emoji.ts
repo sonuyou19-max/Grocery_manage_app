@@ -245,6 +245,71 @@ const ITEM_EMOJI: Record<string, string> = {
   // --- misc -----------------------------------------------------------------
   flowers: '💐', blumen: '💐', fleurs: '💐', bloemen: '💐', flores: '💐', fiori: '💐', kwiaty: '💐',
   cat: '🐱', dog: '🐶', katzenfutter: '🐱', hundefutter: '🐶', kattenvoer: '🐱', hondenvoer: '🐶',
+
+  /*
+   * Names of two or three words, and the compounds beside them, whose first word
+   * is about something else. They are found anywhere in a name, so "Nivea sun
+   * cream" is one too.
+   */
+  // Creams that are not for eating, and other things from the bathroom shelf.
+  'hand cream': '🧴', 'sun cream': '🧴', suncream: '🧴', sunscreen: '🧴',
+  'shaving cream': '🧴', 'shaving foam': '🧴', 'face cream': '🧴', 'foot cream': '🧴',
+  'night cream': '🧴', 'day cream': '🧴', 'body cream': '🧴', 'body butter': '🧴',
+  'body milk': '🧴', lotion: '🧴', 'baby oil': '🧴', 'tea tree oil': '🧴',
+  'massage oil': '🧴', 'nail polish': '🧴', sonnencreme: '🧴',
+  sonnenmilch: '🧴', handcreme: '🧴', gesichtscreme: '🧴', rasierschaum: '🧴',
+  babyol: '🧴', 'creme solaire': '🧴', 'creme mains': '🧴', 'creme pour les mains': '🧴',
+  'creme hydratante': '🧴', 'creme visage': '🧴', 'mousse a raser': '🧴',
+  'crema solare': '🧴', 'crema mani': '🧴', 'crema viso': '🧴', 'crema solar': '🧴',
+  'crema de manos': '🧴', 'crema hidratante': '🧴', 'crema facial': '🧴',
+  zonnebrand: '🧴', zonnecreme: '🧴', scheerschuim: '🧴', 'krem do rak': '🧴',
+  'krem do twarzy': '🧴', 'krem do opalania': '🧴',
+  // Paper and cloth: a tea towel is not tea.
+  towel: '🧻', handtuch: '🧻', geschirrtuch: '🧻', kuchenrolle: '🧻', torchon: '🧻',
+  asciugamano: '🧻', toalla: '🧻', handdoek: '🧻', theedoek: '🧻', recznik: '🧻',
+  filter: '🧻', filtre: '🧻', filtro: '🧻', filtr: '🧻', kaffeefilter: '🧻',
+  koffiefilter: '🧻',
+  // Polish, when it is not a nationality.
+  'shoe polish': '🧽', 'furniture polish': '🧽',
+  // Filter coffee is coffee.
+  'filter coffee': '☕', 'cafe filtre': '☕', filterkaffee: '☕', filterkoffie: '☕',
+  // Nut butter, where the language does not say so in one word.
+  'peanut butter': '🥜', erdnussbutter: '🥜', 'beurre de cacahuete': '🥜',
+  'beurre de cacahuetes': '🥜', 'burro di arachidi': '🥜',
+  'mantequilla de cacahuete': '🥜', 'crema de cacahuete': '🥜', pindakaas: '🥜',
+  'maslo orzechowe': '🥜',
+  // For cooking, not for drinking.
+  'rose water': '💧', 'kewra water': '💧', rosenwasser: '💧', 'eau de rose': '💧',
+  // Milk chocolate and chocolate milk.
+  'milk chocolate': '🍫', 'chocolat au lait': '🍫', 'cioccolato al latte': '🍫',
+  'chocolate con leche': '🍫',
+  'chocolate milk': '🥛', 'coconut milk': '🥛', kokosmilch: '🥛', 'lait de coco': '🥛',
+  'latte di cocco': '🥛', 'leche de coco': '🥛', kokosmelk: '🥛', 'mleko kokosowe': '🥛',
+  // Stock, broth and what comes in a tin or a tube.
+  stock: '🥫', broth: '🥫', gravy: '🥫', bouillon: '🥫', bruhe: '🥫', huhnerbruhe: '🥫',
+  gemusebruhe: '🥫', brodo: '🥫', caldo: '🥫', bulion: '🥫', rosol: '🥫',
+  'tomato paste': '🥫', 'tomato puree': '🥫', passata: '🥫', tomatenmark: '🥫',
+  tomatenpuree: '🥫', 'concentre de tomate': '🥫', 'chopped tomatoes': '🥫',
+  'tinned tomatoes': '🥫', 'canned tomatoes': '🥫', applesauce: '🥫', apfelmus: '🥫',
+  appelmoes: '🥫', compote: '🥫',
+  // Named for what they look like.
+  'hot dog': '🌭', hotdog: '🌭',
+  'fish finger': '🐟', 'fish stick': '🐟', fischstabchen: '🐟',
+  'batonnets de poisson': '🐟', vissticks: '🐟', 'bastoncini di pesce': '🐟',
+  'palitos de pescado': '🐟', 'paluszki rybne': '🐟', 'fish cake': '🐟',
+  'rice cake': '🍚', 'corn cake': '🍚', reiswaffeln: '🍚', 'galettes de riz': '🍚', rijstwafels: '🍚',
+  'gallette di riso': '🍚', 'wafle ryzowe': '🍚',
+  breadcrumbs: '🌾', 'cake mix': '🌾', 'bread mix': '🌾', 'pancake mix': '🌾',
+  paniermehl: '🌾', chapelure: '🌾', paneermeel: '🌾', pangrattato: '🌾',
+  'pan rallado': '🌾', 'bulka tarta': '🌾',
+  'wine gums': '🍬',
+  'ice tea': '🥤', 'iced tea': '🥤', eistee: '🥤', 'the glace': '🥤', ijsthee: '🥤',
+  'te helado': '🥤', 'te freddo': '🥤',
+  'ice cream': '🍨',
+  crisps: '🥔', 'potato chips': '🥔', kartoffelchips: '🥔',
+  // The spice, not the vegetable.
+  'black pepper': '🧂', 'white pepper': '🧂', 'ground pepper': '🧂', pfeffer: '🧂',
+  poivre: '🧂', peper: '🧂', pimienta: '🧂', pepe: '🧂', pieprz: '🧂',
 };
 
 /**
@@ -381,19 +446,47 @@ const NUT = new Set(['🥜', '🌰']);
 const NUT_YIELDS_TO = new Set(['🥛', '🌾', '🫒', '🥣']);
 
 /**
- * Glyphs that win a word scan outright, wherever in the name they appear.
- *
- * "Water colour" is the case. `water` comes first and is a real word for a real
- * product, so no amount of ordering helps — the only thing that separates the
- * two readings is that one of them is not food. A name containing a word for
- * paint is about paint, whatever else it also contains.
- *
- * This is the same judgement lib/item-category's NON_FOOD_QUALIFIERS makes, and
- * it stays a very short list for the same reason: it is strong enough that a
- * word only belongs here when its presence settles the question in every
- * context. Paint qualifies. "Fresh" or "organic" would not.
+ * The same for fruit, vegetables and rice, which also flavour butter and cheese:
+ * "garlic butter", "avocado oil", "rice milk", "coconut sugar".
  */
-const SETTLES_IT = new Set(['🎨']);
+const FLAVOUR = new Set([
+  '🍎', '🍌', '🍊', '🍋', '🍓', '🍇', '🍑', '🍐', '🍒', '🍍', '🥝', '🥭', '🥑', '🫐', '🥥',
+  '🍅', '🥔', '🧅', '🧄', '🥕', '🥬', '🥒', '🫑', '🌶️', '🍄', '🌿', '🍚',
+]);
+const FLAVOUR_YIELDS_TO = new Set(['🥛', '🧈', '🧀', '🫒', '🍬', '💧']);
+
+/**
+ * Words that say what a thing IS, wherever in the name they stand.
+ *
+ * "Apple juice" is a juice, "chicken soup" a soup and "lemon soap" a soap, but
+ * a scan that stops at the first word it knows files them under fruit, meat and
+ * fruit. It also counted them as such in the food and climate figures. Word
+ * order cannot decide it: English puts the thing last, French puts it first.
+ * What does decide it is which of the two words can be an ingredient of the
+ * other, and that is an order of glyphs, so it holds in all seven languages.
+ *
+ * Strongest first. "Tomato soup with noodles" is a soup, "banana bread flour"
+ * is flour, and a vanilla candle is a candle.
+ */
+const PRESERVES = [
+  'ketchup', 'jam', 'marmelade', 'confiture', 'mermelada', 'marmellata', 'dzem',
+];
+/** Not `the` and `te`, which are also little words in other languages. */
+const TEA = ['tea', 'tee', 'thee', 'herbata'];
+const NAMES_THE_THING: ReadonlySet<string>[] = [
+  // A name containing a word for paint is about paint, whatever else it says.
+  new Set(['🎨']),
+  // Nothing scented with a food is that food.
+  new Set(['🧼', '🧴', '🪥', '🪒', '🧽', '🕯️', '🗑️', '🔋', '💊', '💐', '🧻', '🐱', '🐶']),
+  new Set(['🥫', ...PRESERVES]),
+  new Set(['🌾']),
+  new Set(['🍨', '🍕', '🍟']),
+  new Set(['🍞', '🥖', '🥐', '🥯', '🍰', '🍪', '🥞']),
+  new Set(['🧃', '🥤', '🍷', '🍺']),
+  new Set(['🥣']),
+  new Set(['🍝', '🍜']),
+  new Set(TEA),
+];
 
 /**
  * What the curated table matched, and on which term.
@@ -440,23 +533,37 @@ export function curatedWhole(folded: string): CuratedHit | null {
   return term ? { term, emoji: ITEM_EMOJI[term]! } : null;
 }
 
-/** The word-by-word scan, including the nut precedence rule below. */
+/** The scan for part of a name: phrases first, then words, by the rules above. */
 export function curatedWord(folded: string): CuratedHit | null {
+  const words = folded.split(/[\s,./'’-]+/).filter(Boolean);
   const hits: CuratedHit[] = [];
-  for (const word of folded.split(/[\s,./-]+/)) {
-    const term = lookupTerm(word);
+  for (let i = 0; i < words.length; ) {
+    // The longest name that starts here: "Nivea sun cream" holds one in full,
+    // and its "cream" must not be read again on its own.
+    let size = Math.min(4, words.length - i);
+    let term: string | undefined;
+    for (; size > 0; size--) {
+      const part = words.slice(i, i + size);
+      term = lookupTerm(part.join(' ')) ?? (size > 1 ? lookupTerm(part.join('')) : undefined);
+      if (term) break;
+    }
     if (term) hits.push({ term, emoji: ITEM_EMOJI[term]! });
+    i += Math.max(size, 1);
   }
   if (hits.length === 0) return null;
 
-  // Checked across every hit, not just the first: `water` precedes `colour` and
-  // is what made the droplet win.
-  const settled = hits.find((hit) => SETTLES_IT.has(hit.emoji));
-  if (settled) return settled;
+  for (const kind of NAMES_THE_THING) {
+    const named = hits.find((hit) => kind.has(hit.emoji) || kind.has(hit.term));
+    if (named) return named;
+  }
 
   const first = hits[0]!;
   if (NUT.has(first.emoji)) {
     const product = hits.find((hit) => NUT_YIELDS_TO.has(hit.emoji));
+    if (product) return product;
+  }
+  if (FLAVOUR.has(first.emoji)) {
+    const product = hits.find((hit) => FLAVOUR_YIELDS_TO.has(hit.emoji));
     if (product) return product;
   }
   return first;

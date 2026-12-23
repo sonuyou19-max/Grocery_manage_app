@@ -89,6 +89,15 @@ interface Shot {
   base64: string;
 }
 
+/** What to say about a refusal that is not about the photograph, or null when it is. */
+function refusedMessage(status: number): string | null {
+  if (status === 422) return null;
+  if (status === 429) return 'receipt.scanLimit';
+  if (status === 413) return 'receipt.scanTooLong';
+  // Overloaded, down, or not deployed: ours to fix, and worth another try later.
+  return 'receipt.scanBusy';
+}
+
 export default function ReceiptCaptureScreen() {
   const { colors } = useTheme();
   const { t, language } = useLocale();
@@ -268,12 +277,12 @@ export default function ReceiptCaptureScreen() {
        * never at fault. It is also the sentence a shopper sees when the function
        * is simply not deployed.
        *
-       * `refused` keeps the generic sentence because its cause is ours and not
-       * theirs — but only the image path adds "try a clearer photo", and the
-       * status goes to the log so the cause is recoverable afterwards.
+       * `refused` is split by its status, because only 422 is about the photo.
+       * An overloaded AI and a used-up day answered "try a clearer photo" too,
+       * and people did. See refusedMessage.
        */
       const { failure } = outcome;
-      if (failure.reason === 'refused') {
+      if (failure.reason === 'refused' && failure.status !== 429) {
         captureException(new Error(`receipt-scan refused: ${failure.status}`), {
           status: failure.status,
           detail: failure.detail,
@@ -286,9 +295,8 @@ export default function ReceiptCaptureScreen() {
             ? 'receipt.scanOffline'
             : failure.reason === 'timeout'
               ? 'receipt.scanTimeout'
-              : input.kind === 'document'
-                ? 'receipt.scanFailedFile'
-                : 'receipt.scanFailed',
+              : ((failure.reason === 'refused' && refusedMessage(failure.status)) ||
+                (input.kind === 'document' ? 'receipt.scanFailedFile' : 'receipt.scanFailed')),
         ),
       );
       return;

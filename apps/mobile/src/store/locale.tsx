@@ -28,6 +28,8 @@ interface LocaleValue {
   setLocale: (region: string, language: string) => void;
   t: (key: string, options?: Record<string, unknown>) => string;
   money: (minorUnits: number) => string;
+  /** The same, for money that is not the reader's own: a receipt from abroad. */
+  moneyIn: (minorUnits: number, currency: string) => string;
 }
 
 const STORE_KEY = 'korb.locale.v1';
@@ -108,6 +110,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
       // The REGION, not the language: a Belgian reading the app in English
       // still shops in a country that writes € 2,49. See Region.decimal.
       money: (minor) => formatMoney(minor, currency, region),
+      moneyIn: (minor, other) => formatMoney(minor, other, region),
     };
   }, [state, setLocale]);
 

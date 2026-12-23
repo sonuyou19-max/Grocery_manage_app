@@ -357,6 +357,7 @@ export async function saveCorrectedReceipt(
     storeId: string | null;
     purchasedAt: string;
     totalCents: number | null;
+    currency: string;
   },
 ): Promise<void> {
   const { error } = await supabase
@@ -367,6 +368,7 @@ export async function saveCorrectedReceipt(
       store_id: r.storeId,
       purchased_at: r.purchasedAt,
       total_cents: r.totalCents,
+      currency: r.currency,
     })
     .eq('id', receiptId);
   reportWriteFailure('receipts.reconciled', error);

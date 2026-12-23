@@ -57,7 +57,8 @@ export interface PlannedPurchase {
   name: string;
   category: ItemCategory;
   detail: {
-    priceCents: number;
+    /** Null when the receipt is in another currency. */
+    priceCents: number | null;
     store: string | null;
     quantity: number | null;
     unit: string | null;
@@ -176,7 +177,8 @@ export interface ItemRowPatch {
    */
   unit: ItemUnit | null;
   packs: number;
-  priceCents: number;
+  /** Absent when the receipt is in another currency: the typed price stays. */
+  priceCents?: number;
   /**
    * The chain id, never the printed header — the BUY AT chip tests
    * `item.store === entry.id`, so a header would match no chip and show as a
@@ -307,14 +309,21 @@ export function isFutureDay(purchasedAt: string | null, now: number): boolean {
   return key(day) > key(today);
 }
 
+/** Whether a receipt is priced in something other than the shopper's money. */
+export function isForeign(currency: string | null, own: string | null): boolean {
+  return currency != null && own != null && currency !== own;
+}
+
 export function purchaseInstant(purchasedAt: string | null, now: number): number {
   if (!purchasedAt) return now;
   const parsed = Date.parse(purchasedAt);
   if (!Number.isFinite(parsed)) return now;
-  // A year either side. Wide enough for any timezone or clock-skew argument,
-  // narrow enough that a misread century cannot land.
+  // A year back. Narrow enough that a misread century cannot land.
   const YEAR = 365 * 24 * 60 * 60 * 1000;
-  if (parsed > now + YEAR || parsed < now - YEAR) return now;
+  if (parsed < now - YEAR) return now;
+  // A day still to come is a misread, however near. The review screen asks for
+  // the date; nothing else may file a shop under a day nobody has lived yet.
+  if (isFutureDay(purchasedAt, now)) return now;
   return parsed;
 }
 
@@ -346,8 +355,15 @@ export function planCommit(
   list: readonly ListRow[],
   now: number,
   mode: CommitMode = 'import',
+  ownCurrency: string | null = null,
 ): CommitPlan {
   const at = purchaseInstant(receipt.purchasedAt, now);
+  /*
+   * No prices from another currency. The purchase log holds plain numbers, so
+   * CHF 7.30 would be counted as € 7.30 in every total and comparison. The
+   * receipt itself keeps its own amounts and its currency.
+   */
+  const foreign = isForeign(receipt.currency, ownCurrency);
   const byId = new Map(list.map((r) => [r.id, r]));
 
   /*
@@ -419,7 +435,7 @@ export function planCommit(
       name,
       category,
       detail: {
-        priceCents: d.priceCents,
+        priceCents: foreign ? null : d.priceCents,
         store,
         /*
          * From the DECISION, not the purchase. Every one of these is editable
@@ -460,7 +476,7 @@ export function planCommit(
           quantity: amount.quantity,
           unit: amount.unit,
           packs: d.packs,
-          priceCents: d.priceCents,
+          ...(foreign ? null : { priceCents: d.priceCents }),
           store,
         },
       });
@@ -489,7 +505,7 @@ export function planCommit(
           quantity: amount.quantity,
           unit: amount.unit,
           packs: d.packs,
-          priceCents: d.priceCents,
+          ...(foreign ? null : { priceCents: d.priceCents }),
           store,
         },
       });
@@ -514,7 +530,7 @@ export function planCommit(
        * worth being able to show.
        */
       totalCents: receipt.paidCents,
-      currency: receipt.currency,
+      currency: receipt.currency ?? ownCurrency ?? 'EUR',
       reconciled: receipt.reconciled,
       depositCents: receipt.depositCents,
       discountCents: receipt.discountCents,

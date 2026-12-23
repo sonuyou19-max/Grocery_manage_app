@@ -163,6 +163,35 @@ const EMOJI_CATEGORY: Record<string, ItemCategory> = {
  * jam does look like a strawberry, and there is no better glyph for it.
  */
 const TERM_CATEGORY: Record<string, ItemCategory> = {
+  // Tinned, and nowhere near the fresh milk.
+  'coconut milk': 'pantry',
+  kokosmilch: 'pantry',
+  'lait de coco': 'pantry',
+  'latte di cocco': 'pantry',
+  'leche de coco': 'pantry',
+  kokosmelk: 'pantry',
+  'mleko kokosowe': 'pantry',
+
+  'rose water': 'pantry',
+  'kewra water': 'pantry',
+  rosenwasser: 'pantry',
+  'eau de rose': 'pantry',
+
+  // Sold frozen, whatever is in them.
+  'fish finger': 'frozen',
+  'fish stick': 'frozen',
+  fischstabchen: 'frozen',
+  'batonnets de poisson': 'frozen',
+  vissticks: 'frozen',
+  'bastoncini di pesce': 'frozen',
+  'palitos de pescado': 'frozen',
+  'paluszki rybne': 'frozen',
+
+  // A potato once.
+  crisps: 'pantry',
+  'potato chips': 'pantry',
+  kartoffelchips: 'pantry',
+
   // 🥣 is yogurt's glyph; breakfast cereal borrows it.
   cereal: 'pantry',
   cornflakes: 'pantry',
@@ -240,7 +269,7 @@ const ITEM_CATEGORY: Record<string, ItemCategory> = (() => {
 const NON_FOOD_QUALIFIERS = new Set<string>([
   // en
   'colour', 'color', 'paint', 'paints', 'crayon', 'crayons', 'brush',
-  'cleaner', 'detergent', 'bleach', 'polish', 'varnish', 'glue',
+  'cleaner', 'detergent', 'bleach', 'varnish', 'glue',
   /*
    * de / nl. The compounds are spelled out because German and Dutch write them
    * as ONE word — "Wasserfarben" contains no separate `farben` for a word scan
@@ -257,6 +286,21 @@ const NON_FOOD_QUALIFIERS = new Set<string>([
   'pittura', 'pennello', 'detersivo',
   // pl
   'farba', 'farby', 'pedzel', 'plyn', 'proszek',
+]);
+
+/** Frozen peas are not in the vegetable aisle. */
+const FROZEN = new Set<string>([
+  'frozen', 'tiefkuhl', 'tk', 'gefroren', 'gefrorene', 'surgele', 'surgeles', 'surgelee', 'surgelees',
+  'surgelato', 'surgelati', 'surgelata', 'surgelate', 'congelado', 'congelados', 'congelada',
+  'congeladas', 'diepvries', 'bevroren', 'mrozony', 'mrozone', 'mrozona',
+]);
+
+/** Dried, ground or tinned, it has left the fresh counter: chilli powder, canned corn. */
+const KEEPS = new Set<string>([
+  'dried', 'powder', 'paste', 'flakes', 'canned', 'tinned', 'pickled', 'ground',
+  'getrocknet', 'getrocknete', 'pulver', 'dose', 'seche', 'seches', 'sechees', 'poudre', 'conserve',
+  'seco', 'secos', 'seca', 'secas', 'polvo', 'conserva', 'secco', 'secchi', 'secche', 'polvere',
+  'scatola', 'gedroogd', 'gedroogde', 'poeder', 'blik', 'suszone', 'suszony', 'suszona', 'puszce',
 ]);
 
 /**
@@ -293,14 +337,18 @@ export function categoryFromTables(name: string): ItemCategory | null {
   }
 
   // Before the word scan, never after. See NON_FOOD_QUALIFIERS.
-  if (folded.split(/[\s,./-]+/).some((w) => NON_FOOD_QUALIFIERS.has(w))) return 'household';
+  const words = folded.split(/[\s,./-]+/);
+  if (words.some((w) => NON_FOOD_QUALIFIERS.has(w))) return 'household';
+  if (words.some((w) => FROZEN.has(w))) return 'frozen';
 
   const word = curatedWord(folded);
   // A term whose emoji has no aisle reads as "we don't know" and falls through
   // to the AI, exactly as it did when this scanned ITEM_CATEGORY directly.
   // check-item-category fails the build on an emoji without one, so the state
   // is a guard failure rather than a silent miscategorisation.
-  return (word && ITEM_CATEGORY[word.term]) ?? null;
+  const category = (word && ITEM_CATEGORY[word.term]) ?? null;
+  const fresh = category === 'fruit_veg' || (category === 'meat_fish' && !words.includes('ground'));
+  return fresh && words.some((w) => KEEPS.has(w)) ? 'pantry' : category;
 }
 
 /** Test seams: the check script asserts coverage against these. */

@@ -165,7 +165,9 @@ check('GB/GBP', fmt(1250, 'GBP', 'GB'), '£12.50');
  * country, and it must not matter what language the app is being read in.
  */
 check('BE/EUR is Belgian however the app is read', fmt(1250, 'EUR', 'BE'), '€ 12,50');
-check('an unknown currency falls back to the euro', fmt(100, 'XYZ', 'GB'), '€1.00');
+// It fell back to €, which put a euro price on a receipt that had none.
+check('an unknown currency shows its code', fmt(100, 'XYZ', 'GB'), 'XYZ 1.00');
+check('...and francs keep their distance', fmt(730, 'CHF', 'CH'), 'CHF 7.30');
 check('zero', fmt(0, 'EUR', 'GB'), '€0.00');
 check('a negative amount keeps its sign', fmt(-550, 'EUR', 'GB'), '€-5.50');
 check('rounding is to two places', fmt(1, 'EUR', 'GB'), '€0.01');

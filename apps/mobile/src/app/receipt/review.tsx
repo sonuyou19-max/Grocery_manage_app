@@ -61,6 +61,7 @@ import {
 } from '@/lib/receipt-review';
 import {
   claimReceipt,
+  isForeign,
   isFutureDay,
   planCommit,
   purchaseInstant,
@@ -155,7 +156,7 @@ type Editing = { key: string; field: EditField; text: string } | null;
 const RECEIPT_KEY = ' receipt';
 
 export default function ReceiptReviewScreen() {
-  const { t, money, currency, region } = useLocale();
+  const { t, moneyIn, currency: own, region } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const scrollIndicator = useScrollIndicator();
@@ -261,6 +262,7 @@ export default function ReceiptReviewScreen() {
     purchasedAt?: string | null;
     paidCents?: number;
     discountCents?: number;
+    currency?: string;
   }>({});
   const [pickingStore, setPickingStore] = useState(false);
   const [pickingDate, setPickingDate] = useState(false);
@@ -280,6 +282,10 @@ export default function ReceiptReviewScreen() {
    * today — and it is silent every time.
    */
   const receipt = source ? { ...source.receipt, ...edits } : null;
+  // Every amount on this screen is the paper's, so it is shown in its money.
+  const currency = receipt?.currency ?? own;
+  const money = (cents: number) => moneyIn(cents, currency);
+  const foreign = isForeign(currency, own);
 
   /*
    * THE RECEIPT'S CONVENTION, NOT THE READER'S.
@@ -591,6 +597,7 @@ export default function ReceiptReviewScreen() {
       rows,
       Date.now(),
       amending ? 'amend' : 'import',
+      own,
     );
 
     /*
@@ -626,6 +633,7 @@ export default function ReceiptReviewScreen() {
         storeId: plan.receipt.storeId,
         purchasedAt: plan.receipt.purchasedAt,
         totalCents: plan.receipt.totalCents,
+        currency: plan.receipt.currency,
       });
       haptics.success();
       showToast(t('receipt.amended', { count: plan.purchases.length }));
@@ -1090,6 +1098,22 @@ export default function ReceiptReviewScreen() {
               {receipt.depositCents !== 0 && (
                 <View style={styles.deposit}>
                   <Total label={t('receipt.deposit')} value={money(receipt.depositCents)} />
+                </View>
+              )}
+              {foreign && (
+                <View style={styles.foreign}>
+                  <Text style={[type.sub, { color: colors.muted }]}>
+                    {t('receipt.foreignMoney', { currency, own })}
+                  </Text>
+                  <PressScale
+                    onPress={() => setEdits((e) => ({ ...e, currency: own }))}
+                    accessibilityRole="button"
+                    style={styles.foreignFix}
+                  >
+                    <Text style={[type.sub, { color: colors.accent }]}>
+                      {t('receipt.foreignMoneyFix', { own })}
+                    </Text>
+                  </PressScale>
                 </View>
               )}
             </View>
@@ -1638,6 +1662,8 @@ const styles = StyleSheet.create({
    */
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, rowGap: spacing.sm },
   total: { gap: 2, minWidth: 0 },
+  foreign: { marginTop: spacing.md },
+  foreignFix: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   deposit: { marginTop: spacing.sm },
   sectionHead: {
     flexDirection: 'row',

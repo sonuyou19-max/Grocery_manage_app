@@ -155,6 +155,25 @@ const decide = (over = {}) =>
     ...Object.entries(over),
   ]);
 
+/* ------------------------------------------------------- another currency -- */
+
+console.log('\na receipt from abroad');
+{
+  // The log holds plain numbers, so CHF 7.30 would be summed as € 7.30.
+  const swiss = { ...RECEIPT, currency: 'CHF' };
+  const plan = planCommit(swiss, PURCHASES, decide(), ROWS, NOW, 'import', 'EUR');
+  eq('nothing is logged at a price', plan.purchases.map((p) => p.detail.priceCents), [null, null]);
+  eq('...but everything is logged', plan.purchases.length, 2);
+  eq('a price typed on the list is left alone', 'priceCents' in plan.patches[0].patch, false);
+  eq('...and the row is still ticked', plan.tick, ['i1']);
+  eq('the receipt keeps its own total and currency', [plan.receipt.totalCents, plan.receipt.currency], [425, 'CHF']);
+  const home = planCommit(RECEIPT, PURCHASES, decide(), ROWS, NOW, 'import', 'EUR');
+  eq('at home every price is logged', home.purchases.map((p) => p.detail.priceCents), [299, 249]);
+  const silent = planCommit({ ...RECEIPT, currency: null }, PURCHASES, decide(), ROWS, NOW, 'import', 'PLN');
+  eq('a paper that does not say is the shopper’s own money', silent.purchases[0].detail.priceCents, 299);
+  eq('...and is filed as that', silent.receipt.currency, 'PLN');
+}
+
 /* --------------------------------------------------------- the instant -- */
 
 console.log('\npurchaseInstant');
@@ -164,6 +183,8 @@ eq('no printed date falls back to now', purchaseInstant(null, NOW), NOW);
 eq('an unparseable date falls back to now', purchaseInstant('sometime tuesday', NOW), NOW);
 eq('a receipt from 1970 falls back to now', purchaseInstant('1970-01-04T00:00:00Z', NOW), NOW);
 eq('a receipt from 2087 falls back to now', purchaseInstant('2087-01-01T00:00:00Z', NOW), NOW);
+eq('tomorrow is not a day anybody shopped', purchaseInstant('2026-08-25T10:00:00Z', NOW), NOW);
+eq('...nor is a day next spring', purchaseInstant('2027-03-01', NOW), NOW);
 eq('yesterday is kept', purchaseInstant('2026-08-23T09:00:00Z', NOW), Date.parse('2026-08-23T09:00:00Z'));
 
 /* ----------------------------------------------------- a future date -- */

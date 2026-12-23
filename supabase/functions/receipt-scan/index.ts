@@ -72,6 +72,8 @@ const CATEGORIES = [
   'frozen', 'drinks', 'household', 'personal_care', 'other',
 ] as const;
 const UNITS = ['g', 'kg', 'ml', 'l', 'cl', 'pcs'] as const;
+/** More rows than any receipt the answer below has room for. */
+const MAX_LINES = 300;
 
 /**
  * Lenient on purpose, in one direction only.
@@ -82,7 +84,7 @@ const UNITS = ['g', 'kg', 'ml', 'l', 'cl', 'pcs'] as const;
  * zero would quietly break the reconciliation that the whole design rests on.
  */
 const lineSchema = z.object({
-  raw: z.string().min(1).max(200),
+  raw: z.string().min(1).transform((s) => s.slice(0, 200)),
   kind: z.enum(LINE_KINDS).catch('item'),
   product: z.string().max(80).nullable().optional().default(null).catch(null),
   expanded: z.string().max(200).nullable().optional().default(null).catch(null),
@@ -148,13 +150,34 @@ const receiptSchema = z.object({
    * The paper is the evidence; the phone's country is a guess about it.
    */
   decimalComma: z.boolean().nullable().optional().default(null).catch(null),
-  currency: z.string().length(3).catch('EUR'),
+  // Null when the paper does not say, so the phone uses the shopper's own. A
+  // default of EUR turned a Polish receipt into a foreign one.
+  currency: z
+    .string()
+    .regex(/^[A-Za-z]{3}$/)
+    .transform((c) => c.toUpperCase())
+    .nullable()
+    .optional()
+    .default(null)
+    .catch(null),
   language: z.string().min(2).max(12).nullable().optional().default(null).catch(null),
   goodsCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
   paidCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
   articleCount: z.coerce.number().int().nullable().optional().default(null).catch(null),
   savedCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
-  lines: z.array(lineSchema).min(1).max(120),
+  /*
+   * One unreadable row costs that row, not the receipt. The totals notice what
+   * is missing, which is what they are for.
+   */
+  lines: z
+    .array(z.unknown())
+    .transform((rows) =>
+      rows
+        .slice(0, MAX_LINES)
+        .map((row) => lineSchema.safeParse(row))
+        .flatMap((row) => (row.success ? [row.data] : [])),
+    )
+    .refine((lines) => lines.length > 0),
 });
 
 const SYSTEM_PROMPT = `You transcribe supermarket till receipts.
@@ -330,7 +353,9 @@ multiplier 1 — because nothing was weighed at the till.
   the request. If what you read comes out later than today, you have misread a
   digit — 2026 scanned as 2028 is the common one — so look again. If it is still
   unreadable, answer null; a missing date is handled, a wrong one is not.
-- currency: the ISO code the receipt is denominated in, "EUR" for these.
+- currency: the ISO code of the money on this receipt, read off the paper: a
+  printed code or symbol, or failing that the country of the shop's address.
+  "EUR" in the example, "PLN" for zł, "CHF" for Fr. Null when nothing tells.
 - language: the language the receipt is PRINTED in, as a two-letter code. Not
   the target language, and not the country's main language — a Leuven receipt
   can be in French. This is what tells the reader which expansions to trust.
@@ -634,8 +659,14 @@ from one column to another changes the sums without changing a digit, so it can
 close any gap and can be checked by nothing. If a row genuinely looks
 misclassified, leave it and correct the figures you CAN see.`;
 
-/** Roughly 1.6k tokens per image, plus the prompt, plus a long receipt's JSON. */
-const MAX_TOKENS = 8192;
+/**
+ * Room for the longest receipt worth reading in one go.
+ *
+ * A row costs about 110 tokens, so 8192 ran out near seventy rows and the whole
+ * answer was lost with it. This is about 140 rows, which is also as many as fit
+ * in the two minutes the phone waits.
+ */
+const MAX_TOKENS = 16_000;
 /** Four sections is a very long receipt; beyond that the photos are the problem. */
 const MAX_IMAGES = 4;
 /** ~1.4MB of base64 per image, so four fit comfortably inside the body limit. */
@@ -695,6 +726,30 @@ function replyText(message: Anthropic.Message): string {
   return block?.type === 'text' ? block.text : '';
 }
 
+/**
+ * Why there is no receipt, in the three ways that want different advice.
+ *
+ * All of them used to be "could not read that receipt", so somebody whose photo
+ * was fine was told to take a clearer one while the AI was overloaded.
+ */
+const REFUSALS = {
+  busy: { status: 503, error: 'Reading receipts is briefly unavailable' },
+  too_long: { status: 413, error: 'That receipt is too long for one scan' },
+  unreadable: { status: 422, error: 'Could not read that receipt' },
+} as const;
+
+function whyNot(err: unknown): keyof typeof REFUSALS {
+  if (err instanceof TruncatedReply) return 'too_long';
+  // The SDK's errors: a status from the API, or none when it was never reached.
+  if (err instanceof Anthropic.APIError) return err.status === 400 ? 'unreadable' : 'busy';
+  return 'unreadable';
+}
+
+function refusal(why: string | null): Response {
+  const { status, error } = REFUSALS[(why ?? '') as keyof typeof REFUSALS] ?? REFUSALS.unreadable;
+  return Response.json({ error, reason: why }, { status });
+}
+
 function extractJson(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const body = fenced ? fenced[1] : text;
@@ -737,7 +792,7 @@ Deno.serve(async (req) => {
     if (!job) return Response.json({ error: 'No such scan' }, { status: 404 });
     if (job.status === 'running') return Response.json({ status: 'running' }, { status: 202 });
     if (job.status === 'done') return Response.json(job.result);
-    return Response.json({ error: job.error ?? 'Could not read that receipt' }, { status: 422 });
+    return refusal(job.error);
   }
 
   /*
@@ -1075,9 +1130,11 @@ Deno.serve(async (req) => {
      */
     parsed.lines = foldContinuations(parsed.lines);
     result = check(parsed);
-  } catch (_err) {
-    if (scanKey) void writeJob(caller, scanKey, 'failed', null, 'unreadable');
-    return Response.json({ error: 'Could not read that receipt' }, { status: 422 });
+  } catch (err) {
+    const why = whyNot(err);
+    console.log(JSON.stringify({ at: 'receipt-scan.failed', why, readMs: Date.now() - started }));
+    if (scanKey) void writeJob(caller, scanKey, 'failed', null, why);
+    return refusal(why);
   }
   readMs = Date.now() - started;
 

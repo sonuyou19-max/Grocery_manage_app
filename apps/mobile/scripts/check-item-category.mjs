@@ -259,5 +259,52 @@ if (!/curatedWhole\(/.test(resolver) || !/curatedWord\(/.test(resolver)) {
   console.log('ok   the aisle and the glyph come from one match');
 }
 
+/*
+ * Names in which one word is about another thing. Twenty-six of the first
+ * seventy-seven were in the wrong aisle, and a wrong aisle never reaches the
+ * AI: only a name nobody knows does. So an unknown one is fine here and a wrong
+ * one is not. `|` separates aisles that are both right.
+ */
+const TRICKY = `
+  hand cream=personal_care; sun cream=personal_care; shaving cream=personal_care; peanut
+  butter=pantry; coconut milk=pantry|dairy_eggs; ice cream=frozen; fish sauce=pantry;
+  chicken stock=pantry; tomato ketchup=pantry; apple juice=drinks; apple cider
+  vinegar=pantry; eggplant=fruit_veg; egg noodles=pantry; butternut squash=fruit_veg; cat
+  food=household|other; dog treats=household|other; baby wipes=personal_care|household;
+  dish cloth=household; dishwasher tablets=household; toilet roll=household; kitchen
+  paper=household; baking paper=household; rice milk=dairy_eggs|drinks; ginger ale=drinks;
+  ginger beer=drinks; beer=drinks; root beer=drinks; hot dog buns=bakery; fish
+  fingers=frozen; frozen pizza=frozen; banana bread=bakery; carrot cake=bakery; corn
+  flakes=pantry; olive oil=pantry; baby oil=personal_care; tea towels=household; tea tree
+  oil=personal_care; lemon soap=personal_care; water filter=household; rose
+  water=pantry|personal_care; coffee filters=household; milk chocolate=pantry; cream
+  cheese=dairy_eggs; oat milk=dairy_eggs|drinks; soy sauce=pantry; paper towels=household;
+  Katzenfutter=household|other; Sonnencreme=personal_care; Handseife=personal_care;
+  Spülmittel=household; Klopapier=household; Erdnussbutter=pantry; Apfelmus=pantry;
+  Buttermilch=dairy_eggs; Hühnerbrühe=pantry; crème solaire=personal_care; papier
+  toilette=household; beurre de cacahuète=pantry; pomme de terre=fruit_veg; pain=bakery;
+  crema solare=personal_care; carta igienica=household; latte di soia=dairy_eggs|drinks;
+  mela=fruit_veg; leche=dairy_eggs; papel higiénico=household; mydło=personal_care; papier
+  toaletowy=household; masło orzechowe=pantry; ser=dairy_eggs; wasmiddel=household;
+  pindakaas=pantry; zonnebrand=personal_care; appelmoes=pantry; batteries=household; light
+  bulbs=household; paracetamol=personal_care|other; black pepper=pantry; canned
+  corn=pantry; corn cakes=pantry; corn flour=pantry; dried herbs=pantry; garlic
+  bread=bakery; garlic butter=dairy_eggs; strawberry yoghurt=dairy_eggs; ham and cheese
+  pizza=frozen; white wine vinegar=pantry; peanut butter cookies=bakery; frozen
+  strawberries=frozen; Nivea sun cream 50=personal_care; polish sausage=meat_fish; filter
+  coffee=pantry; pain au chocolat=bakery; salad mix=fruit_veg;
+  ground beef=meat_fish; pollo congelado=frozen; zumo de naranja=drinks; sauce
+  tomate=pantry
+`;
+const misfiled = TRICKY.split(';')
+  .map((entry) => entry.replace(/\s+/g, ' ').trim().split('='))
+  .map(([name, aisles]) => [name, categoryMod.categoryFromTables(name), aisles])
+  .filter(([, got, aisles]) => got != null && !aisles.split('|').includes(got));
+if (misfiled.length > 0) {
+  fail('names of several words land in the wrong aisle', misfiled.map(([n, got, want]) => `${n}: ${got}, not ${want}`));
+} else {
+  console.log('ok   names of several words are filed by what they are');
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

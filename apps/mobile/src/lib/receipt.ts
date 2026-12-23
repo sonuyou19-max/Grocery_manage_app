@@ -73,7 +73,8 @@ export interface ScannedReceipt {
    * available.
    */
   decimalComma: boolean | null;
-  currency: string;
+  /** What the paper is priced in, or null when it does not say. */
+  currency: string | null;
   language: string | null;
   fingerprint: string;
   model: string;

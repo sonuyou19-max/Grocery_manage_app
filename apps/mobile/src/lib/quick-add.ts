@@ -29,7 +29,9 @@ export async function parseQuickAdd(
     if (res.status === 429) return { error: 'rateLimited' };
     if (!res.ok) return { error: 'aiError' };
     const data = (await res.json()) as { items?: (ParsedItem & { emoji?: string | null })[] };
-    if (!data.items || data.items.length === 0) return { error: 'noItemsRetry' };
+    if (!Array.isArray(data.items)) return { error: 'noItemsRetry' };
+    // Read fine, and there was nothing to buy in it.
+    if (data.items.length === 0) return { error: 'noItems' };
 
     /*
      * File each glyph on THIS device immediately.

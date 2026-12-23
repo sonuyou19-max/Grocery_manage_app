@@ -758,6 +758,28 @@ assert(
 }
 
 
+/*
+ * Four refusals, four pieces of advice. "Try a clearer photo" answered all of
+ * them, including an overloaded AI and a used-up day, and people re-photographed
+ * receipts there was nothing wrong with.
+ */
+console.log('\nadvice when a scan fails');
+{
+  const app = read(join(REPO, 'apps/mobile/src/app/receipt/capture.tsx'));
+  const body = /function refusedMessage\(status: number\): string \| null \{([\s\S]*?)\n\}/.exec(app)?.[1];
+  const advise = new Function('status', body ?? 'return undefined');
+  const table = /const REFUSALS = \{([\s\S]*?)\} as const;/.exec(fn)?.[1] ?? '';
+  const told = Object.fromEntries(
+    [...table.matchAll(/(\w+): \{ status: (\d+)/g)].map(([, why, status]) => [why, advise(Number(status))]),
+  );
+  const want = { busy: 'receipt.scanBusy', too_long: 'receipt.scanTooLong', unreadable: null };
+  const expect = (name, good, detail = '') => (good ? ok(name) : fail(name, detail));
+  expect('the server gives three reasons, each with its own advice',
+    JSON.stringify(told) === JSON.stringify(want), JSON.stringify(told));
+  expect('a used-up day says so', advise(429) === 'receipt.scanLimit');
+  expect('a missing function is not blamed on the photo', advise(404) === 'receipt.scanBusy');
+}
+
 if (failures > 0) {
   console.error(`\n✗ ${failures} check${failures === 1 ? '' : 's'} failed`);
   process.exit(1);

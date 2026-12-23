@@ -24,44 +24,61 @@ const CATEGORIES = [
 // hand-written copies of the same ten words.
 const itemCategorySchema = z.enum(CATEGORIES);
 
-const quickAddResultSchema = z.object({
-  items: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(120),
-        category: itemCategorySchema.catch('other'),
-        quantity: z.coerce.number().positive().nullable().catch(null),
-        unit: z.enum(['g', 'kg', 'ml', 'L', 'pcs']).nullable().catch(null),
-        /*
-         * The glyph, and it has to come from HERE rather than from a later
-         * categorize call, because a successful parse is exactly what stops that
-         * call happening: the client only upgrades an item whose category came
-         * back 'other'. So a quick-added "salad mix" was classified correctly as
-         * fruit_veg and, for that reason, never learned an emoji — it drew the
-         * category's generic leaf while the same words typed straight into a list
-         * got the salad bowl. The one route that always used AI was the only one
-         * that never learned anything.
-         *
-         * Nullable and dropped if it is not in the allowlist, like everywhere
-         * else: a bad glyph costs a generic icon, not the parse.
-         */
-        emoji: z.string().nullable().catch(null),
-        /*
-         * Whether this term may be SHARED, judged by the model in the same words
-         * categorize uses. Not optional politeness: offerToLexicon refuses
-         * anything that is not generic, so without this field nothing a quick-add
-         * produced could ever publish — and quick-add is the route most likely to
-         * carry a private phrasing, because it takes whatever the person said out
-         * loud ("milk for gran's tea"). Defaults to false, so a model that omits
-         * it keeps the term local rather than sharing it.
-         */
-        generic: z.boolean().catch(false),
-      }),
-    )
-    .min(1)
-    .max(30),
-  language: z.string().min(2).max(12).catch('en'),
+const itemSchema = z.object({
+  name: z.string().min(1).max(120),
+  category: itemCategorySchema.catch('other'),
+  quantity: z.coerce.number().positive().nullable().catch(null),
+  unit: z.enum(['g', 'kg', 'ml', 'L', 'pcs']).nullable().catch(null),
+  /*
+   * The glyph, and it has to come from HERE rather than from a later
+   * categorize call, because a successful parse is exactly what stops that
+   * call happening: the client only upgrades an item whose category came
+   * back 'other'. So a quick-added "salad mix" was classified correctly as
+   * fruit_veg and, for that reason, never learned an emoji — it drew the
+   * category's generic leaf while the same words typed straight into a list
+   * got the salad bowl. The one route that always used AI was the only one
+   * that never learned anything.
+   *
+   * Nullable and dropped if it is not in the allowlist, like everywhere
+   * else: a bad glyph costs a generic icon, not the parse.
+   */
+  emoji: z.string().nullable().catch(null),
+  /*
+   * Whether this term may be SHARED, judged by the model in the same words
+   * categorize uses. Not optional politeness: offerToLexicon refuses
+   * anything that is not generic, so without this field nothing a quick-add
+   * produced could ever publish — and quick-add is the route most likely to
+   * carry a private phrasing, because it takes whatever the person said out
+   * loud ("milk for gran's tea"). Defaults to false, so a model that omits
+   * it keeps the term local rather than sharing it.
+   */
+  generic: z.boolean().catch(false),
 });
+const languageSchema = z.string().min(2).max(12).catch('en');
+
+/** More things than anybody says in the 1,000 characters this accepts. */
+const MAX_ITEMS = 60;
+
+/**
+ * Every item that can be used, whatever is wrong with the others.
+ *
+ * The answer used to be taken whole or not at all: one item without a name, or
+ * a 31st, and somebody who had just dictated their week got nothing. Items are
+ * flat objects, so they can be read one at a time, which also keeps the
+ * complete ones of an answer that was cut off half-way.
+ */
+function readItems(raw: string): z.infer<typeof itemSchema>[] {
+  const items = [];
+  for (const [text] of raw.matchAll(/\{[^{}]*\}/g)) {
+    try {
+      const item = itemSchema.safeParse(JSON.parse(text));
+      if (item.success) items.push(item.data);
+    } catch {
+      // Not an item; the ones around it may be.
+    }
+  }
+  return items.slice(0, MAX_ITEMS);
+}
 
 const SYSTEM_PROMPT = `You convert casual grocery utterances (any European language) into structured shopping list items.
 Return ONLY a JSON object, no prose, no code fences: {"items": [{"name", "category", "quantity", "unit", "emoji", "generic"}], "language"}.
@@ -78,15 +95,7 @@ ${EMOJI_ALLOWLIST.join(' ')}
   specific shop or address, a medication brand, a gift description, gibberish.
   When in doubt, false.
 - language: BCP 47 tag of the utterance.
-Never invent items that were not mentioned.`;
-
-/** Pull the outermost JSON object out of a possibly-noisy model response. */
-function extractJson(raw: string): string {
-  const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  return start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
-}
+Never invent items that were not mentioned. If nothing to buy was mentioned, items is [].`;
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') {
@@ -98,13 +107,9 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Body must be {"text": string} (1-1000 chars)' }, { status: 400 });
   }
 
-  // Sized for the schema's own ceiling, not picked loosely: the parser accepts
-  // at most 30 items, and one item serialises to roughly 32 tokens with the
-  // emoji field, so a full 30-item list plus JSON framing lands just under this.
-  // Cutting it would truncate a legitimate long list into unparseable JSON — a
-  // call paid for and wasted — which is why the answer to this endpoint being
-  // expensive is the spend cap below rather than a smaller ceiling.
-  const MAX_TOKENS = 1152;
+  // Sized for MAX_ITEMS at roughly 35 tokens each. Only what is written is
+  // billed, so a short list costs what it did.
+  const MAX_TOKENS = 2304;
   const guard = await reserveBudget(req, 'quick-add-parse', SYSTEM_PROMPT + text, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -120,52 +125,58 @@ Deno.serve(async (req) => {
   );
 
   const rawText = message.content[0]?.type === 'text' ? message.content[0].text : '';
-  const jsonStr = extractJson(rawText);
+  const items = readItems(rawText);
+  const parsed = {
+    items,
+    language: languageSchema.parse(/"language"\s*:\s*"([^"]*)"/.exec(rawText)?.[1]),
+  };
 
-  try {
-    const parsed = quickAddResultSchema.parse(JSON.parse(jsonStr));
-
-    /*
-     * Offer each glyph to the shared dictionary, on the way out.
-     *
-     * Same gates as every other writer — the allowlist for the emoji, the
-     * shareable-term shape for the name, and three independent callers before
-     * anything publishes (migration 0019) — so a quick-add cannot push somebody's
-     * private wording into a table every household reads.
-     *
-     * Fire-and-forget behind waitUntil, because the person waiting for their
-     * list must not wait for a dictionary write. A failure here costs a generic
-     * icon on one row, which is why nothing below is awaited or reported.
-     */
-    const offers = Promise.all(
-      parsed.items
-        .filter((i) => i.emoji != null)
-        .map((i) =>
-          offerToLexicon(
-            {
-              term: i.name,
-              emoji: i.emoji as string,
-              category: i.category,
-              // The model's own judgement, passed through rather than assumed.
-              // Hardcoding true here would hand the shared table every phrase
-              // anyone ever spoke at the quick-add box.
-              generic: i.generic,
-              // quick-add-parse does not ask for a food group; the swap engine and
-              // categorize do. Absent rather than guessed, and the lexicon fills a
-              // null once some later answer knows it.
-              group: null,
-            },
-            `ip:${clientIp(req)}`,
-          ),
-        ),
-    ).then(() => {});
-    const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } })
-      .EdgeRuntime;
-    if (runtime?.waitUntil) runtime.waitUntil(offers);
-    else void offers;
-
-    return Response.json(parsed);
-  } catch (_err) {
-    return Response.json({ error: 'Could not parse items from that input' }, { status: 422 });
+  /*
+   * An empty list is an answer: "good morning" has nothing to buy in it, and
+   * the app says so. Only an answer with no list at all is a failure.
+   */
+  if (items.length === 0 && !/"items"\s*:\s*\[\s*\]/.test(rawText)) {
+    return Response.json({ error: 'Could not parse items from that input' }, { status: 502 });
   }
+
+  /*
+   * Offer each glyph to the shared dictionary, on the way out.
+   *
+   * Same gates as every other writer — the allowlist for the emoji, the
+   * shareable-term shape for the name, and three independent callers before
+   * anything publishes (migration 0019) — so a quick-add cannot push somebody's
+   * private wording into a table every household reads.
+   *
+   * Fire-and-forget behind waitUntil, because the person waiting for their
+   * list must not wait for a dictionary write. A failure here costs a generic
+   * icon on one row, which is why nothing below is awaited or reported.
+   */
+  const offers = Promise.all(
+    parsed.items
+      .filter((i) => i.emoji != null)
+      .map((i) =>
+        offerToLexicon(
+          {
+            term: i.name,
+            emoji: i.emoji as string,
+            category: i.category,
+            // The model's own judgement, passed through rather than assumed.
+            // Hardcoding true here would hand the shared table every phrase
+            // anyone ever spoke at the quick-add box.
+            generic: i.generic,
+            // quick-add-parse does not ask for a food group; the swap engine and
+            // categorize do. Absent rather than guessed, and the lexicon fills a
+            // null once some later answer knows it.
+            group: null,
+          },
+          `ip:${clientIp(req)}`,
+        ),
+      ),
+  ).then(() => {});
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } })
+    .EdgeRuntime;
+  if (runtime?.waitUntil) runtime.waitUntil(offers);
+  else void offers;
+
+  return Response.json(parsed);
 });

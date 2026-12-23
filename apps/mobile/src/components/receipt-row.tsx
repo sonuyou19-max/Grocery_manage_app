@@ -38,7 +38,7 @@ import { radii, spacing, type, useTheme } from '@/theme';
  */
 export function ReceiptRow({ receipt }: { receipt: ReceiptSummary }) {
   const { colors } = useTheme();
-  const { t, money, language } = useLocale();
+  const { t, moneyIn, language } = useLocale();
 
   const when = receipt.purchasedAt ?? receipt.scannedAt;
   const date = new Date(when).toLocaleDateString(language, {
@@ -87,7 +87,7 @@ export function ReceiptRow({ receipt }: { receipt: ReceiptSummary }) {
 
       {receipt.totalCents != null && (
         <Text style={[type.body, styles.total, { color: colors.ink }]}>
-          {money(receipt.totalCents)}
+          {moneyIn(receipt.totalCents, receipt.currency)}
         </Text>
       )}
       {receipt.reopenable && (
