@@ -32,7 +32,7 @@ Everything in a household can be seen and changed by all of its members.
 
 - A session token that keeps you signed in. Signing out removes it, and your household's lists, from the phone.
 - A daily count of how often AI features were used, per account, or per internet address (IP address) if you are not signed in. It stops abuse and runaway costs.
-- Crash reports, if they are switched on. They name the screen you were on, never the contents of your lists or receipts.
+- Crash reports. They describe the fault, the phone model and the screen you were on, never the contents of your lists or receipts.
 - Short-lived server logs at our hosting provider, which include internet addresses.
 
 We do not collect your contacts, precise location, advertising identifiers or payment card details, and we do not sell your data or use it for advertising.
@@ -67,7 +67,7 @@ For a store card, the camera or the picture you choose is used only to read the 
 - **Anthropic** — reads what the AI features send, as listed above.
 - **Resend** — delivers the email with your sign-in code, and sees your email address.
 - **Expo**, and **Apple** or **Google** — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
-- **Sentry** — receives crash reports, if they are switched on.
+- **Sentry** — receives crash reports, stored in the EU (Germany).
 - **Apple's App Store or Google Play**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
 
 We may also disclose data if the law requires it.

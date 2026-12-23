@@ -272,16 +272,12 @@ working feels like being done.
   `apps/mobile/src/lib/legal.ts`. The App Store / Play listings require a
   hosted Privacy Policy URL.
 
-## 3. Monitoring (optional but recommended)
+## 3. Monitoring
 
-Enable Sentry during this phase (steps in `apps/mobile/src/lib/monitoring.ts`):
-
-```
-npx expo install @sentry/react-native
-# app.json → plugins: add "@sentry/react-native/expo"
-# set EXPO_PUBLIC_SENTRY_DSN (eas secret or eas.json env)
-# uncomment the init block in monitoring.ts
-```
+Crash reports go to Sentry from every version of the app, Expo Go included. The
+key is in `apps/mobile/src/lib/monitoring.ts`. Filter by environment there:
+`development` (`expo start`), `expo-go` (an update opened in Expo Go) and
+`production`.
 
 ## 3a. Korb Plus — billing (RevenueCat + Google Play)
 

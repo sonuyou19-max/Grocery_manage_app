@@ -1,18 +1,55 @@
 import * as Sentry from '@sentry/react-native';
+import { isRunningInExpoGo } from 'expo';
 
 /**
  * Crash & error monitoring.
  *
- * The app reports through `captureException`; Sentry is the active reporter,
- * wired up in `initMonitoring` when a DSN is present. It stays fully dormant
- * until `EXPO_PUBLIC_SENTRY_DSN` is set (e.g. via an EAS build secret), so the
- * app runs unchanged in Expo Go and in builds without a DSN — importing the
- * package alone does nothing until `Sentry.init` is called.
+ * The key below is a public one: every copy of an app carries it, and all it
+ * can do is hand in a report. It used to be expected from the environment
+ * "e.g. via an EAS build secret", nobody had set it, and for ninety days the
+ * app reported nothing while looking connected. So it lives here, like the
+ * Supabase address in lib/supabase, and works in Expo Go, in an update and in a
+ * build alike. Set EXPO_PUBLIC_SENTRY_DSN to send somewhere else, or to `off`.
  */
 
 type Reporter = (error: unknown, context?: Record<string, unknown>) => void;
 
-const DSN = process.env.EXPO_PUBLIC_SENTRY_DSN ?? '';
+const KORB_SENTRY_DSN =
+  'https://a10ac29c07164d63421066f0fbf61518@o4511766610378752.ingest.de.sentry.io/4511766614769744';
+const CONFIGURED = process.env.EXPO_PUBLIC_SENTRY_DSN;
+const DSN = CONFIGURED === 'off' ? '' : (CONFIGURED ?? KORB_SENTRY_DSN);
+
+/** Addresses without what was asked for: `?item_key=eq.milk` is somebody's list. */
+const withoutQuery = (value: unknown): unknown =>
+  typeof value === 'string' ? value.replace(/[?#].*$/s, '') : value;
+
+/**
+ * What a report may say about the moments before a crash.
+ *
+ * Sentry notes network calls, console lines and taps by itself. The privacy
+ * policy promises a report never holds the contents of a list, and all three do:
+ * the address of a request names the item, a console line prints it, and a tap
+ * carries the label of what was tapped.
+ */
+export function cleanBreadcrumb<T extends { category?: string; data?: Record<string, unknown> }>(
+  crumb: T,
+): T | null {
+  const kind = crumb.category ?? '';
+  if (kind === 'console' || kind.startsWith('ui.') || kind === 'touch') return null;
+  if (crumb.data && 'url' in crumb.data) {
+    return { ...crumb, data: { ...crumb.data, url: withoutQuery(crumb.data.url) } };
+  }
+  return crumb;
+}
+
+/** The same for the report itself, and the phone's name, which is often a person's. */
+export function cleanEvent<
+  T extends { request?: { url?: string }; contexts?: Record<string, Record<string, unknown> | undefined> },
+>(event: T): T {
+  if (event.request) event.request = { url: withoutQuery(event.request.url) as string | undefined };
+  if (event.contexts?.device) delete event.contexts.device.name;
+  return event;
+}
 
 let reporter: Reporter | null = null;
 let initialized = false;
@@ -22,24 +59,32 @@ export function setReporter(fn: Reporter): void {
   reporter = fn;
 }
 
-/** Whether a DSN is configured (used to decide if Sentry should be wired). */
+/** Whether reports are sent at all. */
 export function monitoringEnabled(): boolean {
   return DSN.length > 0;
 }
 
-/** Initialise monitoring once at app start. No-op until a DSN is configured. */
+/** Initialise monitoring once at app start. */
 export function initMonitoring(): void {
   if (initialized) return;
   initialized = true;
   if (!monitoringEnabled()) {
     if (__DEV__) {
       // eslint-disable-next-line no-console
-      console.log('[monitoring] no DSN set — crash reporting disabled');
+      console.log('[monitoring] crash reporting is off');
     }
     return;
   }
   try {
-    Sentry.init({ dsn: DSN, tracesSampleRate: 0.2, sendDefaultPii: false });
+    Sentry.init({
+      dsn: DSN,
+      environment: __DEV__ ? 'development' : isRunningInExpoGo() ? 'expo-go' : 'production',
+      sendDefaultPii: false,
+      beforeBreadcrumb: (crumb) => cleanBreadcrumb(crumb),
+      beforeSend: (event) => cleanEvent(event),
+      // No tracing: it records every request of a session, crash or not, and
+      // the policy speaks of crash reports.
+    });
     setReporter((e, ctx) => Sentry.captureException(e, { extra: ctx }));
   } catch (err) {
     if (__DEV__) {

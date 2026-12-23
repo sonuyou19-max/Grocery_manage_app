@@ -22,6 +22,7 @@
     "gen:pictures": "node scripts/gen-pictures.mjs",
     "check:outbox": "node scripts/check-outbox.mjs",
     "check:sign-out": "node scripts/check-sign-out.mjs",
+    "check:crash-reports": "node scripts/check-crash-reports.mjs",
     "check:legal": "node scripts/check-legal.mjs",
     "check:functions": "node scripts/check-functions.mjs",
     "check:brand": "node scripts/check-brand.mjs",

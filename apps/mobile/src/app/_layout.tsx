@@ -82,7 +82,7 @@ export default function RootLayout() {
   }, [segments]);
 
   useEffect(() => {
-    // Start crash/error reporting (no-op until a Sentry DSN is configured).
+    // Start crash/error reporting.
     initMonitoring();
     // Load learned item→category mappings, remembered store preferences,
     // per-item usual quantity/unit/store, and each item's home list.
