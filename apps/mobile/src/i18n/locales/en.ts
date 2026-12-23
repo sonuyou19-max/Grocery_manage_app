@@ -62,6 +62,7 @@ const en = {
     notReconciled: 'These numbers do not add up to what the receipt says was paid. Check them before trusting them.',
     pricesMissing: 'Prices we could not read: %{count}. Tap %{mark} to add them, or they are saved without a price.',
     totalNotRead: 'The total on this receipt could not be read, so the prices were not checked against it.',
+    pricesUnsure: 'These prices came out differently when we read them twice: %{names}. Check them against the receipt.',
     priceNotRead: 'Price not readable',
     priceWorkedOut: 'Price worked out, not read',
     paid: 'Paid',

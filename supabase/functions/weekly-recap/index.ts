@@ -8,6 +8,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { reserveBudget } from '../_shared/rate-limit.ts';
 import { checkRecap } from '../_shared/recap-check.ts';
 
@@ -109,7 +110,7 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'Recap payload too large' }, { status: 413 });
   }
 
-  const MAX_TOKENS = 220;
+  const MAX_TOKENS = 320 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'weekly-recap', SYSTEM_PROMPT + serialized, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -122,13 +123,14 @@ Deno.serve(async (req) => {
   const ask = async (messages: Anthropic.MessageParam[]) => {
     const message = await guard.charge(() =>
       anthropic.messages.create({
-        model: 'claude-haiku-4-5-20251001',
+        model: FAST_MODEL,
         max_tokens: MAX_TOKENS,
+        ...LOW_EFFORT,
         system: `${SYSTEM_PROMPT}\n- Write the recap in ${languageName}. Output only ${languageName}.`,
         messages,
       }),
     );
-    return message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
+    return textOf(message).trim();
   };
 
   let first: string;

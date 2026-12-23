@@ -7,6 +7,7 @@ import {
   TARGET_LONG_EDGE,
   tooLarge,
 } from '@/lib/receipt-capture';
+import { MEASURED_EDGE, tiltOfJpeg } from '@/lib/receipt-tilt';
 
 /**
  * Where a receipt comes from, now that it is not always a piece of paper.
@@ -90,9 +91,8 @@ export type PickedImages =
  * And downscaling costs the model nothing
  * ---------------------------------------------------------------------------
  *
- * Anthropic resizes anything over 1568px on its long edge before reading it, so
- * every pixel above TARGET_LONG_EDGE is bytes uploaded to be thrown away at the
- * far end. Shrinking here is not a compromise for the sake of the wire: it is
+ * Measured: receipts are read no better above TARGET_LONG_EDGE, so every pixel
+ * beyond it is only a longer upload. Shrinking here is not a compromise for the sake of the wire: it is
  * sending what will actually be read, and the same 1600px the camera aims for.
  *
  * Two passes at most, matching the camera's. If a receipt is somehow still over
@@ -114,13 +114,45 @@ export async function fit(uri: string, width?: number): Promise<string | null> {
         width != null && width <= TARGET_LONG_EDGE ? [] : [{ resize: { width: TARGET_LONG_EDGE } }],
         { compress, format: mod.SaveFormat.JPEG, base64: true },
       );
-      if (out.base64 && !tooLarge(out.base64)) return out.base64;
+      if (out.base64 && !tooLarge(out.base64)) return (await straightened(mod, out, compress)) ?? out.base64;
     } catch {
       // A codec that refuses one photograph should not lose the others.
       return null;
     }
   }
   return null;
+}
+
+/**
+ * The same photograph with its rows level, or null when they already are.
+ *
+ * Measured on a small copy and turned by the phone's own picture tool, both from
+ * the picture `fit` just made: that one is upright, and the original may only
+ * carry a note saying which way up it goes. Nothing here is allowed to cost the
+ * shopper their photo: whatever goes wrong, the picture they took is sent.
+ */
+async function straightened(
+  mod: ManipulatorModule,
+  photo: { uri: string; width: number; height: number },
+  compress: number,
+): Promise<string | null> {
+  try {
+    const small = await mod.manipulateAsync(
+      photo.uri,
+      [{ resize: photo.width > photo.height ? { width: MEASURED_EDGE } : { height: MEASURED_EDGE } }],
+      { compress: 0.8, format: mod.SaveFormat.JPEG, base64: true },
+    );
+    const turn = small.base64 ? tiltOfJpeg(small.base64) : 0;
+    if (turn === 0) return null;
+    const level = await mod.manipulateAsync(photo.uri, [{ rotate: turn }], {
+      compress,
+      format: mod.SaveFormat.JPEG,
+      base64: true,
+    });
+    return level.base64 && !tooLarge(level.base64) ? level.base64 : null;
+  } catch {
+    return null;
+  }
 }
 
 export type PickedDocument =

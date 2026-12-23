@@ -16,7 +16,7 @@
  * model, and nothing is changed that the printed total contradicts.
  */
 
-import { foldContinuations } from './receipt-reconcile.ts';
+import { foldContinuations, realign } from './receipt-reconcile.ts';
 
 type Kind = 'item' | 'deposit' | 'discount' | 'rounding' | 'other';
 
@@ -29,6 +29,8 @@ export interface TidyLine {
   unitPriceCents: number | null;
   unitPriceDp: number | null;
   totalCents: number | null;
+  packSize?: number | null;
+  packUnit?: string | null;
   /**
    * Where the money came from, when it was not simply read.
    *
@@ -121,6 +123,56 @@ function oneInCents(l: TidyLine): number | null {
   const product = l.multiplier != null && l.unitPriceCents ? l.multiplier * l.unitPriceCents : null;
   const asRead = product != null && Math.abs(product - Math.abs(n)) < Math.abs(product - Math.abs(n * 100));
   return asRead || !isWhole(n * 100) ? cents(n) : cents(n * 100);
+}
+
+/** "X6", "10ER", "12 ST", "6P": how many are in one pack, never leading the row. */
+const PACK_OF =
+  /(?<=\S\s*)(?:\bx\s?(\d+)|\b(\d+)\s?(?:er|st|stk|stuks?|p|pk|pack|pz|pcs|pi[eè]ces|szt|ud|uds))\b(?!\s*[x×*])/iu;
+
+/**
+ * Six bottles in one pack, read as six packs.
+ *
+ * "EAU MINERALE X6  3,30" came back as a quantity of 6. The money is right, so
+ * nothing adds up wrong and nobody is asked: the pantry simply gains six packs
+ * where one was bought. The name's own number is a count of packs only when the
+ * paper prints a price for each, and then there is a unit price to say so.
+ *
+ * And "pcs" beside a quantity is a count, not a weight.
+ */
+function countPacks<T extends TidyLine>(l: T): T {
+  if (l.kind !== 'item') return l;
+  const line = l.unit === 'pcs' ? { ...l, unit: null } : l;
+  if (line.unit || line.multiplier == null || line.multiplier <= 1 || line.unitPriceCents) return line;
+  const m = PACK_OF.exec(line.raw);
+  // "HUEVOS L 12" says it without a word. Below four it could be a real quantity.
+  const bare = line.multiplier >= 4 ? /\p{L}\s+(\d+)\s*$/u.exec(line.raw)?.[1] : undefined;
+  if (Number(m?.[1] ?? m?.[2] ?? bare) !== line.multiplier) return line;
+  const size = line.packSize && line.packSize > 1 ? null : { packSize: line.multiplier, packUnit: 'pcs' };
+  return { ...line, multiplier: 1, multiplierDp: 0, ...size };
+}
+
+/**
+ * "2 x 3,52" written beside the butter at 0,68 when the milk next to it cost 7,04.
+ *
+ * A quantity that does not come to its own row's price and does come, to the
+ * cent, to exactly one neighbour's was read off that neighbour's row.
+ */
+function returnQuantities<T extends TidyLine>(lines: readonly T[]): T[] {
+  const out = lines.map((l) => ({ ...l }));
+  out.forEach((l, i) => {
+    if (l.kind !== 'item' || !l.totalCents || l.multiplier == null || !l.unitPriceCents) return;
+    const product = l.multiplier * l.unitPriceCents;
+    const comesTo = (n: number | null) => n != null && Math.abs(product - n) <= 1;
+    if (comesTo(l.totalCents)) return;
+    const [host, other] = [out[i - 1], out[i + 1]].filter(
+      (n) => n?.kind === 'item' && comesTo(n.totalCents) && !n.unitPriceCents && (n.multiplier ?? 1) === 1,
+    );
+    if (!host || other) return;
+    const { multiplier, multiplierDp, unit, unitPriceCents, unitPriceDp } = l;
+    Object.assign(host, { multiplier, multiplierDp, unit, unitPriceCents, unitPriceDp });
+    Object.assign(l, { multiplier: null, multiplierDp: null, unit: null, unitPriceCents: null, unitPriceDp: null });
+  });
+  return out;
 }
 
 const VOID = /\b(storno|stornier\w*|annul\w*|void\w*|correctie|korrektur|anulad\w*|anulaci\w*|anulowan\w*)\b/i;
@@ -345,6 +397,7 @@ export function tidyReceipt<
     paidCents: whole(read.paidCents),
     savedCents: whole(read.savedCents),
   };
-  const signed = settleSigns(dropVoided(foldContinuations(lines)), totals);
+  const joined = returnQuantities(foldContinuations(realign(lines.map(countPacks))));
+  const signed = settleSigns(dropVoided(joined), totals);
   return { ...read, ...totals, lines: priced(fillPrices(dropRestated(signed), totals)) };
 }

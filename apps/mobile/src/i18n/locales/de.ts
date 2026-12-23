@@ -53,6 +53,7 @@ const de = {
     notReconciled: 'Diese Zahlen ergeben nicht den Betrag, den der Bon als bezahlt ausweist. Prüf sie, bevor du dich darauf verlässt.',
     pricesMissing: 'Nicht lesbare Preise: %{count}. Tippe auf %{mark}, um sie einzutragen, sonst werden sie ohne Preis gespeichert.',
     totalNotRead: 'Die Summe auf diesem Bon war nicht lesbar, daher wurden die Preise nicht damit abgeglichen.',
+    pricesUnsure: 'Bei diesen Preisen kamen beim zweimaligen Lesen verschiedene Ergebnisse heraus: %{names}. Vergleich sie mit dem Bon.',
     priceNotRead: 'Preis nicht lesbar',
     priceWorkedOut: 'Preis errechnet, nicht gelesen',
     paid: 'Bezahlt',

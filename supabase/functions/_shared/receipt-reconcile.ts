@@ -396,6 +396,69 @@ function layoutOf(lines: readonly Foldable[]): number {
   return votes;
 }
 
+/**
+ * Prices that slid onto the wrong product, put back where the paper proves they go.
+ *
+ * On a tilted photograph the amount sits rows below its name, and a row such as
+ * "4 x 4,54" with nothing in the money column is where the eye loses count. Every
+ * figure is then real, the receipt adds up to the cent, and the milk costs what the
+ * cheese did: nothing here would have asked. But that row says what its product
+ * cost, so it can say when the product beside it does not.
+ *
+ * Two shapes, both seen from the real reader:
+ *
+ *   slid     the quantity row took an amount of its own, and everything after it
+ *            moved up one until a product was left with none
+ *   swapped  the products above and below a quantity row carry each other's price,
+ *            against what this till does everywhere else on the receipt
+ *
+ * Moves amounts between rows and never changes one, so no total can move.
+ */
+export function realign<T extends Foldable & { kind: string }>(lines: readonly T[]): T[] {
+  const named = (l?: T) => l != null && l.kind === 'item' && !isMeasuredRow(l.raw);
+  const near = (n: number | null | undefined, product: number) => n != null && n !== 0 && Math.abs(n - product) <= 1;
+  const measures = (l: T) => (isMeasuredRow(l.raw) ? productOf(l) : null);
+
+  const dealt = (): T[] | null => {
+    const out = lines.map((l) => ({ ...l }));
+    const products = out.filter((l) => named(l));
+    const loaded = out.filter((l) => near(l.totalCents, measures(l) ?? NaN));
+    if (loaded.length === 0 || products.every((l) => l.totalCents)) return null;
+    const amounts = out.filter((l) => (named(l) && l.totalCents) || loaded.includes(l)).map((l) => l.totalCents);
+    if (amounts.length !== products.length) return null;
+    for (const l of loaded) l.totalCents = 0;
+    products.forEach((l, i) => (l.totalCents = amounts[i]!));
+    // Every quantity row has to agree, or this is a guess like any other.
+    const proven = out.every((l, i) => {
+      const product = measures(l);
+      return product == null || [out[i - 1], out[i + 1]].some((n) => named(n) && near(n!.totalCents, product));
+    });
+    return proven ? out : null;
+  };
+
+  const out = dealt() ?? lines.map((l) => ({ ...l }));
+  for (const weighed of [true, false]) {
+    // Which side of a quantity row its product is on: 1 below it, -1 above it.
+    const sides = out.map((l, i) => {
+      const product = measures(l);
+      if (product == null || l.totalCents || (l.unit != null) !== weighed) return 0;
+      const [prev, next] = [out[i - 1], out[i + 1]];
+      const only = Number(named(next) && !named(prev)) - Number(named(prev) && !named(next));
+      return only * 2 || Number(near(next?.totalCents, product)) - Number(near(prev?.totalCents, product));
+    });
+    const all = sides.reduce((n, v) => n + v, 0);
+    sides.forEach((side, i) => {
+      const [prev, next] = [out[i - 1], out[i + 1]];
+      if (Math.abs(side) !== 1 || !named(prev) || !named(next)) return;
+      if ((all - side) * side >= -1) return;
+      const amount = prev!.totalCents;
+      prev!.totalCents = next!.totalCents;
+      next!.totalCents = amount;
+    });
+  }
+  return out;
+}
+
 const belongsTo = (host: Foldable, row: Foldable): boolean => {
   if (!host.totalCents || !row.totalCents) return true;
   const paid = Math.abs(host.totalCents);
@@ -1064,10 +1127,23 @@ export function reconcile(lines: ReceiptLine[], totals: ReceiptTotals): Reconcil
      * a confident complaint about arithmetic that is perfectly correct.
      */
     const ceiling = Math.abs(totals.goodsCents ?? goodsCents);
+
+    /*
+     * One reduction or deposit row, copied into the savings field. "10% KORTING
+     * -7,26" came back as the saving on a receipt that also had 0,86 off the
+     * paprika, and as long as every cent already agrees with the printed total
+     * there is nothing for the shopper to look for.
+     */
+    const copied =
+      totals.paidCents != null &&
+      round(paidCents) === round(totals.paidCents) &&
+      kept.some((l) => l.kind !== 'item' && round(l.totalCents) === -round(totals.savedCents!));
     if (ceiling > 0 && totals.savedCents > ceiling) {
       notes.push(
         `ignored an implausible savings total: ${totals.savedCents} against goods of ${ceiling}`,
       );
+    } else if (round(taken) !== round(totals.savedCents) && copied) {
+      notes.push(`ignored a savings total that repeats one row: ${totals.savedCents}`);
     } else if (round(taken) !== round(totals.savedCents)) {
       problems.push(
         `discounts come to ${taken}, the receipt says the shopper saved ${totals.savedCents}`,

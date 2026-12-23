@@ -53,6 +53,7 @@ const nl = {
     notReconciled: 'Deze bedragen tellen niet op tot wat er volgens het bonnetje betaald is. Controleer ze voor je erop vertrouwt.',
     pricesMissing: 'Prijzen die we niet konden lezen: %{count}. Tik op %{mark} om ze in te vullen, anders worden ze zonder prijs bewaard.',
     totalNotRead: 'Het totaal op dit bonnetje was niet leesbaar, dus de prijzen zijn er niet mee vergeleken.',
+    pricesUnsure: 'Deze prijzen kwamen er bij twee keer lezen verschillend uit: %{names}. Vergelijk ze met het bonnetje.',
     priceNotRead: 'Prijs niet leesbaar',
     priceWorkedOut: 'Prijs berekend, niet gelezen',
     paid: 'Betaald',

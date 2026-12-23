@@ -19,6 +19,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { canonicalize } from '../_shared/canonical.ts';
 import { EMOJI_ALLOWLIST, isAllowedEmoji, isShareableTerm } from '../_shared/emoji-allowlist.ts';
 import { fold } from '../_shared/fold.ts';
@@ -427,7 +428,7 @@ Deno.serve(async (req) => {
   // as nothing and costs the whole call, so the ceiling has to clear the
   // biggest honest answer with room to spare. Declared once, because the budget
   // guard has to know it before the call and the two must not drift apart.
-  const MAX_TOKENS = 360;
+  const MAX_TOKENS = 480 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'suggest-swaps', system + name, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -435,13 +436,14 @@ Deno.serve(async (req) => {
   const ask = async (messages: Anthropic.MessageParam[]) => {
     const message = await guard.charge(() =>
       anthropic.messages.create({
-        model: 'claude-haiku-4-5-20251001',
+        model: FAST_MODEL,
         max_tokens: MAX_TOKENS,
+        ...LOW_EFFORT,
         system,
         messages,
       }),
     );
-    return message.content[0]?.type === 'text' ? message.content[0].text : '';
+    return textOf(message);
   };
 
   const question: Anthropic.MessageParam = { role: 'user', content: name };

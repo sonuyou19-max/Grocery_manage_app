@@ -24,6 +24,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { reserveBudget } from '../_shared/rate-limit.ts';
 import { fetchPage } from '../_shared/safe-fetch.ts';
 
@@ -486,6 +487,22 @@ export function ingredientLinesFromText(text: string): string[] | null {
   return bullets.length >= 3 ? bullets : null;
 }
 
+/**
+ * What a pasted recipe says above its list: its name, and often "4 Portionen".
+ *
+ * Only the bullets were sent, so the reader never saw either and the import came
+ * out nameless.
+ */
+export function headingOf(text: string): string {
+  const above: string[] = [];
+  for (const line of String(text ?? '').split(/\r?\n/)) {
+    if (BULLET.test(line)) break;
+    const t = line.replace(/\s+/g, ' ').trim();
+    if (t) above.push(t);
+  }
+  return above.slice(0, 3).join(' | ').slice(0, 200);
+}
+
 /* ------------------------------------------------------------------------ */
 /* Quantities: the model reports, the code calculates                        */
 /* ------------------------------------------------------------------------ */
@@ -701,7 +718,8 @@ export function convertAmount(
 
   if (DOZEN.has(m)) return { quantity: Math.round((amount ?? 1) * 12), unit: 'pcs' };
 
-  if (COUNTED.has(m)) {
+  // "2 große", "2 large ones": how big, not what in. The number is a count.
+  if (COUNTED.has(m) || SIZE.test(m)) {
     if (amount == null) return { quantity: null, unit: null };
     // Half a bay leaf is not a thing to buy; round up to something countable.
     return { quantity: Math.max(1, Math.round(amount)), unit: 'pcs' };
@@ -711,6 +729,10 @@ export function convertAmount(
   // rather than a number whose meaning we cannot state.
   return { quantity: null, unit: null };
 }
+
+/** A size, in any of the app's languages and however the adjective is bent. */
+const SIZE =
+  /^(?:(?:very |extra |sehr )?(?:small|medium|large|big)(?:[- ]sized)?|klein(?:e[nrs]?)?|mittel(?:gro(?:ß|ss)(?:e[nrs]?)?)?|gro(?:ß|ss)(?:e[nrs]?)?|petite?s?|moyen(?:ne)?s?|gros(?:se)?s?|grande?s?|piccol[oaie]|medi[oaie]|grand[ei]|pequeñ[oa]s?|median[oa]s?|kleine?|middelgrote?|grote?|mał[ayei]|małych|średni(?:a|e|ch)?|duż[ayei]|dużych)$/iu;
 
 const round = (n: number): number => Math.round(n * 100) / 100;
 
@@ -793,6 +815,10 @@ interface OutItem {
   unit: Unit | null;
 }
 
+/** What recipes list side by side on one line, in the app's languages. */
+const SEASONING =
+  /^(?:(?:black|white|schwarzer|weißer|noir|zwarte|czarny|nero|negra)\s+)?(?:salt|pepper|sugar|nutmeg|salz|pfeffer|zucker|muskat(?:nuss)?|sel|poivre|sucre|muscade|sale|pepe|zucchero|noce moscata|sal|pimienta|azúcar|nuez moscada|zout|peper|suiker|nootmuskaat|sól|pieprz|cukier|gałka muszkatołowa)(?:\s+(?:noir|nero|negra|czarny))?$/iu;
+
 /**
  * Narrow whatever the model returned to the contract the app relies on, and
  * hold it to the deletion-only rule.
@@ -845,6 +871,16 @@ function sanitizeItems(raw: unknown, haystack = ''): OutItem[] {
       String(e.measure ?? ''),
       String(e.form ?? ''),
     );
+
+    /*
+     * "Salz, Pfeffer" is two things on a shopping list. Only when the whole line
+     * is the pair, with no amount: "tomatoes, chopped" is one thing and its cut.
+     */
+    const pair = quantity == null && name.split(/\s*,\s*/);
+    if (pair && pair.length > 1 && source.toLowerCase() === name.toLowerCase() && pair.every((p) => SEASONING.test(p))) {
+      for (const one of pair) out.push({ name: one, quantity: null, unit: null });
+      continue;
+    }
 
     out.push({ name, quantity, unit });
   }
@@ -917,7 +953,7 @@ Deno.serve(async (req) => {
         ingredientLines: scraped.ingredients,
       })
     : pastedLines
-      ? JSON.stringify({ title: titleHint, ingredientLines: pastedLines })
+      ? JSON.stringify({ title: titleHint || headingOf(forModel), ingredientLines: pastedLines })
       : JSON.stringify({ title: titleHint, text: forModel });
 
   if (!payload || payload.length < 8) {
@@ -926,7 +962,7 @@ Deno.serve(async (req) => {
 
   // Forty ingredients at about 65 tokens. At 1400 the answer to a long recipe
   // was cut off near the twentieth.
-  const MAX_TOKENS = 3000;
+  const MAX_TOKENS = 4000 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'recipe-import', SYSTEM_PROMPT + payload, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -935,8 +971,9 @@ Deno.serve(async (req) => {
   try {
     message = await guard.charge(() =>
       anthropic.messages.create({
-        model: 'claude-haiku-4-5-20251001',
+        model: FAST_MODEL,
         max_tokens: MAX_TOKENS,
+        ...LOW_EFFORT,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: payload }],
       }),
@@ -946,7 +983,7 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'busy' }, { status: 503 });
   }
 
-  const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
+  const raw = textOf(message);
   const answer = readAnswer(raw);
   const name = answer.name || scraped?.name || '';
   // The page's own yield wins over the model's reading of it.

@@ -853,8 +853,9 @@ check_(
  * where it applies and abandoned where it was costing correctness.
  */
 check_(
-  'the receipt is transcribed at most twice',
-  (fn.match(/await ask\(/g) ?? []).length === 2,
+  'the receipt is read twice side by side, and at most once more',
+  /await Promise\.allSettled\(\[ask\(MODEL_FAST\), ask\(MODEL_FAST\)\]\)/.test(fn) &&
+    (fn.match(/await ask\(/g) ?? []).length === 1,
 );
 check_(
   '...and the second time only when a whole line looks wrong',
@@ -883,7 +884,7 @@ check_(
 );
 check_(
   '...and a gap they cannot explain means the PAIRING is suspect',
-  /const pairingSuspect = unexplained > reReadThreshold;/.test(fn),
+  /const pairingSuspect = unexplained > reReadThreshold \|\| disputed\.length > 0;/.test(fn),
 );
 check_(
   '...and that is what decides whether the re-read is briefed',
@@ -906,7 +907,7 @@ check_(
 }
 check_(
   '...with a small gap still taking the cheap patch',
-  /\} else \{\s*candidate = applyFixes\(parsed, await repair\(/.test(fn),
+  /\} else \{[\s\S]{0,700}candidate = applyFixes\(asked, await repair\(/.test(fn),
 );
 /*
  * The threshold is money, not a count of failed checks. A weighed line rounding
@@ -915,7 +916,7 @@ check_(
  */
 check_(
   'the choice is made on how far off the money is',
-  /const misreadLine = unread\.length === 0 && gapCents > reReadThreshold;/.test(fn),
+  /const misreadLine = \(unread\.length === 0 && gapCents > reReadThreshold\) \|\|/.test(fn),
 );
 check_(
   '...against a euro or one percent, whichever is larger',
@@ -978,7 +979,7 @@ check_(
 );
 check_(
   '...the reconciler’s own numbers reaching it',
-  /await repair\(parsed, result\.badLines, result\.details, unread\)/.test(fn),
+  /await repair\(asked, result\.badLines, result\.details, blank\)/.test(fn),
 );
 /*
  * And the prompt must not undo it. It used to read "your job is the rows in
@@ -1028,7 +1029,7 @@ const logCall = fn.slice(
  * the first read was — which is the one thing that says whether the threshold
  * between a patch and a re-read is set anywhere near right.
  */
-check_('the log block was found', logCall.length > 100 && logCall.length < 5000);
+check_('the log block was found', logCall.length > 100 && logCall.length < 5500);
 check_(
   '...and records which retry ran, and how wrong the first read was',
   /gapCents,/.test(logCall) && /retry: retryMs > 0 \?/.test(logCall),
@@ -1169,7 +1170,7 @@ check_(
 check_('image size and count are bounded', /MAX_IMAGE_CHARS/.test(fn) && /MAX_IMAGES/.test(fn));
 check_(
   'the budget reservation counts the images, not just the prompt',
-  /images!\.length\) \* 6_400/.test(fn),
+  /images!\.length\) \* IMAGE_CHARS/.test(fn) && /const IMAGE_CHARS = 4_784 \* 3;/.test(fn),
 );
 /*
  * ...and a PDF is reserved as a read, not as a prompt.
@@ -1357,7 +1358,7 @@ check_('...and the prompt says a future date is a misreading', /A receipt cannot
 }
 
 {
-  const gate = /const worthRetrying =\s*unread\.length > 0 \|\| result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/;
+  const gate = /const worthRetrying =\s*unread\.length > 0 \|\| disputed\.length > 0 \|\| result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/;
   check_('the function gates its retry on money, or on a price nobody could read', gate.test(fn));
   check_(
     '...and only retries when the first read actually failed',
@@ -1483,7 +1484,7 @@ check_('the date rule names the middle number', /The middle number is the month/
 
 check_(
   'the wire sends the details, not the prose',
-  /problems: result\.details,/.test(fn),
+  /problems: details,/.test(fn) && /const details: ScanProblem\[\] =[^;]*\.\.\.result\.details, \{ code: 'prices', rows: unsure \}/.test(fn),
 );
 check_(
   '...and the prose survives only in the log',
@@ -1580,7 +1581,7 @@ is('outcomeOf measures the gap in cents', outcomeOf(paidOff).gapCents, 770);
 
 check_(
   'the retry keeps its answer through isBetter',
-  /if \(\(better\.ok && stillUnread <= unread\.length\) \|\| isBetter\(retryOutcome, firstOutcome\) \|\| fewerHoles\)/.test(fn),
+  /if \(settles \|\| \(better\.ok && stillUnread <= unread\.length\) \|\| isBetter\(retryOutcome, firstOutcome\) \|\| fewerHoles\)/.test(fn),
 );
 /*
  * The log has to say what the retry DID. It recorded which branch was chosen
@@ -2175,7 +2176,7 @@ const L = (raw, m, up, total) => ({
  * exactly like one that teaches nothing.
  */
 check_('a reading the money contradicts teaches the shared lexicon nothing',
-  /const misreadSomething = result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/.test(fn));
+  /const misreadSomething = unsure\.length > 0 \|\| result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/.test(fn));
 check_('...applied to the lines before they are offered',
   /\(misreadSomething \? \[\] : parsed\.lines\)\s*\n\s*\.filter\(\(l\) => l\.kind === 'item' && l\.confidence === 'high' && l\.emoji\)/.test(fn));
 

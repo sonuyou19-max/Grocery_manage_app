@@ -9,6 +9,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 import { z } from 'npm:zod@3.24.1';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { EMOJI_ALLOWLIST } from '../_shared/emoji-allowlist.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
 import { clientIp, reserveBudget } from '../_shared/rate-limit.ts';
@@ -109,7 +110,7 @@ Deno.serve(async (req) => {
 
   // Sized for MAX_ITEMS at roughly 35 tokens each. Only what is written is
   // billed, so a short list costs what it did.
-  const MAX_TOKENS = 2304;
+  const MAX_TOKENS = 3000 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'quick-add-parse', SYSTEM_PROMPT + text, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -117,14 +118,15 @@ Deno.serve(async (req) => {
 
   const message = await guard.charge(() =>
     anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
+      model: FAST_MODEL,
       max_tokens: MAX_TOKENS,
+      ...LOW_EFFORT,
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: text }],
     }),
   );
 
-  const rawText = message.content[0]?.type === 'text' ? message.content[0].text : '';
+  const rawText = textOf(message);
   const items = readItems(rawText);
   const parsed = {
     items,

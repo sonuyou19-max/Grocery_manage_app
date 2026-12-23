@@ -205,6 +205,37 @@ function madeUp() {
   return { rows, truth, totals: { goodsCents, paidCents: goods + adjust } };
 }
 
+console.log('\nprices the reader put on the wrong row');
+{
+  const bought = (rows, totals = {}) => run(rows, totals).items.map((l) => `${l.raw} ${l.multiplier ?? 1} ${l.totalCents}`);
+  // Both from the real reader, on tilted photos of receipts that print "5 x 0,76" above the name.
+  eq('everything slid up one row', bought(
+    [L('ROOMBOTER', 92), L('5 x 0,76', 380, n(5, 76)), L('RIJST', 1237), L('BROOD', 807), L('AFWASMIDDEL', null)],
+    { paidCents: 2516 },
+  ), ['ROOMBOTER 1 92', 'RIJST 5 380', 'BROOD 1 1237', 'AFWASMIDDEL 1 807']);
+  eq('two neighbours swapped, against what this till does elsewhere', bought(
+    [L('2 x 1,00', 0, n(2, 100)), L('MELK', 200), L('3 x 1,00', 0, n(3, 100)), L('KAAS', 300), L('BROOD', 600), L('4 x 1,50', 0, n(4, 150)), L('KOFFIE', 400)],
+    { paidCents: 1500 },
+  ), ['MELK 2 200', 'KAAS 3 300', 'BROOD 1 400', 'KOFFIE 4 600']);
+  const plain = [L('MELK', 200), L('2 x 1,00', 0, n(2, 100)), L('KAAS', 300), L('BROOD', 600)];
+  eq('a receipt in order is left alone', bought(plain, { paidCents: 1100 }), ['MELK 2 200', 'KAAS 1 300', 'BROOD 1 600']);
+  eq('a pack size is not a number of packs', bought([L('HUEVOS L 12', 321, n(12, null))], { paidCents: 321 }), ['HUEVOS L 12 1 321']);
+}
+
+console.log('\ntwo readings of one receipt');
+{
+  const { differs, sameProducts } = await import(asUrl(compile('receipt-agree.ts')));
+  const a = [L('VOLLE MELK 1L', 119), L('GOUDSE KAAS', 225), L('BROOD', 240), off('KORTING', -50)];
+  eq('the same twice', differs(a, a), []);
+  eq('a letter read differently is still the same product', differs(a, [L('V0LLE MELK 1L', 119), L('GOUDSE KAA5', 225), L('BROOD', 240)]), []);
+  eq('two prices swapped, though the sum is the same', differs(a, [L('VOLLE MELK 1L', 225), L('GOUDSE KAAS', 119), L('BROOD', 240)]), [0, 1]);
+  eq('the names swapped instead of the prices', differs(a, [L('GOUDSE KAAS', 119), L('VOLLE MELK 1L', 225), L('BROOD', 240)]), [0, 1]);
+  eq('one pack or six', differs([L('BIER', 600, n(6, 100))], [L('BIER', 600)]), [0]);
+  eq('a row only one of them saw', differs(a, [...a, L('EIEREN', 299)]), [-1]);
+  eq('...is not the same shopping', sameProducts(a, [...a, L('EIEREN', 299)]), false);
+  eq('...while swapped prices are', sameProducts(a, [L('VOLLE MELK 1L', 225), L('GOUDSE KAAS', 119), L('BROOD', 240)]), true);
+}
+
 console.log('\nmade-up receipts');
 const priced = (rows) => rows.filter((l) => l.kind === 'item' && l.totalCents);
 for (const [what, damage] of [

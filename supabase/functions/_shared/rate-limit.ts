@@ -165,11 +165,13 @@ export async function reserveBudget(
   fn: string,
   promptText: string,
   maxTokens: number,
+  /** The dearest model this request may end up asking. Left out: the usual one. */
+  model?: string,
 ): Promise<Guard> {
   const bucket = callerBucket(req);
   const guest = !bucket.startsWith('user:');
   const caps = capsFromEnv(fn, (k) => Deno.env.get(k), guest);
-  const reserved = worstCaseMicros(promptText, maxTokens);
+  const reserved = worstCaseMicros(promptText, maxTokens, model);
 
   const totals = await adjust(bucket, fn, reserved, 0, 0, 1);
 

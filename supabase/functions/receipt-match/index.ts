@@ -7,6 +7,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 import { z } from 'npm:zod@3.24.1';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { reserveBudget } from '../_shared/rate-limit.ts';
 
 /**
@@ -125,7 +126,7 @@ RULES.
   and prefer null to a low-confidence guess, because the device may refuse it
   anyway and a refusal it has to make is a round trip nobody needed.`;
 
-const MAX_TOKENS = 2048;
+const MAX_TOKENS = 2800 + THINKING_ROOM;
 
 function extractJson(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -159,13 +160,14 @@ Deno.serve(async (req) => {
   try {
     const message = await guard.charge(() =>
       anthropic.messages.create({
-        model: 'claude-haiku-4-5-20251001',
+        model: FAST_MODEL,
         max_tokens: MAX_TOKENS,
+        ...LOW_EFFORT,
         system: SYSTEM_PROMPT,
         messages: [{ role: 'user', content: payload }],
       }),
     );
-    const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
+    const raw = textOf(message);
     answer = answerSchema.parse(JSON.parse(extractJson(raw)));
   } catch (_err) {
     /*

@@ -6,9 +6,9 @@
 /**
  * List prices, as micro-USD (millionths of a dollar) per token, input then
  * output. $1.00 per million input tokens is exactly 1 micro-USD per token,
- * which is why these numbers look suspiciously round — the unit was chosen so
- * they would be, and so the whole ledger stays in integers. Floating-point
- * money in a spend cap is how a cap silently drifts.
+ * which is why these numbers look suspiciously round. The ledger itself is in
+ * integers: costMicros rounds every call UP, because floating-point money in a
+ * spend cap is how a cap silently drifts.
  *
  * One entry per model this app calls. There used to be one price for all of
  * them, so the receipt re-read, on a model at twice the price, was booked at
@@ -18,12 +18,13 @@
  * VERIFY THESE against current pricing before trusting the ceiling.
  */
 export const PRICES: Record<string, readonly [input: number, output: number]> = {
+  'claude-haiku-5-5': [0.1, 0.5],
   'claude-haiku-4-5': [1, 5],
   'claude-sonnet-5': [2, 10],
 };
 
 /** What nearly every call uses, and what a reservation assumes. */
-export const DEFAULT_MODEL = 'claude-haiku-4-5';
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
 
 /**
  * A model id carries its date ("claude-haiku-4-5-20251001"), so it is matched by
@@ -40,8 +41,9 @@ export function priceOf(model: string): readonly [input: number, output: number]
 /**
  * Rough token count for a string.
  *
- * Four characters per token is the usual English approximation and is wrong in
- * both directions — worse for the non-Latin scripts this app ships in. It is
+ * Three characters per token: the model in use counts about a third more tokens
+ * for the same text than the four-character rule of thumb says. Wrong in both
+ * directions, and worse for the non-Latin scripts this app ships in. It is
  * only ever used for the pre-flight RESERVATION, which is reconciled against
  * the real usage figures the moment the model replies, so an inaccurate guess
  * costs a few seconds of over-reservation and nothing else. It is deliberately
@@ -49,7 +51,7 @@ export function priceOf(model: string): readonly [input: number, output: number]
  * over-reserving is self-correcting and under-reserving is not.
  */
 export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4) + 8;
+  return Math.ceil(text.length / 3) + 8;
 }
 
 /** What a call actually cost, in micro-USD. Integer in, integer out. */
@@ -61,7 +63,8 @@ export function costMicros(
   const [input, output] = priceOf(model);
   const inTok = Number.isFinite(inputTokens) && inputTokens > 0 ? Math.round(inputTokens) : 0;
   const outTok = Number.isFinite(outputTokens) && outputTokens > 0 ? Math.round(outputTokens) : 0;
-  return inTok * input + outTok * output;
+  // Up, and past the noise of multiplying by a tenth: 30 tokens are 3, not 4.
+  return Math.max(0, Math.ceil(inTok * input + outTok * output - 1e-6));
 }
 
 /**
@@ -73,8 +76,8 @@ export function costMicros(
  * each reserve before any of them settles, so they cannot all slip through a
  * check that only looks at already-recorded spend.
  */
-export function worstCaseMicros(promptText: string, maxTokens: number): number {
-  return costMicros(estimateTokens(promptText), maxTokens);
+export function worstCaseMicros(promptText: string, maxTokens: number, model?: string): number {
+  return costMicros(estimateTokens(promptText), maxTokens, model);
 }
 
 export interface Caps {

@@ -22,6 +22,7 @@
 
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
+import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { EMOJI_ALLOWLIST, isAllowedEmoji } from '../_shared/emoji-allowlist.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
 import { callerBucket, reserveBudget } from '../_shared/rate-limit.ts';
@@ -136,7 +137,7 @@ Deno.serve(async (req) => {
   // response parses as nothing and costs a whole call. Declared here rather
   // than inline because the budget guard has to know the ceiling before the
   // call, and the two must never drift apart.
-  const MAX_TOKENS = 160;
+  const MAX_TOKENS = 220 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'categorize', SYSTEM_PROMPT + name, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
@@ -144,14 +145,15 @@ Deno.serve(async (req) => {
 
   const message = await guard.charge(() =>
     anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
+      model: FAST_MODEL,
       max_tokens: MAX_TOKENS,
+      ...LOW_EFFORT,
       system: SYSTEM_PROMPT,
       messages: [{ role: 'user', content: name.trim() }],
     }),
   );
 
-  const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
+  const raw = textOf(message);
   let category: Category = 'other';
   let group: Group | null = null;
   let emoji: string | null = null;

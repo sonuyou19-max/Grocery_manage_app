@@ -8,6 +8,8 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 import { z } from 'npm:zod@3.24.1';
 
+import { CAREFUL_MODEL, FAST_MODEL, LOW_EFFORT, textOf } from '../_shared/ai-model.ts';
+import { differs, sameProducts } from '../_shared/receipt-agree.ts';
 import { callerBucket, clientIp, reserveBudget } from '../_shared/rate-limit.ts';
 import { readJob, sweepJobs, writeJob } from '../_shared/scan-jobs.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
@@ -197,6 +199,19 @@ type Reading = ReturnType<typeof tidy>;
 /** Rows whose price nobody has read yet. */
 const unreadRows = (read: Reading): number[] =>
   read.lines.flatMap((l, i) => (l.amount === 'unread' ? [i] : []));
+
+/** The same reading with these rows' figures taken out, to be read again. */
+const without = (read: Reading, rows: readonly number[]): Reading => ({
+  ...read,
+  lines: read.lines.map((l, i) =>
+    rows.includes(i)
+      ? { ...l, multiplier: null, multiplierDp: null, unitPriceCents: null, unitPriceDp: null, totalCents: 0, amount: 'unread' as const }
+      : l,
+  ),
+});
+
+/** What the shopper is told: what does not add up, and what was read two ways. */
+type ScanProblem = Problem | { code: 'prices'; rows: number[] };
 
 const SYSTEM_PROMPT = `You transcribe supermarket till receipts.
 
@@ -426,7 +441,8 @@ multiplier 1 — because nothing was weighed at the till.
 - paidCents: the amount actually paid, also READ OFF THE PAPER and never
   computed. The final figure — "TE BETALEN", "TOTAAL", "TOTAL", "Summe". Where
   payment is split across two tenders, this is their sum, or the printed
-  "total paid".
+  "total paid". A voucher handed over as payment, printed AFTER the total, is
+  one of those tenders and not a discount: paidCents is the total before it.
 - articleCount: the printed count of articles, if there is one.
 
   ONLY A NUMBER PRINTED BESIDE A WORD MEANING ARTICLES — "23 Artikelen",
@@ -575,7 +591,7 @@ function repairBrief(
     : 'The receipt does not reconcile. Check every amount against the photographs.';
 }
 
-const MODEL_FAST = 'claude-haiku-4-5-20251001';
+const MODEL_FAST = FAST_MODEL;
 /**
  * The escalation, and the only place a second model earns its keep.
  *
@@ -605,17 +621,17 @@ const MODEL_FAST = 'claude-haiku-4-5-20251001';
  * from every line to a handful, which is the difference between a retry that
  * doubles the wait and one that adds a few seconds to it.
  */
-const MODEL_CAREFUL = 'claude-sonnet-5';
+const MODEL_CAREFUL = CAREFUL_MODEL;
 
 /**
- * Enough for a handful of corrected rows and nothing else.
+ * Enough for a handful of corrected rows, and the little thinking before them.
  *
  * A repair that wants more than this has not understood the question — it is
  * re-transcribing — and capping it means such an answer fails to parse and the
  * first reading stands, rather than costing the shopper a second full read to
  * arrive at the same place.
  */
-const REPAIR_TOKENS = 1024;
+const REPAIR_TOKENS = 2048;
 
 /**
  * The one thing a re-read is told, and only when the arithmetic has earned it.
@@ -720,6 +736,8 @@ misclassified, leave it and correct the figures you CAN see.`;
  * in the two minutes the phone waits.
  */
 const MAX_TOKENS = 16_000;
+/** The most one picture can cost to look at, as the text that would cost the same. */
+const IMAGE_CHARS = 4_784 * 3;
 /** Four sections is a very long receipt; beyond that the photos are the problem. */
 const MAX_IMAGES = 4;
 /** ~1.4MB of base64 per image, so four fit comfortably inside the body limit. */
@@ -744,39 +762,16 @@ const MEDIA = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const PDF_MEDIA = 'application/pdf';
 const MAX_PDF_CHARS = 4_000_000;
 
-/**
- * Thinking off, on both models, by asking for it.
- *
- * MODEL_CAREFUL thinks by default when `thinking` is omitted, and its reply then
- * OPENS with a thinking block. That cost every retry since receipt scanning
- * shipped: the thinking ate the token budget (8192 on a re-read, 1024 on a
- * patch), and the answer behind it was never read — see replyText. A
- * 74-second retry and a 2.6-second one both ended in the same SyntaxError.
- *
- * Nothing here benefits from it. The arithmetic is done by `reconcile`, not
- * the model; the model's job is to read printed figures, and every token of
- * thinking is a token the shopper waits for.
- */
-const NO_THINKING = { type: 'disabled' } as const;
-
 /** A reply that hit max_tokens, named so the log says so instead of "SyntaxError". */
 class TruncatedReply extends Error {
   override name = 'TruncatedReply';
 }
 
-/**
- * The answer's text — the first TEXT block, not the first block.
- *
- * `content[0]` assumed the answer always comes first. A reply that opens with
- * a thinking block made that an empty string, and `JSON.parse('')` reported
- * it as a syntax error in an answer that was never looked at.
- */
 function replyText(message: Anthropic.Message): string {
   if (message.stop_reason === 'max_tokens') {
     throw new TruncatedReply(`reply cut off at ${message.usage?.output_tokens ?? '?'} output tokens`);
   }
-  const block = message.content.find((b) => b.type === 'text');
-  return block?.type === 'text' ? block.text : '';
+  return textOf(message);
 }
 
 /**
@@ -926,15 +921,17 @@ Deno.serve(async (req) => {
    * The reservation counts the images, because they are most of the cost.
    * reserveBudget estimates from the text it is given, and a prompt-only
    * estimate would under-reserve by roughly an order of magnitude here — the
-   * one endpoint where that matters.
+   * one endpoint where that matters. Held at the careful model's price, because
+   * any scan may turn out to need it.
    */
   const estimate =
     SYSTEM_PROMPT +
     // A PDF's pages are read as images too, and one emailed receipt is a page
     // or two — so it is reserved as a two-image read rather than as text, which
     // is the estimate a prompt-only guess would produce.
-    'x'.repeat((document ? 2 : images!.length) * 6_400);
-  const guard = await reserveBudget(req, 'receipt-scan', estimate, MAX_TOKENS);
+    'x'.repeat((document ? 2 : images!.length) * IMAGE_CHARS);
+  // The two cheap reads beside it cost a twentieth of the careful one each.
+  const guard = await reserveBudget(req, 'receipt-scan', estimate, MAX_TOKENS * 1.1, MODEL_CAREFUL);
   if (guard.denied) return guard.denied;
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
@@ -948,7 +945,7 @@ Deno.serve(async (req) => {
       anthropic.messages.create({
         model,
         max_tokens: MAX_TOKENS,
-        thinking: NO_THINKING,
+        ...LOW_EFFORT,
         system: SYSTEM_PROMPT,
         messages: [
           {
@@ -1029,7 +1026,7 @@ Deno.serve(async (req) => {
       anthropic.messages.create({
         model: MODEL_CAREFUL,
         max_tokens: REPAIR_TOKENS,
-        thinking: NO_THINKING,
+        ...LOW_EFFORT,
         system: REPAIR_PROMPT,
         messages: [
           {
@@ -1153,6 +1150,9 @@ Deno.serve(async (req) => {
   let parsed: Reading;
   let result;
   let model = MODEL_FAST;
+  /** Rows the two readings put a different price on, and whether they saw the same ones. */
+  let disputed: number[] = [];
+  let sameRows = true;
   const started = Date.now();
   let readMs = 0;
   let retryMs = 0;
@@ -1179,7 +1179,33 @@ Deno.serve(async (req) => {
   if (scanKey) void writeJob(caller, scanKey, 'running', null, null);
 
   try {
-    parsed = await ask(MODEL_FAST);
+    /*
+     * READ TWICE, side by side, so nobody waits longer for it.
+     *
+     * A total proves the figures and says nothing about which product each one
+     * belongs to. Two readings do: see receipt-agree. The pair costs a third of
+     * what the single read did on the model before this one, and one that fails
+     * or comes back garbled is covered by the other.
+     */
+    const [one, two] = await Promise.allSettled([ask(MODEL_FAST), ask(MODEL_FAST)]);
+    if (one.status === 'rejected' && two.status === 'rejected') throw one.reason;
+    const reads = [one, two].flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+    parsed = reads[0];
+    if (reads.length === 2) {
+      const [a, b] = reads.map((r) => outcomeOf(check(r)));
+      const holes = unreadRows(reads[1]).length - unreadRows(reads[0]).length;
+      const swap = isBetter(b, a) || (!isBetter(a, b) && holes < 0);
+      if (swap) parsed = reads[1];
+      const other = swap ? reads[0] : reads[1];
+      disputed = differs(parsed.lines, other.lines);
+      sameRows = disputed.every((row) => row >= 0) && sameProducts(parsed.lines, other.lines);
+      /*
+       * One row apart, and only one of the two adds up: the other misread a
+       * digit there, and the receipt's own total has already said which.
+       */
+      const [best, rest] = swap ? [b, a] : [a, b];
+      if (disputed.length === 1 && best.gapCents === 0 && best.badLines === 0 && rest.gapCents > 0) disputed = [];
+    }
     /*
      * Already joined by `ask`, before anything counts it or repairs it, so every
      * index below means the same row as the one the shopper will see.
@@ -1239,7 +1265,7 @@ Deno.serve(async (req) => {
    * when no total was printed to say so.
    */
   const worthRetrying =
-    unread.length > 0 || result.details.some((d) => MONEY_CODES.includes(d.code));
+    unread.length > 0 || disputed.length > 0 || result.details.some((d) => MONEY_CODES.includes(d.code));
 
   /*
    * ---------------------------------------------------------------------------
@@ -1275,7 +1301,7 @@ Deno.serve(async (req) => {
   const reReadThreshold = Math.max(100, Math.round(0.01 * (parsed.paidCents ?? 0)));
   // A known hole explains the gap better than a misread line does, and the
   // repair can be pointed straight at it.
-  const misreadLine = unread.length === 0 && gapCents > reReadThreshold;
+  const misreadLine = (unread.length === 0 && gapCents > reReadThreshold) || (disputed.length > 0 && !sameRows);
 
   /*
    * ...and WHICH re-read, once it is a re-read.
@@ -1287,7 +1313,7 @@ Deno.serve(async (req) => {
    * that look perfect are carrying it, and the re-read is told so.
    */
   const unexplained = unexplainedCents(parsed.lines, result);
-  const pairingSuspect = unexplained > reReadThreshold;
+  const pairingSuspect = unexplained > reReadThreshold || disputed.length > 0;
 
   if (worthRetrying) {
     /*
@@ -1310,7 +1336,13 @@ Deno.serve(async (req) => {
          */
         candidate = await ask(MODEL_CAREFUL, pairingSuspect ? RE_READ_PAIRING : null);
       } else {
-        candidate = applyFixes(parsed, await repair(parsed, result.badLines, result.details, unread));
+        /*
+         * The disputed prices are taken out, not shown. Handed one of the two
+         * answers it would agree with it, and the point is to look again.
+         */
+        const asked = disputed.length > 0 ? without(parsed, disputed) : parsed;
+        const blank = [...new Set([...unread, ...disputed])].sort((a, b) => a - b);
+        candidate = applyFixes(asked, await repair(asked, result.badLines, result.details, blank));
       }
 
       const better = check(candidate);
@@ -1330,9 +1362,15 @@ Deno.serve(async (req) => {
       retryOutcome = outcomeOf(better);
       const stillUnread = unreadRows(candidate).length;
       const fewerHoles = stillUnread < unread.length && !isBetter(firstOutcome, retryOutcome);
-      if ((better.ok && stillUnread <= unread.length) || isBetter(retryOutcome, firstOutcome) || fewerHoles) {
+      /*
+       * Two readings disagreed, so the third has the last word as long as it adds
+       * up no worse than they did.
+       */
+      const settles = disputed.length > 0 && stillUnread <= unread.length && !isBetter(firstOutcome, retryOutcome);
+      if (settles || (better.ok && stillUnread <= unread.length) || isBetter(retryOutcome, firstOutcome) || fewerHoles) {
         parsed = candidate;
         result = better;
+        disputed = [];
         model = MODEL_CAREFUL;
         retryKept = true;
       }
@@ -1345,6 +1383,13 @@ Deno.serve(async (req) => {
     }
     retryMs = Date.now() - retryAt;
   }
+
+  /*
+   * Still two answers and nothing to choose between them. Everything adds up,
+   * so only this can tell the shopper which prices to look at.
+   */
+  const unsure = disputed.filter((row) => row >= 0);
+  const details: ScanProblem[] = unsure.length > 0 ? [...result.details, { code: 'prices', rows: unsure }] : result.details;
 
   /*
    * Logged, not guessed at. "The scan took two minutes" is a report nobody can
@@ -1402,6 +1447,8 @@ Deno.serve(async (req) => {
       retryGapCents: retryOutcome?.gapCents ?? null,
       retryBadLines: retryOutcome?.badLines ?? null,
       retryError,
+      // How many rows the two readings disagreed on and nothing settled.
+      unsure: unsure.length,
       ok: result.ok,
       // Prices still unknown, and prices worked out rather than read.
       unread: unreadRows(parsed).length,
@@ -1526,7 +1573,7 @@ Deno.serve(async (req) => {
    * other way costs a word in a shared dictionary that nobody can trace back to
    * the receipt that invented it.
    */
-  const misreadSomething = result.details.some((d) => MONEY_CODES.includes(d.code));
+  const misreadSomething = unsure.length > 0 || result.details.some((d) => MONEY_CODES.includes(d.code));
 
   const offers = Promise.all(
     (misreadSomething ? [] : parsed.lines)
@@ -1573,10 +1620,10 @@ Deno.serve(async (req) => {
     fingerprint: fingerprint(parsed.store, result.paidCents, parsed.purchasedAt),
     model,
     // A receipt with a price missing has not been checked, whatever adds up.
-    reconciled: result.ok && unreadRows(parsed).length === 0,
+    reconciled: result.ok && unreadRows(parsed).length === 0 && unsure.length === 0,
     // False when no printed total was legible, so there was nothing to check.
     paidRead: parsed.paidCents != null,
-    problems: result.details,
+    problems: details,
     badLines: result.badLines,
     /*
      * The items added up, once everything agrees. A printed subtotal can sit

@@ -53,6 +53,7 @@ const it = {
     notReconciled: 'Questi importi non corrispondono al totale pagato indicato sullo scontrino. Controllali prima di fidarti.',
     pricesMissing: 'Prezzi non leggibili: %{count}. Tocca %{mark} per aggiungerli, altrimenti vengono salvati senza prezzo.',
     totalNotRead: 'Il totale di questo scontrino non era leggibile, quindi i prezzi non sono stati verificati.',
+    pricesUnsure: 'Abbiamo letto questi prezzi due volte, con risultati diversi: %{names}. Confrontali con lo scontrino.',
     priceNotRead: 'Prezzo non leggibile',
     priceWorkedOut: 'Prezzo calcolato, non letto',
     paid: 'Pagato',

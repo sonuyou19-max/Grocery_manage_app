@@ -641,6 +641,15 @@ assert('bulleted sub-headings are excluded', !lines.some((l) => l.endsWith(':'))
 // Conservative on purpose: prose is left to the model rather than mangled.
 check('prose returns null so the raw text is used', ingredientLinesFromText('Just some words about a dish.'), null);
 check('one stray dash is not a list', ingredientLinesFromText('a line\n- only one\nmore prose'), null);
+// A pasted recipe says its name and its servings above the list, and only the list was sent.
+check('the heading of a pasted recipe is kept', importer.headingOf('Kartoffelsuppe\n\nFür 4 Portionen\n- 1 kg Kartoffeln\n- Salz'), 'Kartoffelsuppe | Für 4 Portionen');
+check('...and there may be none', importer.headingOf('- 1 kg Kartoffeln'), '');
+for (const m of ['große', 'grosse', 'mittelgroße', 'large', 'medium-sized', 'moyennes', 'grandi', 'medianas', 'middelgrote', 'duże']) {
+  check(`2 ${m} are two pieces`, JSON.stringify(convertAmount(2, m, 'dry')), JSON.stringify({ quantity: 2, unit: 'pcs' }));
+}
+const named = (source, name) => __test.sanitizeItems([{ source, name, amount: '', measure: '', form: 'dry' }], source).map((i) => i.name).join(' + ');
+check('"Salz, Pfeffer" is two things to buy', named('Salz, Pfeffer', 'Salz, Pfeffer'), 'Salz + Pfeffer');
+check('...and "Tomaten, gehackt" is one', named('Tomaten, gehackt', 'Tomaten, gehackt').includes(' + '), false);
 
 // --- and the prompt still forbids the thing that caused it ---------------
 

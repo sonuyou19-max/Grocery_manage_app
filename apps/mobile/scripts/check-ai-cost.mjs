@@ -67,9 +67,12 @@ const checkTrue = (name, actual) => check(name, actual, true);
 
 /* ------------------------------------------------------------ integer money */
 
-check('1000 input tokens costs 1000 micros', mod.costMicros(1000, 0), 1000);
-check('1000 output tokens costs 5000 micros', mod.costMicros(0, 1000), 5000);
-check('mixed adds up', mod.costMicros(1500, 300), 1500 + 1500);
+const HAIKU45 = 'claude-haiku-4-5-20251001';
+check('1000 input tokens costs 100 micros', mod.costMicros(1000, 0), 100);
+check('1000 output tokens costs 500 micros', mod.costMicros(0, 1000), 500);
+check('mixed adds up', mod.costMicros(1500, 300), 150 + 150);
+check('a price of a tenth adds no stray micro', mod.costMicros(30, 0), 3);
+check('...and a part of one is rounded up, never away', mod.costMicros(1, 0), 1);
 check('zero is zero', mod.costMicros(0, 0), 0);
 // Every path must yield a whole number — one float here and the ledger drifts.
 for (const [i, o] of [[1, 1], [7, 3], [1234, 567], [999999, 1]]) {
@@ -79,7 +82,7 @@ for (const [i, o] of [[1, 1], [7, 3], [1234, 567], [999999, 1]]) {
 check('negative input is treated as zero', mod.costMicros(-500, 0), 0);
 check('NaN is treated as zero', mod.costMicros(NaN, NaN), 0);
 check('undefined is treated as zero', mod.costMicros(undefined, undefined), 0);
-check('fractional tokens round', mod.costMicros(10.4, 0), 10);
+check('fractional tokens round', mod.costMicros(10.4, 0, HAIKU45), 10);
 check('a dated model id finds its price', mod.costMicros(1000, 1000, 'claude-haiku-4-5-20251001'), 6000);
 check('the careful model costs what it costs', mod.costMicros(1000, 1000, 'claude-sonnet-5'), 12000);
 check('an unknown model is charged as the dearest', mod.costMicros(1000, 1000, 'claude-whatever-9'), 12000);
@@ -256,7 +259,7 @@ const fresh = () => (ledger.rows = {});
 
 fresh();
 let g = await reserveBudget(member(), 'receipt-scan', 'x'.repeat(8000), 8192);
-checkTrue('the worst case is held before the call', spent() > 40_000);
+checkTrue('the worst case is held before the call', spent() >= 8192 * 0.5);
 await g.charge(answer('claude-haiku-4-5-20251001', 10_000, 4_000));
 check('one read is booked at its price', spent(), 30_000);
 await g.charge(answer('claude-sonnet-5', 10_000, 4_000));
@@ -285,11 +288,11 @@ check('a second look that fails takes nothing back', spent() === 30_000 && calls
 
 fresh();
 let served = 0;
-for (let i = 0; i < 1500; i += 1) {
+for (let i = 0; i < 6000; i += 1) {
   g = await reserveBudget(guest(`10.0.${i >> 8}.${i & 255}`), 'quick-add-parse', 'milk', 1152);
   if (g.denied) break;
   served += 1;
-  await g.charge(answer('claude-haiku-4-5-20251001', 600, 800));
+  await g.charge(answer('claude-haiku-5-5', 600, 800));
 }
 checkTrue(`a new address per request stops at the guest budget (after ${served})`, g.denied?.status === 429 && spent() <= 2_000_000);
 checkTrue('...while somebody signed in carries on', !(await reserveBudget(member(), 'quick-add-parse', 'milk', 1152)).denied);
@@ -297,11 +300,15 @@ checkTrue('...while somebody signed in carries on', !(await reserveBudget(member
 fresh();
 served = 0;
 for (let i = 0; i < 30; i += 1) {
-  g = await reserveBudget(member(), 'receipt-scan', 'x'.repeat(8000), 8192);
+  // As receipt-scan holds it: the careful model, a photo, and the two reads beside it.
+  g = await reserveBudget(member(), 'receipt-scan', 'x'.repeat(26_000 + 14_352), 17_600, 'claude-sonnet-5-6');
   if (g.denied) break;
   served += 1;
-  // What a scan really used on average, live, at today's prices.
-  await g.charge(answer('claude-haiku-4-5-20251001', 10_443, 5_510));
+  // Two reads each, and a careful one for every third: dearer than the average
+  // measured on the most awkward receipts we could make.
+  await g.charge(answer('claude-haiku-5-5', 11_000, 7_000));
+  await g.charge(answer('claude-haiku-5-5', 11_000, 7_000));
+  if (i % 3 === 0) await g.charge(answer('claude-sonnet-5-6', 11_000, 2_000));
 }
 check('twenty ordinary receipts a day fit', served, 20);
 
@@ -311,11 +318,15 @@ for (const f of readdirSync(FUNCTIONS).filter((d) => !d.startsWith('_') && !d.in
   const src = readFileSync(join(FUNCTIONS, f, 'index.ts'), 'utf8');
   const made = (src.match(/\.messages\.create\(/g) ?? []).length;
   if (made === 0) continue;
+  // Named in one place, so a new model is priced once and for all of them.
+  checkTrue(`${f}: asks for the shared model`, /from '\.\.\/_shared\/ai-model\.ts'/.test(src) && !/'claude-/.test(src));
+  checkTrue(`${f}: reads the answer by its type, not its place`, !/content\[0\]/.test(src));
   const booked = (src.match(/guard\.charge\(\(\) =>\s*anthropic\.messages\.create\(/g) ?? []).length;
   check(`${f}: every model call is booked`, booked, made);
-  for (const [, id] of src.matchAll(/'(claude-[a-z0-9.-]+)'/g)) {
-    checkTrue(`${f}: ${id} has a price`, Object.keys(mod.PRICES).some((m) => id === m || id.startsWith(`${m}-`)));
-  }
+}
+const models = readFileSync(join(FUNCTIONS, '_shared', 'ai-model.ts'), 'utf8');
+for (const [, id] of models.matchAll(/'(claude-[a-z0-9.-]+)'/g)) {
+  checkTrue(`${id} has a price`, Object.keys(mod.PRICES).some((m) => id === m || id.startsWith(`${m}-`)));
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);

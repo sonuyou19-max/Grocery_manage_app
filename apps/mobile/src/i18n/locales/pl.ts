@@ -63,6 +63,7 @@ const pl = {
     notReconciled: 'Te kwoty nie sumują się do tego, co według paragonu zapłacono. Sprawdź je, zanim im zaufasz.',
     pricesMissing: 'Ceny, których nie udało się odczytać: %{count}. Dotknij %{mark}, aby je dodać, inaczej zapiszemy je bez ceny.',
     totalNotRead: 'Nie udało się odczytać sumy na tym paragonie, więc ceny nie zostały z nią porównane.',
+    pricesUnsure: 'Te ceny odczytaliśmy dwa razy i wyszły różnie: %{names}. Porównaj je z paragonem.',
     priceNotRead: 'Cena nieczytelna',
     priceWorkedOut: 'Cena obliczona, nie odczytana',
     paid: 'Zapłacono',

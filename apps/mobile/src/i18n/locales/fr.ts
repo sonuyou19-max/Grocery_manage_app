@@ -53,6 +53,7 @@ const fr = {
     notReconciled: 'Ces montants ne correspondent pas au total payé indiqué sur le ticket. Vérifie-les avant de t’y fier.',
     pricesMissing: 'Prix illisibles : %{count}. Touche %{mark} pour les ajouter, sinon ils sont enregistrés sans prix.',
     totalNotRead: 'Le total de ce ticket était illisible, les prix n’ont donc pas pu être vérifiés.',
+    pricesUnsure: 'Lus deux fois, ces prix n’ont pas donné le même résultat : %{names}. Compare-les avec le ticket.',
     priceNotRead: 'Prix illisible',
     priceWorkedOut: 'Prix calculé, non lu',
     paid: 'Payé',

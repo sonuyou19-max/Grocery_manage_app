@@ -69,7 +69,9 @@ export type ReceiptProblem =
   | { code: 'paid'; got: number; printed: number }
   | { code: 'count'; units: number; asLines: number; printed: number }
   /** The discount lines do not add up to the savings total the receipt prints. */
-  | { code: 'saved'; got: number; printed: number };
+  | { code: 'saved'; got: number; printed: number }
+  /** Rows of `lines` whose price was read twice, came out differently, and stayed that way. */
+  | { code: 'prices'; rows: number[] };
 
 export interface ScannedReceipt {
   store: string | null;

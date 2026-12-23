@@ -10,14 +10,13 @@
  * over 1.4MB an image — so the naive version fails on the first real receipt,
  * at the till, after the user has taken four photographs.
  *
- * Shrinking it is not a loss either, which is the part worth knowing: the vision
- * API resizes anything longer than about 1568px on its long edge before it looks
- * at it. Everything above that is bytes uploaded over a supermarket's wifi to be
- * thrown away at the other end.
+ * Shrinking it is not a loss either, which is the part worth knowing. The reader
+ * takes pictures up to about 2576px on the long edge, and a portrait photo 1600
+ * wide comes to 2133. The same 32 test receipts at that size and at two thirds of
+ * it were read equally well, so more pixels would be bytes uploaded over a
+ * supermarket's wifi for nothing.
  *
- * So the target is a little above that threshold — enough that the API's own
- * resize does the last step from a real image rather than from one already
- * softened — and the camera is asked to CAPTURE at that size rather than
+ * So the camera is asked to CAPTURE at that size rather than
  * capturing huge and shrinking afterwards. Shrinking afterwards would need
  * expo-image-manipulator, which is a native dependency, which means this whole
  * feature could no longer ship over the air.
@@ -36,10 +35,9 @@
 /**
  * Long edge to aim for, in pixels.
  *
- * Above the vision API's own 1568px ceiling by a small margin. Going higher
- * uploads bytes that get resized away; going lower hands the model an image
- * already softer than it needs to be, and the first thing to disappear from a
- * receipt is the decimal point.
+ * Going higher uploads bytes that change nothing; going lower hands the model an
+ * image softer than it needs to be, and the first thing to disappear from a receipt
+ * is the decimal point.
  */
 export const TARGET_LONG_EDGE = 1600;
 

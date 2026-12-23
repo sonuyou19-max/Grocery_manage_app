@@ -865,7 +865,7 @@ assert(
  * looked like.
  */
 assert(
-  /\{phrase\(p, t, money\)\}/.test(sheet),
+  /text: phrase\(p, t, money, receipt\.lines\)/.test(sheet),
   'the reconciliation failures are phrased on the device',
   'the server sends numbers; only the client knows the reader\'s currency format and language',
 );

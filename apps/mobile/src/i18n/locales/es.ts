@@ -53,6 +53,7 @@ const es = {
     notReconciled: 'Estas cifras no cuadran con el total pagado que indica el tique. Compruébalas antes de fiarte.',
     pricesMissing: 'Precios que no se pudieron leer: %{count}. Toca %{mark} para añadirlos o se guardarán sin precio.',
     totalNotRead: 'No se pudo leer el total de este tique, así que los precios no se han comprobado.',
+    pricesUnsure: 'Leímos estos precios dos veces y salieron distintos: %{names}. Compáralos con el tique.',
     priceNotRead: 'Precio ilegible',
     priceWorkedOut: 'Precio calculado, no leído',
     paid: 'Pagado',

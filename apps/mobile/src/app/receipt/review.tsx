@@ -37,6 +37,7 @@ import {
   productName,
   type ListCandidate,
   type ReceiptProblem,
+  type ScannedLine,
   type ReceiptPurchase,
 } from '@/lib/receipt';
 import {
@@ -393,13 +394,16 @@ export default function ReceiptReviewScreen() {
    */
   const warning = !receipt
     ? null
-    : (receipt.problems ?? []).length > 0
-      ? t('receipt.notReconciled')
-      : blanks > 0
-        ? t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })
-        : receipt.paidRead === false
-          ? t('receipt.totalNotRead')
-          : null;
+    : receipt.problems?.length === 1 && receipt.problems[0].code === 'prices'
+      ? // Everything adds up here, so "these do not add up" would be untrue.
+        phrase(receipt.problems[0], t, money, receipt.lines)
+      : (receipt.problems ?? []).length > 0
+        ? t('receipt.notReconciled')
+        : blanks > 0
+          ? t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })
+          : receipt.paidRead === false
+            ? t('receipt.totalNotRead')
+            : null;
   /*
    * The last comparison, against the number on the paper rather than against
    * the model's own arithmetic. Null when it cannot mean anything — see offBy.
@@ -1016,11 +1020,14 @@ export default function ReceiptReviewScreen() {
                   <Ionicons name="warning-outline" size={20} color={colors.warn} />
                   <View style={styles.grow}>
                     <Text style={[type.body, { color: colors.ink }]}>{warning}</Text>
-                    {receipt.problems.map((p) => (
-                      <Text key={p.code} style={[type.label, { color: colors.muted }]}>
-                        {phrase(p, t, money)}
-                      </Text>
-                    ))}
+                    {receipt.problems
+                      .map((p) => ({ code: p.code, text: phrase(p, t, money, receipt.lines) }))
+                      .filter((p) => p.text && p.text !== warning)
+                      .map((p) => (
+                        <Text key={p.code} style={[type.label, { color: colors.muted }]}>
+                          {p.text}
+                        </Text>
+                      ))}
                     {receipt.problems.length > 0 && blanks > 0 && (
                       <Text style={[type.label, { color: colors.muted }]}>
                         {t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })}
@@ -1618,6 +1625,7 @@ function phrase(
   p: ReceiptProblem,
   t: (key: string, options?: Record<string, unknown>) => string,
   money: (cents: number) => string,
+  lines: readonly ScannedLine[],
 ): string {
   switch (p.code) {
     case 'line':
@@ -1634,6 +1642,16 @@ function phrase(
       });
     case 'saved':
       return t('receipt.problemSaved', { got: money(p.got), printed: money(p.printed) });
+    case 'prices':
+      return t('receipt.pricesUnsure', {
+        names: p.rows
+          .flatMap((row) => lines[row] ?? [])
+          .map((l) => displayName({ name: l.raw, expanded: l.expanded, translated: l.translated }))
+          .join(', '),
+      });
+    default:
+      // A newer server may know a problem this version of the app has no words for.
+      return '';
   }
 }
 
