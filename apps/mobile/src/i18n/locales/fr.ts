@@ -227,6 +227,8 @@ const fr = {
     deleteBody: 'Supprimer « %{name} » et ses articles ?',
     deleteConfirm: 'Supprimer',
     renameA11y: 'Renommer %{name}',
+    deleteA11y: 'Supprimer %{name}',
+    moveA11y: 'Déplacer %{name}',
     yourLists: 'Vos listes',
     edit: 'Modifier',
     leftToBuy: '%{count} à acheter',

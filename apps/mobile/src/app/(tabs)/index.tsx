@@ -452,6 +452,7 @@ function Lists() {
       <ListPickerSheet
         visible={pendingItems.length > 0}
         title={t("lists.addTheseTo")}
+        items={pendingItems}
         onCancel={() => setPendingItems([])}
         onPick={addWeeklyToList}
       />

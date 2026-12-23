@@ -235,6 +235,8 @@ const en = {
     deleteBody: 'Delete “%{name}” and its items?',
     deleteConfirm: 'Delete',
     renameA11y: 'Rename %{name}',
+    deleteA11y: 'Delete %{name}',
+    moveA11y: 'Move %{name}',
     yourLists: 'Your lists',
     edit: 'Edit',
     leftToBuy: '%{count} to buy',

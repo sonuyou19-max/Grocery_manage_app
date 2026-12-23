@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -22,6 +22,11 @@ import { radii, spacing, useTheme } from '@/theme';
  *
  * It grows leftwards from the right-hand edge because that is where the
  * magnifying glass was: the thing you pressed becomes the thing you type into.
+ *
+ * What grows is a window onto the field. The field itself is its full width from
+ * the first frame and as tall as the pill: laid out again on every step of the
+ * animation, and left to choose its own height, it settled one line high and
+ * drew its text off the bottom of that line.
  */
 export function SearchReveal({
   value,
@@ -37,6 +42,7 @@ export function SearchReveal({
   const { colors } = useTheme();
   const t = useT();
   const reduced = useReducedMotion();
+  const { width } = useWindowDimensions();
   const open = useSharedValue(reduced ? 1 : 0.15);
 
   useEffect(() => {
@@ -47,52 +53,52 @@ export function SearchReveal({
 
   return (
     <View style={styles.root}>
-      <Animated.View
-        style={[
-          styles.field,
-          { backgroundColor: colors.surface, borderColor: colors.accent },
-          grow,
-        ]}
-      >
-        <Ionicons name="search" size={20} color={colors.muted} />
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={colors.muted}
-          accessibilityLabel={placeholder}
-          autoFocus
-          autoCorrect={false}
-          returnKeyType="search"
-          style={[styles.input, { color: colors.ink }]}
-        />
-        <Pressable
-          onPress={onClose}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.close')}
-          style={styles.close}
-        >
-          <Ionicons name="close" size={22} color={colors.ink} />
-        </Pressable>
+      <Animated.View style={[styles.window, { backgroundColor: colors.surface }, grow]}>
+        <View style={[styles.field, { width: width - spacing.lg * 2 }]}>
+          <Ionicons name="search" size={20} color={colors.muted} />
+          <TextInput
+            value={value}
+            onChangeText={onChangeText}
+            placeholder={placeholder}
+            placeholderTextColor={colors.muted}
+            selectionColor={colors.accent}
+            accessibilityLabel={placeholder}
+            autoFocus
+            autoCorrect={false}
+            returnKeyType="search"
+            style={[styles.input, { color: colors.ink }]}
+          />
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            style={styles.close}
+          >
+            <View style={[styles.disc, { backgroundColor: colors.accentSoft }]}>
+              <Ionicons name="close" size={18} color={colors.accent} />
+            </View>
+          </Pressable>
+        </View>
       </Animated.View>
     </View>
   );
 }
 
+/** The shelves' own height, so nothing below moves when one replaces the other. */
+const HEIGHT = 58;
+
 const styles = StyleSheet.create({
   root: { alignItems: 'flex-end' },
+  window: { height: HEIGHT, borderRadius: radii.pill, alignItems: 'flex-end', overflow: 'hidden' },
   field: {
+    height: HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    height: 52,
-    borderWidth: 1.5,
-    borderRadius: radii.pill,
     paddingLeft: spacing.lg,
-    paddingRight: spacing.sm,
-    overflow: 'hidden',
+    paddingRight: spacing.xs,
   },
-  input: { flex: 1, minWidth: 0, fontSize: 17, padding: 0 },
-  close: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
+  input: { flex: 1, minWidth: 0, height: HEIGHT, fontSize: 17, padding: 0 },
+  close: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  disc: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

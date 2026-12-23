@@ -832,6 +832,10 @@ check(
   /*
    * THE THREE VERBS — two that add, and one that is the way OUT of the item.
    *
+   * They were three equal tiles in a row. The two that add are side by side at
+   * the top now, one filled and one soft, and stopping is the last thing on the
+   * sheet: nobody should have to read "give this up" to find "buy this".
+   *
    * The third was "Mark as used", which set the item low: a fourth way to say
    * something the pantry row behind this sheet already shows, sitting beside
    * two buttons that add. What the row was missing was the opposite — "I do not
@@ -848,6 +852,11 @@ check(
     true);
   check('...and the third one stops buying',
     has(/label=\{t\("staple\.actionStopped"\)\}[\s\S]{0,160}?onPress=\{onStopBuying\}/), true);
+  check('...under everything else, not level with buying',
+    sheet.indexOf('t("staple.actionStopped")') > sheet.indexOf('t("ledger.openTitle")'), true);
+  check('exactly one verb is the main one',
+    (sheet.match(/tone="main"/g) ?? []).length === 1 &&
+      has(/label=\{t\("staple\.actionList"\)\}[\s\S]{0,80}?tone="main"/), true);
   check('...so nothing here still marks it used',
     has(/onMarkUsed/), false);
   /*
@@ -949,11 +958,11 @@ check(
    * letter-spaced and uppercase — three of those side by side read as shouting.
    */
   check('the actions are set as buttons, not labels',
-    /actionText: \{ textAlign: 'center', fontSize: 13, fontWeight: '600' \}/.test(sheet), true);
+    /actionText: \{[^}]*fontSize: 15, fontWeight: "600" \}/.test(sheet) && !/type\.label/.test(sheet), true);
 
   // Chosen means filled: tint-plus-border is the same weight as its neighbours
   // from a foot away, and this strip exists to answer "which one" at a glance.
-  check('the chosen cadence chip is filled', has(/backgroundColor: active \? colors\.accent :/), true);
+  check('the chosen cadence is filled', has(/backgroundColor: active \? colors\.accent :/), true);
 
 
   /*
@@ -969,7 +978,7 @@ check(
    * play, so every seam was the sum of the two — most of the empty space the
    * sheet was carrying.
    */
-  check('the gap owns the rhythm', has(/content: \{ padding: spacing\.lg, gap: spacing\.md \}/), true);
+  check('the gap owns the rhythm', has(/content: \{ padding: spacing\.lg, gap: spacing\.lg \}/), true);
   check('...and no card adds a margin of its own', /marginTop: spacing\./.test(sheet), false);
 
   /*

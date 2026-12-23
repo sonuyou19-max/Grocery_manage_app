@@ -718,6 +718,7 @@ function SignedInPantry() {
       <ListPickerSheet
         visible={pendingAdd != null}
         title={pendingAdd ? t('pantry.addTo', { item: pendingAdd.display }) : t('pantry.addToList')}
+        items={pendingAdd ? [pendingAdd] : []}
         onCancel={() => setPendingAdd(null)}
         onPick={pickList}
       />

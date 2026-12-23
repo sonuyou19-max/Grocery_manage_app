@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState, type PropsWithChildren } from "react";
+import { useMemo, useState, type PropsWithChildren, type ReactNode } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -18,6 +18,7 @@ import { useLastPresent } from "@/lib/motion";
 import { GlassView } from "@/components/glass";
 import { ItemEmoji } from "@/components/item-emoji";
 import { categoryLabel } from "@/lib/categorize";
+import { haptics } from "@/lib/haptics";
 import {
   CADENCE_PRESETS,
   effectiveInterval,
@@ -217,11 +218,8 @@ export function StapleSheet({
           gauge and a set of chips with nothing saying which item they belong
           to. It is also where the two ways out of an item live, and a
           destructive control that scrolls past is a control people hunt for.
-
-          A hairline under it, drawn only while there is something above the
-          fold, so a short sheet has no rule floating over its own whitespace.
         */}
-        <View style={[styles.pinnedHead, { borderColor: colors.line }]}>
+        <View style={styles.pinnedHead}>
           <View style={styles.headRow}>
             {/*
               The item's own glyph, given room.
@@ -235,44 +233,33 @@ export function StapleSheet({
             */}
             <ItemEmoji name={item.display} category={item.category} size={38} tile />
             <View style={styles.grow}>
-            {/* Name and list tags share one row, the tags reading as a suffix
-                to the name rather than as a separate fact below it — "Pizza,
-                which is on Weekly" instead of "Pizza" then "Weekly".
-
-                One tag per list, each in the list's own colour — see
-                lib/list-tint for why the colour is hashed from the id rather
-                than cycled by position. The row wraps rather than truncating:
-                a household with four lists and a long name for each is
-                ordinary, and a clipped tag names the wrong list. A long item
-                name simply takes the width it needs and pushes the tags onto
-                the next line, which is the same layout as before. */}
-            <View style={styles.titleRow}>
               <Text
-                style={[type.h2, { color: colors.ink }, styles.title]}
+                style={[type.h2, { color: colors.ink }]}
                 numberOfLines={2}
+                accessibilityRole="header"
               >
                 {item.display}
               </Text>
-              {lists.map((l) => {
-                const tint = listTint(l.id, scheme);
-                return (
-                  <View
-                    key={l.id}
-                    style={[styles.tag, { backgroundColor: tint.bg }]}
-                  >
-                    <Text
-                      style={[styles.tagText, { color: tint.fg }]}
-                      numberOfLines={1}
-                    >
-                      {l.name}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {categoryLabel(item.category, t)}
-            </Text>
+              {/* The aisle, then the lists it is on, each in the list's own
+                  colour (lib/list-tint). Under the name rather than beside it:
+                  a receipt's idea of a name fills the line by itself, and tags
+                  wrapped in behind it read as part of it. The row wraps rather
+                  than truncating, because a clipped tag names the wrong list. */}
+              <View style={styles.metaRow}>
+                <Text style={[type.sub, { color: colors.muted }]}>
+                  {categoryLabel(item.category, t)}
+                </Text>
+                {lists.map((l) => {
+                  const tint = listTint(l.id, scheme);
+                  return (
+                    <View key={l.id} style={[styles.tag, { backgroundColor: tint.bg }]}>
+                      <Text style={[styles.tagText, { color: tint.fg }]} numberOfLines={1}>
+                        {l.name}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Delete, and only delete.
@@ -295,13 +282,11 @@ export function StapleSheet({
               onPress={onDelete}
               accessibilityRole="button"
               accessibilityLabel={t("forget.action", { item: item.display })}
-              hitSlop={12}
               style={styles.trash}
             >
-              <Ionicons name="trash-outline" size={22} color={colors.muted} />
+              <Ionicons name="trash-outline" size={21} color={colors.muted} />
             </Pressable>
           </View>
-
         </View>
         <ScrollView
           {...scrollIndicator}
@@ -309,70 +294,36 @@ export function StapleSheet({
           contentContainerStyle={styles.content}
         >
           {/*
-            THE THREE VERBS.
+            THE TWO THINGS PEOPLE COME HERE TO DO.
 
-            All three already existed and none was findable from here: buying
-            was a text prompt on the tab, listing and using were swipe gestures.
-            A sheet that reports a shortage and offers only a toggle is asking
-            the reader to go somewhere else to act on what it just told them.
+            One is filled and one is not. They were three equal tiles, which
+            made the eye read all three before it could choose, and put giving
+            the item up level with buying it. "Stopped buying" is still a
+            labelled button on this sheet, at the end of it.
           */}
           <View style={styles.actions}>
+            <ActionButton
+              icon="add"
+              label={t("staple.actionList")}
+              onPress={onAddToList}
+              tone="main"
+            />
             <ActionButton
               icon="cart-outline"
               label={t("staple.actionBuy")}
               onPress={onAddPurchase}
             />
-            <ActionButton
-              icon="add-circle-outline"
-              label={t("staple.actionList")}
-              onPress={onAddToList}
-            />
-            {/*
-              The third verb is an EXIT, not another way to change the numbers.
-
-              It was "Mark as used", which set the item low — a fourth way to
-              say something the pantry can already see, sitting next to two
-              buttons that add. What was missing from this row was the opposite:
-              the answer to "I do not buy this any more", which existed only as
-              an unlabelled icon in the corner. Marking something low is still a
-              left-swipe on the row behind this sheet, where it has always been.
-
-              Muted, not accent. The two beside it add something and this one
-              removes it, and a row of three identical green cards would say
-              they are three of a kind.
-            */}
-            <ActionButton
-              icon="bag-remove-outline"
-              label={t("staple.actionStopped")}
-              hint={t("stopped.hint")}
-              onPress={onStopBuying}
-              tone="quiet"
-            />
           </View>
 
-          {/* Staple toggle */}
           {/*
-            A promise, and it looks like one once it has been made.
-
-            OFF this is a plain row among settings, because that is what it is —
-            one option of several. ON it is a commitment the app will act on
-            every week without asking again, and the warm card is the app
-            acknowledging that rather than leaving a switch to carry the whole
-            meaning. Amber rather than accent green so it does not read as
-            another "this is fine" surface beside the freshness card.
+            A promise, and it looks like one once it has been made: the bookmark
+            fills in, the same green one the row in the Pantry then carries.
           */}
-          <View
-            style={[
-              styles.keep,
-              item.keepStocked
-                ? { backgroundColor: colors.warnSoft }
-                : { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
-            ]}
-          >
+          <View style={styles.row}>
             <Ionicons
               name={item.keepStocked ? "bookmark" : "bookmark-outline"}
               size={22}
-              color={item.keepStocked ? colors.warn : colors.muted}
+              color={item.keepStocked ? colors.accent : colors.muted}
             />
             <View style={styles.grow}>
               <Text style={[type.body, { color: colors.ink }]}>
@@ -385,63 +336,89 @@ export function StapleSheet({
             <Switch
               value={item.keepStocked ?? false}
               onValueChange={(v) => onChange({ keepStocked: v })}
-              trackColor={{ true: colors.warn, false: colors.line }}
+              trackColor={{ true: colors.accent, false: colors.line }}
+              accessibilityLabel={t("staple.keepTitle")}
             />
           </View>
 
-          {/* Cadence */}
+          {/*
+            HOW OFTEN, as one choice of five.
+
+            The first is a whole line because it is the default and the only one
+            that needs a sentence: Korb works it out, and this is what it has
+            worked out so far. The other four are a number each, and a number is
+            quicker to find than the same number at the end of "Every 14 days".
+          */}
           <View style={styles.section}>
             <View style={styles.sectHead}>
-              {/* An icon per section, so the sheet has a rhythm to scan down
-                  rather than four indistinguishable blocks of text. */}
-              <View style={styles.sectTitle}>
-                <Ionicons name="repeat" size={15} color={colors.muted} />
-                <Text style={[type.label, { color: colors.muted }]}>
-                  {t("staple.cadenceTitle")}
-                </Text>
-              </View>
-              {/* The note used to sit under the chips permanently: prose nobody
-                  reads, under controls everybody uses. */}
+              <Text style={[type.h3, styles.grow, { color: colors.ink }]} accessibilityRole="header">
+                {t("staple.cadenceTitle")}
+              </Text>
+              {/* The note used to sit under the choices permanently: prose
+                  nobody reads, under controls everybody uses. */}
               <Pressable
                 onPress={() => setWhyOpen((v) => !v)}
-                hitSlop={8}
                 accessibilityRole="button"
+                accessibilityLabel={t("staple.whyThese")}
                 accessibilityState={{ expanded: whyOpen }}
-                style={[styles.why, { borderColor: colors.line }]}
+                style={styles.why}
               >
-                <Text style={[type.label, { color: colors.muted }]}>
-                  {t("staple.whyThese")}
-                </Text>
-                <Ionicons name="information-circle-outline" size={13} color={colors.muted} />
-              </Pressable>
-            </View>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {pinned
-                ? t("staple.cadencePinned", { count: item.cadenceDays ?? 0 })
-                : t("staple.cadenceLearned", { count: learned })}
-            </Text>
-            <View style={styles.chips}>
-              {/* "Learn it" is first and is the default state, so handing
-                      control back is never buried behind the presets. */}
-              <CadenceChip
-                label={t("staple.cadenceAuto")}
-                active={!pinned}
-                onPress={() => onChange({ cadenceDays: null })}
-              />
-              {CADENCE_PRESETS.map((days) => (
-                <CadenceChip
-                  key={days}
-                  label={t("staple.everyDays", { count: days })}
-                  active={pinned && item.cadenceDays === days}
-                  onPress={() => onChange({ cadenceDays: days })}
+                <Ionicons
+                  name={whyOpen ? "information-circle" : "information-circle-outline"}
+                  size={21}
+                  color={colors.muted}
                 />
-              ))}
+              </Pressable>
             </View>
             {whyOpen && (
               <Text style={[type.sub, { color: colors.muted }]}>
                 {t("staple.cadenceNote")}
               </Text>
             )}
+            <View style={styles.cadence} accessibilityRole="radiogroup">
+              <CadenceTile
+                active={!pinned}
+                onPress={() => onChange({ cadenceDays: null })}
+                a11y={t("staple.cadenceAuto")}
+                style={styles.auto}
+              >
+                {(ink) => (
+                  <>
+                    <Text style={[type.body, { color: ink }]}>{t("staple.cadenceAuto")}</Text>
+                    {!pinned && (
+                      <Text style={[type.sub, { color: ink }]}>
+                        {t("staple.cadenceLearned", { count: learned })}
+                      </Text>
+                    )}
+                  </>
+                )}
+              </CadenceTile>
+              <View style={styles.days}>
+                {CADENCE_PRESETS.map((days) => {
+                  // "14 days", split so the number can be the thing you see.
+                  const [, unit = ""] =
+                    t("staple.cycleDays", { count: days }).split(String(days));
+                  return (
+                    <CadenceTile
+                      key={days}
+                      active={pinned && item.cadenceDays === days}
+                      onPress={() => onChange({ cadenceDays: days })}
+                      a11y={t("staple.everyDays", { count: days })}
+                      style={styles.day}
+                    >
+                      {(ink) => (
+                        <>
+                          <Text style={[type.h2, { color: ink }]}>{days}</Text>
+                          <Text style={[styles.unit, { color: ink }]} numberOfLines={1}>
+                            {unit.trim()}
+                          </Text>
+                        </>
+                      )}
+                    </CadenceTile>
+                  );
+                })}
+              </View>
+            </View>
           </View>
 
           {/* Every time you bought this. The pantry knows the rhythm; the
@@ -461,7 +438,7 @@ export function StapleSheet({
           {history.length > 0 && (
             <HistoryRow
               onOpenHistory={onOpenHistory}
-              style={[styles.row, { borderColor: colors.line }]}
+              style={styles.row}
             >
               <Ionicons name="calendar-outline" size={22} color={colors.accent} />
               <View style={styles.grow}>
@@ -469,14 +446,14 @@ export function StapleSheet({
                   {t("ledger.openTitle")}
                 </Text>
                 {/*
-                  Both facts, one line. The count alone was never the reason to
+                  How many, and when. The count alone was never the reason to
                   open this — when you last bought the thing is. The SENTENCE
-                  form of the label is right here, unlike inside the old card,
-                  because nothing precedes it saying "last bought" already.
+                  form of the label is right here, because nothing precedes it
+                  saying "last bought" already.
                 */}
-                <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
+                <Text style={[type.sub, { color: colors.muted }]}>
                   {t("ledger.subtitle", { count: history.length })}
-                  {" · "}
+                  {"\n"}
                   {lastBoughtLabel(item.lastPurchasedAt, now, t)}
                 </Text>
               </View>
@@ -496,14 +473,25 @@ export function StapleSheet({
             of leaves is not.
           */}
           {tip != null && (
-            <View style={[styles.tip, { borderColor: colors.line }]}>
-              <Ionicons name="bulb-outline" size={18} color={colors.accent} />
+            <View style={styles.row}>
+              <Ionicons name="bulb-outline" size={22} color={colors.accent} />
               <Text style={[type.sub, styles.grow, { color: colors.muted }]}>
                 {tip}
               </Text>
             </View>
           )}
 
+          {/*
+            The way OUT of the item, last and quiet: a decision people make once
+            about a thing, under everything they might come back for.
+          */}
+          <ActionButton
+            icon="bag-remove-outline"
+            label={t("staple.actionStopped")}
+            hint={t("stopped.hint")}
+            onPress={onStopBuying}
+            tone="quiet"
+          />
         </ScrollView>
 
         {/* Outside the ScrollView, like the list's item sheet: the way out of a
@@ -524,40 +512,43 @@ export function StapleSheet({
   );
 }
 
-function CadenceChip({
-  label,
+/** One of the five answers. Its words take the ink that suits being chosen or not. */
+function CadenceTile({
   active,
   onPress,
+  a11y,
+  style,
+  children,
 }: {
-  label: string;
   active: boolean;
   onPress: () => void;
+  a11y: string;
+  style: StyleProp<ViewStyle>;
+  children: (ink: string) => ReactNode;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      onPress={() => {
+        if (active) return;
+        haptics.tick();
+        onPress();
+      }}
+      accessibilityRole="radio"
+      accessibilityLabel={a11y}
+      accessibilityState={{ checked: active }}
       /*
         Chosen means FILLED. Tinted-with-a-coloured-border is the same weight as
         the four beside it from more than a foot away, and this strip's whole
         job is to answer "which one is on" at a glance.
       */
       style={[
-        styles.chip,
-        {
-          borderColor: active ? colors.accent : colors.line,
-          backgroundColor: active ? colors.accent : colors.surface,
-        },
+        styles.tile,
+        style,
+        { backgroundColor: active ? colors.accent : colors.accentSoft },
       ]}
     >
-      <Text
-        style={[type.sub, { color: active ? colors.accentInk : colors.ink }]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      {children(active ? colors.accentInk : colors.ink)}
     </Pressable>
   );
 }
@@ -608,26 +599,22 @@ function HistoryRow({
 }
 
 /**
- * One of the three verbs. Equal thirds, so no action reads as the main one.
- *
- * `tone` is the one thing that is not equal: two of these put something into
- * the world and the third takes the item out of it, and giving all three the
- * same green wash would say they are three of a kind. The quiet one keeps the
- * same size and position — it is still a first-class verb, not a footnote.
+ * One of the three verbs: the main one filled, the second one soft, and the one
+ * that takes the item out of the pantry with no surface at all.
  */
 function ActionButton({
   icon,
   label,
   onPress,
   hint,
-  tone = "accent",
+  tone = "soft",
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
   /** What the button does, for screen readers, when two words cannot say it. */
   hint?: string;
-  tone?: "accent" | "quiet";
+  tone?: "main" | "soft" | "quiet";
 }) {
   const { colors } = useTheme();
   /*
@@ -648,7 +635,7 @@ function ActionButton({
    * four times.
    */
   const dismiss = useSheetDismiss();
-  const quiet = tone === "quiet";
+  const ink = { main: colors.accentInk, soft: colors.ink, quiet: colors.muted }[tone];
   return (
     <Pressable
       onPress={() => dismiss(onPress)}
@@ -657,126 +644,45 @@ function ActionButton({
       accessibilityHint={hint}
       style={[
         styles.action,
-        quiet
-          ? { backgroundColor: "transparent", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line }
-          : { backgroundColor: colors.accentSoft },
+        tone !== "quiet" && styles.half,
+        tone === "main" && { backgroundColor: colors.accent },
+        tone === "soft" && { backgroundColor: colors.accentSoft },
       ]}
     >
-      <Ionicons name={icon} size={19} color={quiet ? colors.muted : colors.accent} />
-      {/*
-        Sentence case at body weight, not the uppercase label style.
-
-        `type.label` is 11px, weight 800, letter-spaced and capitalised — it is
-        built for a section heading, and three of them side by side read as
-        SHOUTING rather than as buttons. These are the sheet's primary verbs and
-        should look like something you press, not like a legend.
-
-        Two lines allowed: "Mark as used" is a word longer in German and wider
-        in Polish, and a truncated verb is not a verb.
-      */}
-      <Text style={[styles.actionText, { color: colors.ink }]} numberOfLines={2}>
+      <Ionicons name={icon} size={20} color={tone === "soft" ? colors.accent : ink} />
+      {/* Two lines allowed: a truncated verb is not a verb. */}
+      <Text style={[styles.actionText, { color: ink }]} numberOfLines={2}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-
-
 const styles = StyleSheet.create({
   // Name block and the delete control, top-aligned so the icon stays level
   // with the first line of a name that wraps to two.
-  headRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.md,
+  headRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  // Pulled into the corner so a full-size target does not indent the icon.
+  trash: {
+    width: 44,
+    height: 44,
+    marginTop: -8,
+    marginRight: -11,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  trash: { paddingTop: 2 },
   /*
    * The pinned header's own padding, because it is no longer inside the
    * ScrollView's contentContainer and would otherwise sit flush to the edges.
    */
-  pinnedHead: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-
-  // A solid disc of the tone's own colour. The card is a wash; this is the one
-  // saturated mark on it, which is what stops a pale tint reading as decoration.
-
-  keep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.lg,
-  },
-  sectTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: {
-    flex: 1,
-    minWidth: 0,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  // 13/600 rather than the 11/800 uppercase label style: a button, not a legend.
-  actionText: { textAlign: 'center', fontSize: 13, fontWeight: '600' },
-
-  sectHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-  },
-  why: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-
-  // A column now: see the note at the call site for why one row could not hold
-  // five things in German.
-  // Takes the whole top row now, so a heading no longer truncates itself.
-  // Wider than it was, because it no longer competes with the text for a line.
-  tip: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-  },
-  /*
-   * SHRINKABLE, because React Native's default is not.
-   *
-   * On the web flexShrink defaults to 1; in React Native it defaults to 0, so a
-   * box like this does not give — it overflows. In German the row ran off the
-   * right edge of the screen and took the chevron with it, and no amount of
-   * shortening the text fixes the cause. minWidth 0 on both this and the column
-   * inside it is what lets numberOfLines actually truncate rather than the box
-   * simply refusing to be narrower than its content.
-   */
-  titleRow: {
+  pinnedHead: { paddingHorizontal: spacing.lg },
+  metaRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    // Centre, not baseline: RN resolves baseline against a multi-line Text's
-    // last line, which would hang the tag off the bottom of a two-line name.
     alignItems: "center",
     columnGap: spacing.sm,
     rowGap: spacing.xs,
   },
-  // Shrinkable so the name yields before the row overflows; it still gets a
-  // full line to itself when it is long, because the row wraps.
-  title: { flexShrink: 1 },
   tag: {
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
@@ -786,6 +692,37 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   tagText: { fontSize: 12, fontWeight: "700" },
+
+  actions: { flexDirection: "row", gap: spacing.sm },
+  action: {
+    minHeight: 52,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs + 2,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+  },
+  half: { flex: 1, minWidth: 0 },
+  // Sentence case at reading size: a button, not a legend.
+  actionText: { flexShrink: 1, textAlign: "center", fontSize: 15, fontWeight: "600" },
+
+  section: { gap: spacing.sm },
+  sectHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  why: {
+    width: 44,
+    height: 36,
+    marginRight: -11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cadence: { gap: spacing.sm },
+  tile: { borderRadius: radii.md, justifyContent: "center" },
+  auto: { minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  days: { flexDirection: "row", gap: spacing.sm },
+  day: { flex: 1, minWidth: 0, minHeight: 64, alignItems: "center" },
+  unit: { fontSize: 13, fontWeight: "600" },
+
   // Capped so a long item name plus the presets can't push the Done row off a
   // short screen — the content scrolls instead. The cap itself is applied
   // inline (cardCap, from the window); flexShrink is the static half that lets
@@ -803,30 +740,11 @@ const styles = StyleSheet.create({
    *
    * This gap and a marginTop on every card were both in play, so each seam was
    * the sum of the two — which is most of the empty space the sheet was
-   * carrying. The gap owns the rhythm now and no card adds to it.
+   * carrying. The gap owns the rhythm now and no card adds to it. It is also
+   * the only thing between the sections: no rules, no boxes.
    */
-  content: { padding: spacing.lg, gap: spacing.md },
-  section: { gap: spacing.sm },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  // Shares the bordered `row` layout but drops the top rule, so it reads as the
-  // sheet's closing action rather than another setting in the stack.
+  content: { padding: spacing.lg, gap: spacing.lg },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   grow: { flex: 1, minWidth: 0 },
-  // Wraps, because translated cadence labels ("alle 14 Tage") run much longer
-  // than the English.
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: {
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    maxWidth: "100%",
-  },
   done: { alignItems: "center", paddingVertical: spacing.sm },
 });

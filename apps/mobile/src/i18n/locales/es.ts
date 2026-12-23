@@ -226,6 +226,8 @@ const es = {
     deleteBody: '¿Eliminar “%{name}” y sus productos?',
     deleteConfirm: 'Eliminar',
     renameA11y: 'Cambiar el nombre de %{name}',
+    deleteA11y: 'Eliminar %{name}',
+    moveA11y: 'Mover %{name}',
     yourLists: 'Tus listas',
     edit: 'Editar',
     leftToBuy: '%{count} por comprar',

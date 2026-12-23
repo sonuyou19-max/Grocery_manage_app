@@ -415,6 +415,7 @@ function SignedInVibeCheck() {
       <ListPickerSheet
         visible={pendingPick != null}
         title={pendingPick ? t('pantry.addTo', { item: pendingPick.display }) : t('pantry.addToList')}
+        items={pendingPick ? [pendingPick] : []}
         onCancel={() => setPendingPick(null)}
         onPick={pickList}
       />

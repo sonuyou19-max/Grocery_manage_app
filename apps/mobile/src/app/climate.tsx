@@ -412,6 +412,7 @@ export default function ClimateScreen() {
       <ListPickerSheet
         visible={pendingAdd != null}
         title={pendingAdd ? t("climate.addAlt", { item: pendingAdd.name }) : undefined}
+        items={pendingAdd ? [{ display: pendingAdd.name, category: pendingAdd.category }] : []}
         onCancel={() => setPendingAdd(null)}
         onPick={(listId, listName) => {
           const pick = pendingAdd;

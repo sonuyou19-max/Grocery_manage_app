@@ -15,6 +15,7 @@ import { Pressable } from '@/components/pressable';
 import { PriceTag } from '@/components/price-tag';
 import { cascade } from '@/lib/cascade';
 import { haptics } from '@/lib/haptics';
+import { listStatus } from '@/lib/list-status';
 import { basketTint } from '@/lib/list-tint';
 import { SPRING } from '@/lib/motion';
 import type { List } from '@/store/groceries';
@@ -75,12 +76,7 @@ export const ListBasket = memo(function ListBasket({
     };
   }, [list.items]);
 
-  const status =
-    list.items.length === 0
-      ? t('lists.nothingOnIt')
-      : left > 0
-        ? t('lists.leftToBuy', { count: left })
-        : t('lists.allBought');
+  const status = listStatus(list, t);
 
   // The groceries jump when you press the basket, as they would.
   const hop = useSharedValue(0);

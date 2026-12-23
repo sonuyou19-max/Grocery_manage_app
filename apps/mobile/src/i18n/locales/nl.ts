@@ -226,6 +226,8 @@ const nl = {
     deleteBody: '“%{name}” en alle items verwijderen?',
     deleteConfirm: 'Verwijderen',
     renameA11y: '%{name} hernoemen',
+    deleteA11y: '%{name} verwijderen',
+    moveA11y: '%{name} verplaatsen',
     yourLists: 'Je lijsten',
     edit: 'Bewerken',
     leftToBuy: 'Nog %{count} te kopen',

@@ -227,6 +227,8 @@ const de = {
     deleteBody: '„%{name}“ und alle Einträge löschen?',
     deleteConfirm: 'Löschen',
     renameA11y: '%{name} umbenennen',
+    deleteA11y: '%{name} löschen',
+    moveA11y: '%{name} verschieben',
     yourLists: 'Deine Listen',
     edit: 'Bearbeiten',
     leftToBuy: 'Noch %{count} zu kaufen',
