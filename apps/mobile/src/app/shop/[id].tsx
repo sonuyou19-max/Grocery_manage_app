@@ -3,9 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,6 +24,7 @@ import { Handle, Pile, pileCapacity, pileHeight, RIM_H, Slots } from '@/componen
 import { ClaimChip, ShoppersBadge } from '@/components/claim-chip';
 import { ItemEmoji } from '@/components/item-emoji';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { TickBox } from '@/components/tick-box';
@@ -32,6 +32,7 @@ import { CATEGORY_ORDER } from '@/lib/categorize';
 import { haptics } from '@/lib/haptics';
 import { basketTint } from '@/lib/list-tint';
 import { DURATION, SPRING } from '@/lib/motion';
+import { cutGroups, sameRow, useEvent, useGrowing } from '@/lib/row';
 import { useAuth } from '@/store/auth';
 import { useGroceries, useList, type Item } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
@@ -91,6 +92,9 @@ export default function ShoppingModeScreen() {
       items: list.items.filter((it) => it.category === cat),
     })).filter((g) => g.items.length > 0);
   }, [list]);
+  // The first screenful straight away, the rest a moment later. See lib/row.
+  const built = useGrowing(list?.items.length ?? 0);
+  const visible = useMemo(() => cutGroups(grouped, built), [grouped, built]);
 
   /*
    * The order things went into the basket, so the latest one lands at the end of
@@ -115,6 +119,15 @@ export default function ShoppingModeScreen() {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allDone]);
+
+  // One function each for every row, so a tick redraws the row that was ticked.
+  // Above the return because they are hooks; only a row ever calls them, so by
+  // then there is a list. See lib/row.
+  const onRowToggle = useEvent((it: Item) => onToggle(it));
+  const onRowClaim = useEvent((it: Item) => {
+    haptics.tick();
+    if (list) setClaim(list.id, it.id, it.claimedBy == null);
+  });
 
   if (!list) {
     return (
@@ -205,87 +218,24 @@ export default function ShoppingModeScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.list} {...scrollIndicator}>
-          {grouped.map((group) => (
+          {visible.map((group) => (
             <View key={group.category}>
               <AisleSign
                 category={group.category}
                 done={group.items.every((it) => it.checked)}
               />
-              {group.items.map((it, i) => {
-                const amount =
-                  it.quantity != null ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null;
-                return (
-                  <View
-                    key={it.id}
-                    style={i > 0 && [styles.divided, { borderTopColor: colors.line }]}
-                  >
-                    {/* Ticked rows stay exactly where they are. Collapsing them
-                        would slide the next item under a thumb already on its
-                        way down. */}
-                    <Pressable
-                      onPress={() => onToggle(it)}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked: it.checked }}
-                      accessibilityLabel={[it.name, amount, it.store].filter(Boolean).join(', ')}
-                      style={styles.row}
-                    >
-                      <TickBox on={it.checked} />
-                      {/*
-                        Tiled, like the list this screen IS.
-
-                        Tapping "start shopping" should not change what an item
-                        looks like — it is the same list, the same rows, read at
-                        arm's length instead of at a desk. Bigger than the list
-                        screen's 18 for exactly that reason, and the tile scales
-                        with it.
-                      */}
-                      <ItemEmoji
-                        name={it.name}
-                        category={it.category}
-                        size={22}
-                        tile
-                        dim={it.checked}
-                      />
-                      <View style={styles.grow}>
-                        <Text
-                          style={[
-                            styles.name,
-                            { color: it.checked ? colors.muted : colors.ink },
-                            it.checked && styles.struck,
-                          ]}
-                          numberOfLines={2}
-                        >
-                          {it.name}
-                        </Text>
-                        {(amount != null || it.store != null) && (
-                          <View style={styles.meta}>
-                            {it.store != null && <SupermarketBadge store={it.store} size={16} />}
-                            {amount != null && (
-                              <Text style={[type.sub, { color: colors.muted }]}>{amount}</Text>
-                            )}
-                          </View>
-                        )}
-                      </View>
-                    </Pressable>
-                    {/* Claiming matters most here — this is the screen you're
-                        holding while walking the aisles. Beside the row rather
-                        than inside it, because a button within a checkbox is one
-                        a screen reader never gets to. */}
-                    {(shoppersOnline.length > 0 || it.claimedBy != null) && !it.checked && (
-                      <View style={styles.claimRow}>
-                        <ClaimChip
-                          claimedByName={it.claimedBy ? nameFor(it.claimedBy) : null}
-                          mine={it.claimedBy != null && it.claimedBy === user?.id}
-                          onPress={() => {
-                            haptics.tick();
-                            setClaim(list.id, it.id, it.claimedBy == null);
-                          }}
-                        />
-                      </View>
-                    )}
-                  </View>
-                );
-              })}
+              {group.items.map((it, i) => (
+                <ShopRow
+                  key={it.id}
+                  item={it}
+                  divided={i > 0}
+                  claimable={shoppersOnline.length > 0 || it.claimedBy != null}
+                  claimedByName={it.claimedBy ? nameFor(it.claimedBy) : null}
+                  mine={it.claimedBy != null && it.claimedBy === user?.id}
+                  onToggle={onRowToggle}
+                  onClaim={onRowClaim}
+                />
+              ))}
             </View>
           ))}
 
@@ -338,6 +288,93 @@ export default function ShoppingModeScreen() {
     </View>
   );
 }
+
+/** One thing to put in the basket. */
+const ShopRow = memo(function ShopRow({
+  item: it,
+  divided,
+  claimable,
+  claimedByName,
+  mine,
+  onToggle,
+  onClaim,
+}: {
+  item: Item;
+  /** A hairline above it, on every row but the first of an aisle. */
+  divided: boolean;
+  /** Someone else is shopping, or somebody already has this one. */
+  claimable: boolean;
+  claimedByName: string | null;
+  mine: boolean;
+  onToggle: (item: Item) => void;
+  onClaim: (item: Item) => void;
+}) {
+  const { colors } = useTheme();
+  const amount = it.quantity != null ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null;
+  return (
+    <View
+      style={divided && [styles.divided, { borderTopColor: colors.line }]}
+    >
+      {/* Ticked rows stay exactly where they are. Collapsing them
+          would slide the next item under a thumb already on its
+          way down. */}
+      <Pressable
+        onPress={() => onToggle(it)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: it.checked }}
+        accessibilityLabel={[it.name, amount, it.store].filter(Boolean).join(', ')}
+        style={styles.row}
+      >
+        <TickBox on={it.checked} />
+        {/*
+          Tiled, like the list this screen IS.
+
+          Tapping "start shopping" should not change what an item
+          looks like — it is the same list, the same rows, read at
+          arm's length instead of at a desk. Bigger than the list
+          screen's 18 for exactly that reason, and the tile scales
+          with it.
+        */}
+        <ItemEmoji
+          name={it.name}
+          category={it.category}
+          size={22}
+          tile
+          dim={it.checked}
+        />
+        <View style={styles.grow}>
+          <Text
+            style={[
+              styles.name,
+              { color: it.checked ? colors.muted : colors.ink },
+              it.checked && styles.struck,
+            ]}
+            numberOfLines={2}
+          >
+            {it.name}
+          </Text>
+          {(amount != null || it.store != null) && (
+            <View style={styles.meta}>
+              {it.store != null && <SupermarketBadge store={it.store} size={16} />}
+              {amount != null && (
+                <Text style={[type.sub, { color: colors.muted }]}>{amount}</Text>
+              )}
+            </View>
+          )}
+        </View>
+      </Pressable>
+      {/* Claiming matters most here — this is the screen you're
+          holding while walking the aisles. Beside the row rather
+          than inside it, because a button within a checkbox is one
+          a screen reader never gets to. */}
+      {claimable && !it.checked && (
+        <View style={styles.claimRow}>
+          <ClaimChip claimedByName={claimedByName} mine={mine} onPress={() => onClaim(it)} />
+        </View>
+      )}
+    </View>
+  );
+}, sameRow);
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

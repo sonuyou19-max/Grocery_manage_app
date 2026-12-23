@@ -1,6 +1,4 @@
-import { FadeInDown, FadeOut, ReduceMotion } from 'react-native-reanimated';
-
-import { DURATION } from '@/lib/motion';
+import { FadeInDown, ReduceMotion } from 'react-native-reanimated';
 
 /**
  * Things arriving one after another, rather than all at once.
@@ -58,47 +56,16 @@ export function cascade(order: number) {
     .reduceMotion(ReduceMotion.System);
 }
 
-/**
- * A row leaving.
+/*
+ * There is no matching way OUT here, on purpose.
  *
- * ---------------------------------------------------------------------------
- * Why this exists
- * ---------------------------------------------------------------------------
+ * There was `depart`, an `exiting` fade, and before it a `reflow`. Both are
+ * layout animations on a view React has already removed: the library withholds
+ * the removal, keeps the native view alive while it fades, and puts it back in
+ * step afterwards. The Pantry rows and the baskets on Home did that while their
+ * lists were being reordered in the same frame, and the app closed.
  *
- * Swiping a pantry row right takes it out of Running low, so the row unmounted
- * on the same frame the state changed and the next row jumped up into its
- * place. Two discontinuities at once, in the same 16ms: reported as "it is so
- * fast disappearing and the next item takes its place — it is creating a
- * flickering effect".
- *
- * The exiting view keeps its space while it fades, so nothing is ever
- * double-booked and the gap opens at the speed of the fade rather than
- * instantly.
- *
- * ---------------------------------------------------------------------------
- * Why there is no `reflow` beside it
- * ---------------------------------------------------------------------------
- *
- * There was one — a LinearTransition on the same wrapper — and the comment here
- * said the two belonged together, that exiting without layout animates the
- * wrong thing. On a real pantry it did something worse than nothing: a row that
- * MOVED rather than left came to rest overlapping its neighbour, with a hole
- * where it had been. Reported as "there is a big gap between eggplant and the
- * next item".
- *
- * Two reasons, and the second is the one that makes it unfixable here. A swipe
- * usually REORDERS a row rather than removing it — same key, new index — so
- * React re-parents the view and no exit ever runs; it is purely a layout
- * animation, racing the re-parent. And the stack spaces its rows with a flex
- * `gap`, which LinearTransition does not account for when it interpolates a
- * position, so every animated move lands short by exactly one gap.
- *
- * So: fade what leaves, and let what stays be where the layout says it is.
- * If a settled reorder is wanted, it needs a measured list, not this.
- *
- * Duration from lib/motion, whose `exit` is described in as many words as
- * "something leaving on its own: a toast, a chip, a row".
+ * Something that should leave gracefully animates FIRST and is removed when the
+ * animation has finished — see PantrySwipeRow. Nothing is then ever moving on a
+ * view that no longer exists.
  */
-export function depart() {
-  return FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.System);
-}

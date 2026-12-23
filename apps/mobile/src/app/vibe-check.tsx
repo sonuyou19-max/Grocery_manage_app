@@ -3,8 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { goBack } from '@/lib/navigate';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -22,9 +22,11 @@ import { GlassView } from '@/components/glass';
 import { ListPickerSheet } from '@/components/list-picker-sheet';
 import { MeshBackground } from '@/components/mesh-background';
 import { PressScale } from '@/components/press-scale';
+import { Pressable } from '@/components/pressable';
 import { haptics } from '@/lib/haptics';
 import { emojiFor } from '@/lib/item-emoji';
 import { SPRING, springTo } from '@/lib/motion';
+import { useEvent } from '@/lib/row';
 
 /*
  * Two durations that are deliberately NOT from the shared vocabulary.
@@ -44,7 +46,8 @@ import { SPRING, springTo } from '@/lib/motion';
 const GLOW_MS = 700;
 /** The progress ring filling to its value. Long enough to be followed. */
 const FILL_MS = 1100;
-import { isDue, lastBoughtLabel, normalizeKey } from '@/lib/pantry-intel';
+import { isDue, lastBoughtLabel } from '@/lib/pantry-intel';
+import { waitingKeys } from '@/lib/item-dup';
 import { useHomeListAdd } from '@/lib/use-home-list-add';
 import { useT } from '@/store/locale';
 import { useAuth } from '@/store/auth';
@@ -53,10 +56,10 @@ import { useVibeDeck, usePantryIntel, type DeckCard } from '@/store/pantry-intel
 import { DISPLAY_FONT, radii, spacing, type, useTheme } from '@/theme';
 
 /**
- * Pantry Vibe Check — a 10-second swipe ritual over the items the app thinks
- * are running low. Left = "Almost Out" (adds it to a list), right = "Still Good"
- * (teaches the model to wait longer). Weighty physics, soft haptics, then a glow
- * and "All Set." on the last card.
+ * Pantry Vibe Check — a swipe through everything the app thinks is running low.
+ * Left = "Almost Out" (adds it to a list), right = "Still Good" (teaches the
+ * model to wait longer). Weighty physics, soft haptics, then a glow and "All
+ * Set." on the last card.
  */
 /**
  * The gate. This route is reachable by deep link, so guarding the Pantry tab
@@ -95,10 +98,7 @@ function SignedInVibeCheck() {
   // Only UNCHECKED rows count as queued: a ticked row is something already
   // bought, and treating it as queued would hide the item from the deck for good.
   const validKeys = useMemo(() => {
-    const excluded = new Set<string>();
-    for (const list of lists) {
-      for (const it of list.items) if (!it.checked) excluded.add(normalizeKey(it.name));
-    }
+    const excluded = waitingKeys(lists, stats);
     const now = Date.now();
     const s = new Set<string>();
     for (const key in stats) if (isDue(stats[key], now) && !excluded.has(key)) s.add(key);
@@ -145,13 +145,30 @@ function SignedInVibeCheck() {
   const topRef = useRef<DeckCard | undefined>(top);
   topRef.current = top;
 
-  // Reset the drag whenever the visible top card changes.
-  useEffect(() => {
+  /*
+   * The drag goes back to zero when the next card is on it, and at no other
+   * time.
+   *
+   * There is ONE card view here and its contents change; the card that left is
+   * the card that comes back wearing the next item. So it has to stay off
+   * screen until React has put the new item on it, and this effect is the first
+   * moment that is true. It runs before the frame is drawn, so the new card
+   * appears in the middle rather than sliding in from where the last one went.
+   *
+   * The view used to be thrown away and rebuilt per card, at the same instant
+   * the throw's own callback was writing to the values driving it, from the
+   * other thread. The Vibe Check is one of the two places the app was reported
+   * to close by itself.
+   */
+  const settle = useEvent(() => {
+    cancelAnimation(tx);
+    cancelAnimation(ty);
     tx.value = 0;
     ty.value = 0;
     lastTickX.value = 0;
     pastThreshold.value = false;
-  }, [top?.key, tx, ty, lastTickX, pastThreshold]);
+  });
+  useLayoutEffect(() => settle(), [top?.key, settle]);
 
   // When the stack empties, celebrate once and bow out — but not while a
   // destination is still being chosen. The last card can empty the deck and
@@ -170,7 +187,8 @@ function SignedInVibeCheck() {
 
   const commit = (dir: 'left' | 'right') => {
     const card = topRef.current;
-    if (!card) return;
+    // Somebody else in the household answered it mid-throw.
+    if (!card) return settle();
     if (dir === 'left') {
       // Straight back to the list this item lives on. Only when it has no
       // usable home do we interrupt the deck to ask — and then the add (and
@@ -224,17 +242,13 @@ function SignedInVibeCheck() {
         // exactly the same speed, which is the single clearest tell that a
         // gesture stopped being physical the moment the finger lifted.
         //
-        // Advance only once the card is fully gone and tx is reset, so the next
-        // card appears centered instead of flashing in from off-screen.
+        // Advance only once the card is fully gone. It stays gone until the next
+        // one is on it: see settle().
         tx.value = withSpring(
           dir === 'left' ? -width * 1.5 : width * 1.5,
           { ...SPRING.fling, velocity: e.velocityX },
           (fin) => {
-            if (fin) {
-              tx.value = 0;
-              ty.value = 0;
-              runOnJS(commit)(dir);
-            }
+            if (fin) runOnJS(commit)(dir);
           },
         );
       } else {
@@ -256,10 +270,7 @@ function SignedInVibeCheck() {
     if (Math.abs(tx.value) > 1) return;
     haptics.snap();
     tx.value = withSpring(dir === 'left' ? -width * 1.5 : width * 1.5, SPRING.fling, (fin) => {
-      if (fin) {
-        tx.value = 0;
-        runOnJS(commit)(dir);
-      }
+      if (fin) runOnJS(commit)(dir);
     });
   };
 
@@ -365,7 +376,7 @@ function SignedInVibeCheck() {
               {/* Top, draggable card */}
               {top && (
                 <GestureDetector gesture={pan}>
-                  <Animated.View style={[styles.cardWrap, topStyle]} key={top.key}>
+                  <Animated.View style={[styles.cardWrap, topStyle]}>
                     <VibeCard card={top} />
                   </Animated.View>
                 </GestureDetector>

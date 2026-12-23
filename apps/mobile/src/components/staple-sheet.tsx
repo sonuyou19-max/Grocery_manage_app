@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState, type PropsWithChildren } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Pressable } from "@/components/pressable";
 import { Sheet, SheetHandle, useSheetDismiss } from "@/components/sheet";
 import { useLastPresent } from "@/lib/motion";
 import { GlassView } from "@/components/glass";

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Pressable } from "@/components/pressable";
 import { Sheet } from "@/components/sheet";
 import { GlassView } from "@/components/glass";
 import { ItemEmoji } from "@/components/item-emoji";

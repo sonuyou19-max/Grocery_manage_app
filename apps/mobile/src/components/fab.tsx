@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/components/floating-tab-bar';
+import { Pressable } from '@/components/pressable';
 import { radii, spacing, type, useTheme } from '@/theme';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;

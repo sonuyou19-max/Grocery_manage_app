@@ -217,8 +217,8 @@ const en = {
   lists: {
     vibeTitle: 'Pantry Vibe Check',
     vibeReview: {
-      one: '%{count} item to review · 10 seconds',
-      other: '%{count} items to review · 10 seconds',
+      one: '%{count} item to review',
+      other: '%{count} items to review',
     },
     vibeListedTitle: 'Already sorted 🧺',
     vibeLearningTitle: 'Still learning your rhythm',
@@ -608,7 +608,7 @@ const en = {
       ecoTitle: 'Watch your impact come down',
       ecoBody: 'Your climate score, week by week, so you can see whether your basket is actually changing.',
       vibeTitle: 'No more “what are we out of?”',
-      vibeBody: 'Ten seconds of swiping and this week’s list builds itself from what’s actually low.',
+      vibeBody: 'A quick swipe through and this week’s list builds itself from what’s actually low.',
       pantryMixTitle: 'See the whole basket',
       pantryMixBody: 'Produce, protein, carbs — the shape of how your household eats, not just what you bought.',
       staplesTitle: 'No more rebuilding the same list',
@@ -885,7 +885,11 @@ const en = {
   weekly: {
     title: "This week's list",
     subtitle:
-      "Predicted low, based on how fast you get through them. Untick anything you don't need.",
+      "Probably running low. Untick what you don't need and Korb leaves it alone for at least a week.",
+    lapsed: 'Not bought in a while',
+    tickAll: 'Tick all',
+    untickAll: 'Untick all',
+    nothing: 'Nothing this week',
     recapThisWeek: 'This week',
     recapWriting: 'Writing your recap…',
     recapEmpty: 'Add a few items and tick some off — I’ll write your first weekly recap here.',
@@ -911,7 +915,7 @@ const en = {
       'Share a household and your lists update live on every phone. Whoever grabs the milk, everyone sees it.',
     vibeTitle: 'Pantry Vibe Check',
     vibeBody:
-      'Korb learns how fast you run out of things and gives you a 10-second swipe to restock — before you’re caught short.',
+      'Korb learns how fast you run out of things and lets you restock with a swipe — before you’re caught short.',
     insightsTitle: 'Insights that get you',
     insightsBody:
       'See your basket balance, your staples, and a warm weekly recap of how you actually shop.',
@@ -930,7 +934,7 @@ const en = {
   vibeCheck: {
     left: '%{count} left',
     allSet: 'All Set.',
-    allSetSub: 'Nice — that took ten seconds.',
+    allSetSub: "That's everything Korb wanted to know.",
     emptyTitle: 'Nothing to review',
     emptySub: 'Your pantry looks stocked.',
   },

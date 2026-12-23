@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { ItemCategory } from '@korb/shared';
 
 import { Card } from '@/components/card';
+import { Pressable } from '@/components/pressable';
 import { categoryLabel } from '@/lib/categorize';
 import { ecoScoreFor } from '@/lib/item-carbon';
 import { basketBalance, basketItems } from '@/lib/nutrition';

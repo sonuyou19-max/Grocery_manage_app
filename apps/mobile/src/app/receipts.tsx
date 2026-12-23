@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { ReceiptRow } from '@/components/receipt-row';
 import { Safe } from '@/components/safe';
 import { useReceipts } from '@/lib/use-receipts';

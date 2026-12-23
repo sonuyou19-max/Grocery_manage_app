@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import type { CardFormat } from '@/lib/barcode';
 import { useT } from '@/store/locale';
 import { radii, spacing, type, useTheme } from '@/theme';

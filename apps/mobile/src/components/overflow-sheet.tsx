@@ -1,6 +1,5 @@
 import { Children, useState, type ReactNode } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Pressable } from "@/components/pressable";
 import { Sheet, SheetHandle } from "@/components/sheet";
 import { GlassView } from "@/components/glass";
 import { useT } from "@/store/locale";

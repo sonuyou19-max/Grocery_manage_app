@@ -2,11 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { MemberAvatars } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { useAuth } from '@/store/auth';
@@ -158,7 +159,7 @@ export default function HouseholdScreen() {
               </Text>
             </View>
           ) : (
-            <Pressable onPress={() => setActiveHousehold(household.id)}>
+            <Pressable dim={false} onPress={() => setActiveHousehold(household.id)}>
               <Card accented>
                 <View style={styles.row}>
                   <Ionicons name="swap-horizontal-outline" size={22} color={colors.accent} />

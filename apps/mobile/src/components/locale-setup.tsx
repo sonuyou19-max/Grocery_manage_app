@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { flagFor, i18n, LANGUAGES, REGIONS, regionByCode } from '@/i18n';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';

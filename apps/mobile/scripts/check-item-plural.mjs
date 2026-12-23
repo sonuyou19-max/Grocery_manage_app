@@ -238,5 +238,42 @@ check(
   true,
 );
 
+/*
+ * waitingKeys, run for real: "Carrot" on a list has to silence "Carrots" in the
+ * pantry. Compared exactly, the suggestion stayed up however often it was added,
+ * because adding it found the carrot already there and rightly did nothing.
+ */
+{
+  const start = dup.indexOf('export function waitingKeys');
+  const js = ts.transpileModule(
+    `const normalizeKey = (s: string) => s.trim().toLowerCase().replace(/\\s+/g, ' ');\n` +
+      strip('item-emoji.ts') +
+      '\n' +
+      strip('item-plural.ts') +
+      '\n' +
+      dup.slice(start),
+    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  const { waitingKeys } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+  const stats = {
+    carrots: { key: 'carrots', display: 'Carrots' },
+    milk: { key: 'milk', display: 'Milk' },
+    eggs: { key: 'eggs', display: 'Eggs' },
+  };
+  const lists = [
+    { items: [{ name: 'Carrot', checked: false }, { name: 'Eggs', checked: true }] },
+    { items: [{ name: ' milk ', checked: false }] },
+  ];
+  const keys = waitingKeys(lists, stats);
+  check('a singular on the list silences the plural in the pantry', keys.has('carrots'), true);
+  check('an exact match does too', keys.has('milk'), true);
+  check('a ticked row does not: it has been bought', keys.has('eggs'), false);
+
+  // One rule, so Home and the deck can never disagree about what is waiting.
+  for (const file of ['app/(tabs)/index.tsx', 'app/vibe-check.tsx', 'store/pantry-intel.tsx']) {
+    check(`${file} asks waitingKeys`, /waitingKeys\(lists, stats\)/.test(readFileSync(join(src, file), 'utf8')), true);
+  }
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

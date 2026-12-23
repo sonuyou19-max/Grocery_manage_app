@@ -7,7 +7,6 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -19,6 +18,7 @@ import { Card } from '@/components/card';
 import { CardCode } from '@/components/card-code';
 import { CardsSignInGate } from '@/components/cards-sign-in-gate';
 import { PrimaryButton } from '@/components/form';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { Screen } from '@/components/screen';
 import { SupermarketBadge } from '@/components/supermarket-badge';
@@ -694,7 +694,7 @@ function MethodRow({
 }) {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} disabled={loading}>
+    <Pressable dim={false} onPress={onPress} disabled={loading}>
       <Card>
         <View style={styles.methodRow}>
           <Ionicons name={icon} size={24} color={colors.accent} />

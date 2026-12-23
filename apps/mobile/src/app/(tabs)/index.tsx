@@ -1,21 +1,16 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { Basket } from "@/components/basket";
 import { InviteButton } from "@/components/invite-button";
 import { EditList } from "@/components/edit-list";
 import { EmptyState } from "@/components/empty-state";
-import { ItemEmoji } from "@/components/item-emoji";
 import { ListBasket } from "@/components/list-basket";
 import { ListPickerSheet } from "@/components/list-picker-sheet";
+import { PantryNudges } from "@/components/pantry-nudges";
+import { Pressable } from "@/components/pressable";
 import { Screen } from "@/components/screen";
 import { useToast } from "@/components/toast";
 import { TextPromptModal } from "@/components/text-prompt-modal";
@@ -28,24 +23,20 @@ import { JoinRequests } from "@/components/join-requests";
 import { PendingJoins } from "@/components/pending-joins";
 import { TrialNudge } from "@/components/trial-nudge";
 import { WeeklyListSheet } from "@/components/weekly-list-sheet";
-import { dedupeByName } from "@/lib/item-dup";
+import { dedupeByName, waitingKeys } from "@/lib/item-dup";
 import { recallItemList } from "@/lib/item-home-list";
 import { BASKETS } from "@/lib/list-tint";
 import { onboardingSeen } from "@/lib/onboarding";
-import { normalizeKey } from "@/lib/pantry-intel";
 import {
   buildWeeklySuggestions,
   type WeeklySuggestion,
 } from "@/lib/weekly-list";
 import { useAuth } from "@/store/auth";
 import { useGroceries, type List } from "@/store/groceries";
+import { HoldStill } from "@/store/hold-still";
 import { useHousehold } from "@/store/household";
 import { useT } from "@/store/locale";
-import {
-  usePantryIntel,
-  usePantryStatus,
-  useVibeDeck,
-} from "@/store/pantry-intel";
+import { usePantryIntel, usePantryStatus } from "@/store/pantry-intel";
 import { radii, spacing, type, useTheme } from "@/theme";
 
 /** Time-of-day greeting key based on the device's local clock. */
@@ -66,6 +57,14 @@ const vibeEmptyVariant = () => (Math.floor(Date.now() / 86_400_000) % 3) + 1;
 let tourRouted = false;
 
 export default function ListsScreen() {
+  return (
+    <HoldStill>
+      <Lists />
+    </HoldStill>
+  );
+}
+
+function Lists() {
   const { colors, scheme } = useTheme();
   const t = useT();
   const { lists, addOrReviveItem, deleteList, renameList, reorderLists } =
@@ -75,8 +74,7 @@ export default function ListsScreen() {
   const { user } = useAuth();
   // Shared with Insights and the Pantry — see lib/plus-gate.ts.
   const { locked } = usePlusGate();
-  const { stats } = usePantryIntel();
-  const { count: vibeCount } = useVibeDeck();
+  const { stats, answerSuggestions } = usePantryIntel();
   const vibeVariant = vibeEmptyVariant();
   /*
    * An empty deck has three different meanings and they must not share a
@@ -93,7 +91,11 @@ export default function ListsScreen() {
    */
   const { tracked, low: lowCount } = usePantryStatus();
   const emptyState = tracked === 0 ? 'learning' : lowCount > 0 ? 'listed' : 'idle';
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const [editing, setEditing] = useState(false);
+  // One function for as long as the screen lives: a new one every time would
+  // redraw every basket whenever anything on Home changed. See ListBasket.
+  const startEditing = useCallback(() => setEditing(true), []);
   /** The list whose name is being edited, or null. Holds the list rather than
    *  the id so the prompt can pre-fill without a second lookup. */
   const [renaming, setRenaming] = useState<List | null>(null);
@@ -102,23 +104,14 @@ export default function ListsScreen() {
   const [pendingItems, setPendingItems] = useState<WeeklySuggestion[]>([]);
 
   // Predicted-low items not already waiting on a list — the weekly-list
-  // suggestions. Only UNCHECKED items count as queued: a ticked item is one you
-  // already bought (check-off is also how it enters the pantry), so treating it
-  // as queued would quietly drop it from every weekly list from then on.
-  const excludeKeys = useMemo(
-    () =>
-      new Set(
-        lists
-          .flatMap((l) => l.items)
-          .filter((it) => !it.checked)
-          .map((it) => normalizeKey(it.name)),
-      ),
-    [lists],
-  );
+  // suggestions, with the ones nobody has bought in a while at the end. Those
+  // are offered inside the sheet and never counted out here: they are not a
+  // reason to open it.
   const suggestions = useMemo(
-    () => buildWeeklySuggestions(stats, excludeKeys, Date.now()),
-    [stats, excludeKeys],
+    () => buildWeeklySuggestions(stats, waitingKeys(lists, stats), Date.now()),
+    [stats, lists],
   );
+  const due = useMemo(() => suggestions.filter((s) => !s.lapsed), [suggestions]);
 
   // On first launch, show the feature tour (once per install). The flag is
   // hydrated at app start, so this fires on the first render that knows the
@@ -173,7 +166,7 @@ export default function ListsScreen() {
    * once its native window is really gone, which is what stops the picker
    * mounting behind it. See BuildFooter in weekly-list-sheet.tsx.
    */
-  const onBuild = (selected: WeeklySuggestion[]) => {
+  const onBuild = (selected: WeeklySuggestion[], skipped: WeeklySuggestion[]) => {
     // Deduped for the same reason as the other batch adds: the loop runs inside
     // one render, so it cannot see its own inserts.
     const items = dedupeByName(selected, (it) => it.display);
@@ -215,6 +208,15 @@ export default function ListsScreen() {
       );
     }
 
+    // Every row is answered by this one press, the unticked ones too, which is
+    // what leaves nothing behind to suggest again. All except the ones still
+    // waiting to hear which list: backing out of that question has not put them
+    // anywhere, so they stay suggested. See applyAnswers.
+    answerSuggestions({
+      added: selected.filter((s) => !unknown.includes(s)).map((s) => s.key),
+      skipped: skipped.map((s) => s.key),
+    });
+
     // Only the ones Korb has never placed before get a question.
     setPendingItems(unknown);
   };
@@ -242,6 +244,7 @@ export default function ListsScreen() {
         unit: s.unit,
       });
     }
+    answerSuggestions({ added: items.map((s) => s.key), skipped: [] });
     router.push({ pathname: "/list/[id]", params: { id: listId } });
   };
 
@@ -256,12 +259,7 @@ export default function ListsScreen() {
   }, [empty, editing]);
 
   /*
-   * What the pantry has to say, in at most two lines.
-   *
-   * This was two outlined cards ABOVE the lists, each as loud as a list and
-   * between them pushing the first one halfway down the screen. It is one quiet
-   * panel under the first basket now: the thing you came for, then the thing
-   * Korb noticed.
+   * What the pantry has to say. See components/pantry-nudges for the shape.
    *
    * ---------------------------------------------------------------------------
    * Who sees it
@@ -270,96 +268,43 @@ export default function ListsScreen() {
    * Signed out there is no pantry to report on, and a cheerful "nothing running
    * low" about one that does not exist would be a lie.
    *
-   * Plus gates BOTH rows by HIDING, not prompting — a deliberate reversal of
-   * the read the vibe card used to get. The reasoning was that the subtitle
-   * already says how many items are low, so removing it would read as a lost
-   * feature. In practice that legible subtitle IS pantry prediction, the very
-   * thing behind the paywall, delivered free. A locked shell reads worse than
-   * absence for something this specific. See lib/plus-gate.ts for where the
-   * "hide vs prompt" call is made for every other Plus surface.
+   * Plus gates it by HIDING, not prompting — a deliberate reversal of the read
+   * the vibe card used to get. The reasoning was that the subtitle already says
+   * how many items are low, so removing it would read as a lost feature. In
+   * practice that legible subtitle IS pantry prediction, the very thing behind
+   * the paywall, delivered free. A locked shell reads worse than absence for
+   * something this specific. See lib/plus-gate.ts for where the "hide vs prompt"
+   * call is made for every other Plus surface.
    */
-  const showVibe = Boolean(user) && !locked;
-  const showBuild = !locked && suggestions.length > 0;
-  const pantryRows =
-    !editing && (showVibe || showBuild) ? (
-      <View style={[styles.panel, { backgroundColor: colors.surface }]}>
-        {showVibe &&
-          (vibeCount > 0 ? (
-            <Pressable
-              onPress={() => router.push("/vibe-check")}
-              accessibilityRole="button"
-              style={styles.panelRow}
-            >
-              <Ionicons name="cafe" size={22} color={colors.accent} />
-              <View style={styles.grow}>
-                <Text style={[type.body, { color: colors.ink }]}>
-                  {t("lists.vibeTitle")}
-                </Text>
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {t("lists.vibeReview", { count: vibeCount })}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-            </Pressable>
-          ) : (
-            <View style={styles.panelRow}>
-              <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
-              <View style={styles.grow}>
-                <Text style={[type.body, { color: colors.ink }]}>
-                  {emptyState === "idle"
-                    ? t(`lists.vibeEmpty${vibeVariant}Title`)
-                    : t(`lists.vibe${emptyState === "listed" ? "Listed" : "Learning"}Title`)}
-                </Text>
-                {/* The paragraph under it only while Korb is still learning,
-                    which is the one state somebody new needs explained. "All
-                    good" does not need a second sentence every single day. */}
-                {emptyState === "learning" && (
-                  <Text style={[type.sub, { color: colors.muted }]}>
-                    {t("lists.vibeLearningBody")}
-                  </Text>
-                )}
-              </View>
-            </View>
-          ))}
-
-        {showVibe && showBuild && (
-          <View style={[styles.rule, { backgroundColor: colors.line }]} />
-        )}
-
-        {/* Built from the identical pantry prediction the row above reports on,
-            so the two agree in whether they show at all. The pictures are the
-            items it would add: a number in a badge says how many, and these say
-            whether it is worth opening. */}
-        {showBuild && (
-          <Pressable
-            onPress={() => setBuilderOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`${t("lists.buildWeekly")}, ${suggestions.length}`}
-            style={styles.panelRow}
-          >
-            <Ionicons name="sparkles" size={22} color={colors.accent} />
-            <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-              {t("lists.buildWeekly")}
-            </Text>
-            <View style={styles.peek}>
-              {suggestions.slice(0, 3).map((s) => (
-                <ItemEmoji key={s.key} name={s.display} category={s.category} size={18} />
-              ))}
-            </View>
-            {suggestions.length > 3 && (
-              <Text style={[type.sub, { color: colors.muted }]}>
-                +{suggestions.length - 3}
-              </Text>
-            )}
-            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-          </Pressable>
-        )}
+  const pantryNews =
+    editing || !user || locked ? null : due.length > 0 ? (
+      <PantryNudges
+        items={due}
+        stacked={fontScale > 1.25}
+        onCheck={() => router.push("/vibe-check")}
+        onBuild={() => setBuilderOpen(true)}
+      />
+    ) : (
+      <View style={styles.calm}>
+        <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+        <View style={styles.grow}>
+          <Text style={[type.body, { color: colors.ink }]}>
+            {emptyState === "idle"
+              ? t(`lists.vibeEmpty${vibeVariant}Title`)
+              : t(`lists.vibe${emptyState === "listed" ? "Listed" : "Learning"}Title`)}
+          </Text>
+          {/* The paragraph under it only while Korb is still learning, which is
+              the one state somebody new needs explained. "All good" does not
+              need a second sentence every single day. */}
+          {emptyState === "learning" && (
+            <Text style={[type.sub, { color: colors.muted }]}>{t("lists.vibeLearningBody")}</Text>
+          )}
+        </View>
       </View>
-    ) : null;
+    );
 
   // Two baskets to a shelf — unless the text is set large, when half a phone is
   // not enough for a list's name and each gets the full width.
-  const { width: windowWidth, fontScale } = useWindowDimensions();
   const content = windowWidth - spacing.lg * 2;
   const tile = fontScale > 1.25 ? content : (content - spacing.md) / 2;
 
@@ -419,6 +364,7 @@ export default function ListsScreen() {
           </>
         ) : (
           <>
+            {pantryNews}
             <View style={styles.listsHead}>
               <Text
                 style={[type.h2, styles.grow, { color: colors.ink }]}
@@ -457,9 +403,8 @@ export default function ListsScreen() {
                   width={content}
                   hero
                   order={0}
-                  onLongPress={() => setEditing(true)}
+                  onLongPress={startEditing}
                 />
-                {pantryRows}
                 <View style={styles.shelf}>
                   {lists.slice(1).map((l, i) => (
                     <ListBasket
@@ -467,7 +412,7 @@ export default function ListsScreen() {
                       list={l}
                       width={tile}
                       order={i + 2}
-                      onLongPress={() => setEditing(true)}
+                      onLongPress={startEditing}
                     />
                   ))}
                 </View>
@@ -475,7 +420,7 @@ export default function ListsScreen() {
             )}
           </>
         )}
-        {empty && pantryRows}
+        {empty && pantryNews}
       </Screen>
 
       {/* The green "+ New list" Fab used to live here. Creating a list now
@@ -566,16 +511,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  panel: { borderRadius: radii.lg, paddingHorizontal: spacing.lg },
-  panelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    minHeight: 60,
-    paddingVertical: spacing.sm,
-  },
-  rule: { height: StyleSheet.hairlineWidth, marginLeft: 22 + spacing.md },
-  peek: { flexDirection: "row" },
+  calm: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm },
   emptyBasket: { alignItems: "center", marginTop: spacing.xl },
   emptyFront: { height: 56 },
 });

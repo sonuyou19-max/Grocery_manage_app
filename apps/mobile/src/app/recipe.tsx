@@ -5,7 +5,6 @@ import { goBack } from '@/lib/navigate';
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { MeshBackground } from "@/components/mesh-background";

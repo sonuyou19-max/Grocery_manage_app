@@ -4,7 +4,6 @@ import { goBack } from '@/lib/navigate';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   SectionList,
   StyleSheet,
@@ -19,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Frosted } from '@/components/frosted';
 import { GlassView } from '@/components/glass';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { useToast } from '@/components/toast';
 import { MeshBackground } from '@/components/mesh-background';

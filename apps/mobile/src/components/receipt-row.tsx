@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { haptics } from '@/lib/haptics';
 import type { ReceiptSummary } from '@/lib/receipt-archive';

@@ -2,11 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { FormField, PrimaryButton } from '@/components/form';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { readProfileName, useProfileName, writeProfileName } from '@/lib/profile-name';
 import { supabase } from '@/lib/supabase';

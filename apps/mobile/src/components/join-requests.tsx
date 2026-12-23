@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { Pressable } from '@/components/pressable';
 import { useToast } from '@/components/toast';
 import { haptics } from '@/lib/haptics';
 import { useHousehold, type JoinRequest } from '@/store/household';

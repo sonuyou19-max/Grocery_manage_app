@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { Fragment, memo, useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,11 +9,13 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Pressable } from "@/components/pressable";
 import { Sheet, useSheetDismiss } from "@/components/sheet";
 import { ItemEmoji } from "@/components/item-emoji";
-import { SupermarketBadge } from "@/components/supermarket-badge";
-import { categoryLabel } from "@/lib/categorize";
+import { TickBox } from "@/components/tick-box";
 import { haptics } from "@/lib/haptics";
+import { lastBoughtLabel } from "@/lib/pantry-intel";
+import { Growing, useEvent } from "@/lib/row";
 import type { WeeklySuggestion } from "@/lib/weekly-list";
 import { useT } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
@@ -23,34 +24,50 @@ interface WeeklyListSheetProps {
   visible: boolean;
   suggestions: WeeklySuggestion[];
   onClose: () => void;
-  /** Called with the items the user kept ticked; the parent picks the list. */
-  onBuild: (selected: WeeklySuggestion[]) => void;
+  /** Every row, sorted into the ones left ticked and the ones that were not. */
+  onBuild: (selected: WeeklySuggestion[], skipped: WeeklySuggestion[]) => void;
 }
 
 /**
- * Preview/confirm sheet for "Build my weekly list". Everything predicted low is
- * pre-ticked; untick anything you don't need, then Add — the parent then asks
- * which list to add them to (the shared ListPickerSheet).
+ * Preview/confirm sheet for "Build my weekly list".
+ *
+ * Everything predicted low is here, however long that makes it, and pre-ticked;
+ * untick what you don't need, then Add. Things not bought in a while come last
+ * and start unticked. Add answers every row on the sheet (see applyAnswers), so
+ * the list is empty afterwards instead of refilling behind you.
  */
-export function WeeklyListSheet({
-  visible,
-  suggestions,
-  onClose,
-  onBuild,
-}: WeeklyListSheetProps) {
+export function WeeklyListSheet({ visible, suggestions, onClose, onBuild }: WeeklyListSheetProps) {
+  return (
+    <Sheet visible={visible} onClose={onClose} scrim gutter={0}>
+      {/* The Modal inside a Sheet only builds its children while it is showing,
+          so this starts afresh every time the sheet opens. */}
+      <Body suggestions={suggestions} onClose={onClose} onBuild={onBuild} />
+    </Sheet>
+  );
+}
+
+function Body({ suggestions, onClose, onBuild }: Omit<WeeklyListSheetProps, "visible">) {
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
   const { height: winH } = useWindowDimensions();
   const t = useT();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  /*
+   * The list as it was when the sheet opened, held still.
+   *
+   * The suggestions behind this are live: somebody else in the household ticks
+   * something off, or the pantry refreshes, and they are a new array. The ticks
+   * used to be set again every time that happened, so anything you had already
+   * unticked came back ticked under your thumb.
+   */
+  const [rows] = useState(suggestions);
+  const [selected, setSelected] = useState(
+    () => new Set(suggestions.filter((s) => !s.lapsed).map((s) => s.key)),
+  );
+  const firstLapsed = rows.findIndex((s) => s.lapsed);
+  const now = useState(() => Date.now())[0];
 
-  // Pre-tick everything each time the sheet opens.
-  useEffect(() => {
-    if (visible) setSelected(new Set(suggestions.map((s) => s.key)));
-  }, [visible, suggestions]);
-
-  const toggle = (key: string) => {
+  const toggle = useEvent((key: string) => {
     haptics.tick();
     setSelected((prev) => {
       const next = new Set(prev);
@@ -58,95 +75,118 @@ export function WeeklyListSheet({
       else next.add(key);
       return next;
     });
-  };
+  });
 
   const count = selected.size;
 
   return (
-    <Sheet visible={visible} onClose={onClose} scrim gutter={0}>
-      <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-        <View style={[styles.grab, { backgroundColor: colors.line }]} />
+    <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
+      <View style={[styles.grab, { backgroundColor: colors.line }]} />
 
-        <View style={styles.header}>
-          <Ionicons name="sparkles" size={20} color={colors.accent} />
-          <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
-            {t("weekly.title")}
-          </Text>
-          <Pressable onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={24} color={colors.muted} />
-          </Pressable>
-        </View>
-        <Text
-          style={[
-            type.sub,
-            { color: colors.muted, paddingHorizontal: spacing.lg },
-          ]}
-        >
-          {t("weekly.subtitle")}
+      <View style={styles.header}>
+        <Text style={[type.h2, styles.grow, { color: colors.ink }]} accessibilityRole="header">
+          {t("weekly.title")}
         </Text>
-
-        <ScrollView
-          {...scrollIndicator}
-          style={[styles.scrollArea, { maxHeight: winH * 0.55 }]}
-          contentContainerStyle={styles.body}
-          keyboardShouldPersistTaps="handled"
+        <Pressable
+          onPress={onClose}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t("common.close")}
         >
-          {suggestions.map((s) => {
-            const on = selected.has(s.key);
-            const detail = [
-              categoryLabel(s.category, t),
-              s.quantity != null
-                ? `${s.quantity}${s.unit ? ` ${s.unit}` : ""}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <Pressable
-                key={s.key}
-                onPress={() => toggle(s.key)}
-                style={[
-                  styles.row,
-                  { borderColor: on ? colors.accent : colors.line },
-                ]}
-              >
-                <Ionicons
-                  name={on ? "checkmark-circle" : "ellipse-outline"}
-                  size={22}
-                  color={on ? colors.accent : colors.muted}
-                />
-                <ItemEmoji name={s.display} category={s.category} />
-                <View style={styles.grow}>
-                  <Text
-                    style={[type.body, { color: colors.ink }]}
-                    numberOfLines={1}
-                  >
-                    {s.display}
-                  </Text>
-                  <Text
-                    style={[type.sub, { color: colors.muted }]}
-                    numberOfLines={1}
-                  >
-                    {detail}
-                  </Text>
-                </View>
-                {s.store != null && (
-                  <SupermarketBadge store={s.store} size={18} />
-                )}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <BuildFooter
-          count={count}
-          bottom={Math.max(insets.bottom, spacing.md)}
-          onBuild={() => onBuild(suggestions.filter((s) => selected.has(s.key)))}
-        />
+          <Ionicons name="close" size={24} color={colors.muted} />
+        </Pressable>
       </View>
-    </Sheet>
+      <Text style={[type.sub, styles.subtitle, { color: colors.muted }]}>{t("weekly.subtitle")}</Text>
+
+      {rows.length > 3 && (
+        <Pressable
+          onPress={() => {
+            haptics.tick();
+            setSelected(new Set(count > 0 ? [] : rows.map((s) => s.key)));
+          }}
+          accessibilityRole="button"
+          style={styles.tickAll}
+        >
+          <Text style={[type.body, { color: colors.accent }]}>
+            {count > 0 ? t("weekly.untickAll") : t("weekly.tickAll")}
+          </Text>
+        </Pressable>
+      )}
+
+      <ScrollView
+        {...scrollIndicator}
+        style={[styles.scrollArea, { maxHeight: winH * 0.55 }]}
+        contentContainerStyle={styles.body}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Growing items={rows}>
+          {(s, i) => (
+            <Fragment key={s.key}>
+              {i === firstLapsed && (
+                <Text
+                  style={[type.h3, i > 0 && styles.lapsed, { color: colors.ink }]}
+                  accessibilityRole="header"
+                >
+                  {t("weekly.lapsed")}
+                </Text>
+              )}
+              <SuggestionRow item={s} on={selected.has(s.key)} now={now} onToggle={toggle} />
+            </Fragment>
+          )}
+        </Growing>
+      </ScrollView>
+
+      <BuildFooter
+        count={count}
+        bottom={Math.max(insets.bottom, spacing.md)}
+        onBuild={() =>
+          onBuild(
+            rows.filter((s) => selected.has(s.key)),
+            rows.filter((s) => !selected.has(s.key)),
+          )
+        }
+      />
+    </View>
   );
 }
+
+/** Memoised, so a tick on a list of forty redraws one row. */
+const SuggestionRow = memo(function SuggestionRow({
+  item,
+  on,
+  now,
+  onToggle,
+}: {
+  item: WeeklySuggestion;
+  on: boolean;
+  now: number;
+  onToggle: (key: string) => void;
+}) {
+  const { colors } = useTheme();
+  const t = useT();
+  return (
+    <Pressable
+      onPress={() => onToggle(item.key)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={item.display}
+      style={styles.row}
+    >
+      <ItemEmoji name={item.display} category={item.category} />
+      <View style={styles.grow}>
+        <Text style={[type.body, { color: on ? colors.ink : colors.muted }]} numberOfLines={1}>
+          {item.display}
+        </Text>
+        {/* When, rather than which aisle: the picture says what sort of thing it
+            is, and "last bought 5 weeks ago" is the reason it is here. */}
+        <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
+          {lastBoughtLabel(item.lastPurchasedAt, now, t)}
+        </Text>
+      </View>
+      <TickBox on={on} size={28} />
+    </Pressable>
+  );
+});
 
 /**
  * The confirm row, as its own component so it sits INSIDE the <Sheet> and can
@@ -177,16 +217,18 @@ function BuildFooter({
   const dismiss = useSheetDismiss();
   return (
     <View style={[styles.footer, { paddingBottom: bottom }]}>
+      {/* Never disabled. With nothing ticked it still has a job: it answers "no,
+          thank you" to all of them, which used to be impossible to say. */}
       <Pressable
         onPress={() => dismiss(onBuild)}
-        disabled={count === 0}
+        accessibilityRole="button"
         style={[
           styles.build,
-          { backgroundColor: colors.accent, opacity: count ? 1 : 0.45 },
+          { backgroundColor: count ? colors.accent : colors.accentSoft },
         ]}
       >
-        <Text style={[type.body, { color: colors.accentInk }]}>
-          {t("common.addCount", { count })}
+        <Text style={[type.body, { color: count ? colors.accentInk : colors.accent }]}>
+          {count ? t("common.addCount", { count }) : t("weekly.nothing")}
         </Text>
       </Pressable>
     </View>
@@ -238,16 +280,22 @@ const styles = StyleSheet.create({
   // recipe-review-sheet does it. flexShrink stays as a safety net for very
   // small screens, but with the cap in place it should never have to act.
   scrollArea: { flexShrink: 1 },
-  body: { padding: spacing.lg, gap: spacing.sm },
+  subtitle: { paddingHorizontal: spacing.lg },
+  tickAll: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: spacing.lg,
+  },
+  body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   grow: { flex: 1, minWidth: 0 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    borderWidth: 1.5,
-    borderRadius: radii.md,
-    padding: spacing.md,
+    minHeight: 60,
   },
+  lapsed: { marginTop: spacing.lg },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: "rgba(0,0,0,0.08)",

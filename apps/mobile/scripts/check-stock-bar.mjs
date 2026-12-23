@@ -257,7 +257,7 @@ check(
  * Both swipes have a way in that is not a swipe. "Add to list" is a button on
  * the row; "Still good" is in the accessibility actions, beside it.
  */
-check('adding to a list is a button too', /onPress=\{onAddToList\}/.test(row), true);
+check('adding to a list is a button too', /onPress=\{\(\) => onAddToList\(item\)\}/.test(row), true);
 check('...and both swipes are accessibility actions', /name: 'stillGood'/.test(row) && /name: 'addToList'/.test(row), true);
 
 // The way into an item's history, now only from its sheet. Ungated it is a paid

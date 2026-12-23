@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Keyboard,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +31,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ParsedItem } from "@korb/shared";
 
 import { Frosted } from "@/components/frosted";
+import { Pressable } from "@/components/pressable";
 import { categoryLabel } from "@/lib/categorize";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { dedupeByName, findEquivalent } from "@/lib/item-dup";

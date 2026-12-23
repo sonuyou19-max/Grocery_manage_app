@@ -208,8 +208,8 @@ const it = {
   lists: {
     vibeTitle: 'Check dispensa',
     vibeReview: {
-      one: '%{count} articolo da controllare · 10 secondi',
-      other: '%{count} articoli da controllare · 10 secondi',
+      one: '%{count} articolo da controllare',
+      other: '%{count} articoli da controllare',
     },
     vibeListedTitle: 'Già sistemato 🧺',
     vibeLearningTitle: 'Sto ancora imparando il tuo ritmo',
@@ -596,7 +596,7 @@ const it = {
       ecoTitle: 'Guarda il tuo impatto scendere',
       ecoBody: 'Il tuo punteggio climatico, settimana per settimana, per vedere se la spesa sta davvero cambiando.',
       vibeTitle: 'Basta con «cosa ci manca?»',
-      vibeBody: 'Dieci secondi di swipe e la lista della settimana si costruisce da sola con ciò che sta finendo davvero.',
+      vibeBody: 'Qualche swipe e la lista della settimana si costruisce da sola con ciò che sta finendo davvero.',
       pantryMixTitle: 'Tutto il carrello a colpo d’occhio',
       pantryMixBody: 'Frutta e verdura, proteine, carboidrati — come mangia davvero la tua casa, non solo cosa hai comprato.',
       staplesTitle: 'Basta rifare la stessa lista',
@@ -876,7 +876,11 @@ const it = {
   weekly: {
     title: 'La lista di questa settimana',
     subtitle:
-      'Previsti in esaurimento, in base a quanto in fretta li consumi. Deseleziona ciò che non ti serve.',
+      'Probabilmente in esaurimento. Togli la spunta a ciò che non ti serve e Korb non te lo chiederà per almeno una settimana.',
+    lapsed: 'Non comprati da un po’',
+    tickAll: 'Seleziona tutto',
+    untickAll: 'Deseleziona tutto',
+    nothing: 'Niente questa settimana',
     recapThisWeek: 'Questa settimana',
     recapWriting: 'Sto scrivendo il tuo riepilogo…',
     recapEmpty:
@@ -903,7 +907,7 @@ const it = {
       'Condividi una famiglia e le liste si aggiornano in tempo reale su ogni telefono. Chi prende il latte, lo vedono tutti.',
     vibeTitle: 'Check dispensa',
     vibeBody:
-      'Korb impara quanto in fretta finisci le cose e ti offre 10 secondi di swipe per rifornirti — prima che ti manchino.',
+      'Korb impara quanto in fretta finisci le cose e ti fa rifornire con uno swipe — prima che ti manchino.',
     insightsTitle: 'Analisi che ti capiscono',
     insightsBody:
       'Guarda l’equilibrio del carrello, i tuoi immancabili e un riepilogo settimanale di come fai davvero la spesa.',
@@ -922,7 +926,7 @@ const it = {
   vibeCheck: {
     left: '%{count} rimasti',
     allSet: 'Tutto fatto.',
-    allSetSub: 'Bene — ci sono voluti dieci secondi.',
+    allSetSub: 'È tutto quello che Korb voleva sapere.',
     emptyTitle: 'Nulla da controllare',
     emptySub: 'La tua dispensa sembra ben fornita.',
   },

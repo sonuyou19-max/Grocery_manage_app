@@ -41,7 +41,6 @@ import { useTheme } from '@/theme';
  * agree with, so a jar can never be half full beside "Due now".
  */
 const SIZE = 46;
-const LID_H = 5;
 /** A sliver under everything, so "nearly out" is not drawn as "out". */
 const MIN_LEVEL = 0.1;
 
@@ -66,7 +65,6 @@ export function StockJar({
 
   return (
     <View style={styles.root} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.lid, { backgroundColor: colors.muted }]} />
       <View style={[styles.glass, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <View style={[styles.contents, { height: `${level * 100}%`, backgroundColor: contents }]} />
         <ItemEmoji name={name} category={category} size={23} />
@@ -77,7 +75,6 @@ export function StockJar({
 
 const styles = StyleSheet.create({
   root: { width: SIZE, alignItems: 'center' },
-  lid: { width: SIZE * 0.62, height: LID_H, borderRadius: 2, marginBottom: 1, opacity: 0.55 },
   glass: {
     width: SIZE,
     height: SIZE,

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -11,6 +11,7 @@ import Animated, {
 
 import { GlassView } from '@/components/glass';
 import { ItemEmoji } from '@/components/item-emoji';
+import { Pressable } from '@/components/pressable';
 import { haptics } from '@/lib/haptics';
 import { useDeferUntilClosed } from '@/lib/modal-nav';
 import {

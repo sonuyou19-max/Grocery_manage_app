@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { Tabs } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Frosted } from '@/components/frosted';
 import { CreateSheet } from '@/components/create-sheet';
+import { Pressable } from '@/components/pressable';
 import { SCRIM_COLOR, SHEET_CLOSE_MS, SHEET_OPEN_MS } from '@/components/sheet';
 import { haptics } from '@/lib/haptics';
 import { SPRING } from '@/lib/motion';
@@ -223,6 +224,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: T
             cropped at the pill's edge exactly where this is meant to rise
             above it. */}
         <Pressable
+          dim={false}
           onPress={() => {
             haptics.tick();
             setCreating((v) => !v);

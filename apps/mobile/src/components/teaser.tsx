@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { haptics } from '@/lib/haptics';
 import { useT } from '@/store/locale';
 import { radii, spacing, type, useTheme } from '@/theme';
@@ -47,7 +48,7 @@ export function Teaser({
   };
 
   return (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={title}>
+    <Pressable dim={false} onPress={open} accessibilityRole="button" accessibilityLabel={title}>
       {/* Sized and clipped as one surface.
           minHeight, because the sample is whatever the caller passed and a short
           one left the blurred panel floating as a small pale rectangle in the

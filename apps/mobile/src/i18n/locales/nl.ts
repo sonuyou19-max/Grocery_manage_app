@@ -208,8 +208,8 @@ const nl = {
   lists: {
     vibeTitle: 'Voorraadcheck',
     vibeReview: {
-      one: '%{count} item om te bekijken · 10 seconden',
-      other: '%{count} items om te bekijken · 10 seconden',
+      one: '%{count} item om te bekijken',
+      other: '%{count} items om te bekijken',
     },
     vibeListedTitle: 'Al geregeld 🧺',
     vibeLearningTitle: 'Ik leer je ritme nog',
@@ -596,7 +596,7 @@ const nl = {
       ecoTitle: 'Zie je impact dalen',
       ecoBody: 'Je klimaatscore, week na week, zodat je ziet of je mandje echt verandert.',
       vibeTitle: 'Geen “wat is er op?” meer',
-      vibeBody: 'Tien seconden swipen en de lijst van deze week bouwt zichzelf op uit wat echt bijna op is.',
+      vibeBody: 'Even snel swipen en de lijst van deze week bouwt zichzelf op uit wat echt bijna op is.',
       pantryMixTitle: 'De hele mand in één blik',
       pantryMixBody: 'Groente en fruit, eiwit, koolhydraten — hoe je huishouden echt eet, niet alleen wat je kocht.',
       staplesTitle: 'Nooit meer dezelfde lijst opnieuw',
@@ -874,7 +874,11 @@ const nl = {
   weekly: {
     title: 'Lijst van deze week',
     subtitle:
-      'Voorspeld bijna op, op basis van hoe snel je ze opmaakt. Vink uit wat je niet nodig hebt.',
+      'Waarschijnlijk bijna op. Vink uit wat je niet nodig hebt, dan vraagt Korb er minstens een week niet naar.',
+    lapsed: 'Al een tijdje niet gekocht',
+    tickAll: 'Alles aanvinken',
+    untickAll: 'Alles uitvinken',
+    nothing: 'Niets deze week',
     recapThisWeek: 'Deze week',
     recapWriting: 'Je overzicht wordt geschreven…',
     recapEmpty:
@@ -901,7 +905,7 @@ const nl = {
       'Deel een huishouden en je lijsten worden live bijgewerkt op elke telefoon. Wie de melk pakt, iedereen ziet het.',
     vibeTitle: 'Voorraadcheck',
     vibeBody:
-      'Korb leert hoe snel je dingen opmaakt en geeft je een swipe van 10 seconden om aan te vullen — voordat je misgrijpt.',
+      'Korb leert hoe snel je dingen opmaakt en laat je met een swipe aanvullen — voordat je misgrijpt.',
     insightsTitle: 'Inzichten die je snappen',
     insightsBody:
       'Zie je mandjebalans, je vaste producten en een warm weekoverzicht van hoe je echt winkelt.',
@@ -920,7 +924,7 @@ const nl = {
   vibeCheck: {
     left: 'nog %{count}',
     allSet: 'Helemaal klaar.',
-    allSetSub: 'Mooi — dat kostte tien seconden.',
+    allSetSub: 'Dat was alles wat Korb wilde weten.',
     emptyTitle: 'Niets te bekijken',
     emptySub: 'Je voorraad ziet er goed uit.',
   },

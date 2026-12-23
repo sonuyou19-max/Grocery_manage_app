@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { LocaleSetup } from '@/components/locale-setup';
+import { Pressable } from '@/components/pressable';
 import { Screen } from '@/components/screen';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { languageByCode, regionByCode } from '@/i18n';
@@ -14,12 +15,21 @@ import { normalizeKey } from '@/lib/pantry-intel';
 import { useAuth } from '@/store/auth';
 import { useEntitlement } from '@/store/entitlement';
 import { useGroceries } from '@/store/groceries';
+import { HoldStill } from '@/store/hold-still';
 import { useHousehold } from '@/store/household';
 import { useLocale, useT } from '@/store/locale';
 import { DEMO_KEYS, usePantryIntel } from '@/store/pantry-intel';
 import { spacing, type, useTheme } from '@/theme';
 
 export default function SettingsScreen() {
+  return (
+    <HoldStill>
+      <Settings />
+    </HoldStill>
+  );
+}
+
+function Settings() {
   const { colors } = useTheme();
   const { user, signOut, deleteAccount } = useAuth();
   const { entitled, trialEndsAt, subscribedUntil } = useEntitlement();
@@ -173,7 +183,7 @@ export default function SettingsScreen() {
           </Pressable>
         </Card>
       ) : (
-        <Pressable onPress={() => router.push('/auth/sign-in')}>
+        <Pressable dim={false} onPress={() => router.push('/auth/sign-in')}>
           <Card accented>
             <View style={styles.row}>
               <Ionicons name="log-in-outline" size={24} color={colors.accent} />
@@ -318,7 +328,7 @@ export default function SettingsScreen() {
       {__DEV__ && (
         <>
           <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>Developer</Text>
-          <Pressable onPress={previewVibeCheck}>
+          <Pressable dim={false} onPress={previewVibeCheck}>
             <Card>
               <View style={styles.row}>
                 <Ionicons name="flask-outline" size={22} color={colors.accent} />
@@ -327,7 +337,7 @@ export default function SettingsScreen() {
               </View>
             </Card>
           </Pressable>
-          <Pressable onPress={() => router.push('/onboarding')}>
+          <Pressable dim={false} onPress={() => router.push('/onboarding')}>
             <Card>
               <View style={styles.row}>
                 <Ionicons name="book-outline" size={22} color={colors.accent} />

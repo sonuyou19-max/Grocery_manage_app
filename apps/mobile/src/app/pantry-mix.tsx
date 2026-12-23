@@ -2,9 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
 import { goBack } from '@/lib/navigate';
 import { useMemo } from "react";
-import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
+import { SectionList, StyleSheet, Text, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { BalanceDonut } from "@/components/balance-donut";

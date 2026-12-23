@@ -218,7 +218,8 @@ interface GroceriesContext {
   hydrated: boolean;
 }
 
-const Ctx = createContext<GroceriesContext | null>(null);
+/** Exported for store/hold-still and nothing else. Read it through the hook. */
+export const GroceriesCtx = createContext<GroceriesContext | null>(null);
 
 /**
  * Stable empty array for the no-presence case. A fresh `[]` each render would
@@ -644,7 +645,7 @@ function LocalGroceriesProvider({ children }: PropsWithChildren) {
     [lists, visibleLists, hydratedState, patchItem, setChecked, insertParsed, resolveIfUnknown],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <GroceriesCtx.Provider value={value}>{children}</GroceriesCtx.Provider>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1467,7 +1468,7 @@ function CloudGroceriesProvider({
     resolveIfUnknown,
   ]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <GroceriesCtx.Provider value={value}>{children}</GroceriesCtx.Provider>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1475,7 +1476,7 @@ function CloudGroceriesProvider({
 // ---------------------------------------------------------------------------
 
 export function useGroceries(): GroceriesContext {
-  const ctx = useContext(Ctx);
+  const ctx = useContext(GroceriesCtx);
   if (!ctx) throw new Error('useGroceries must be used within GroceriesProvider');
   return ctx;
 }

@@ -208,8 +208,8 @@ const es = {
   lists: {
     vibeTitle: 'Repaso de despensa',
     vibeReview: {
-      one: '%{count} artículo por revisar · 10 segundos',
-      other: '%{count} artículos por revisar · 10 segundos',
+      one: '%{count} artículo por revisar',
+      other: '%{count} artículos por revisar',
     },
     vibeListedTitle: 'Ya está resuelto 🧺',
     vibeLearningTitle: 'Todavía estoy aprendiendo tu ritmo',
@@ -596,7 +596,7 @@ const es = {
       ecoTitle: 'Ve cómo baja tu impacto',
       ecoBody: 'Tu puntuación climática, semana a semana, para ver si tu cesta cambia de verdad.',
       vibeTitle: 'Se acabó el «¿qué nos falta?»',
-      vibeBody: 'Diez segundos deslizando y la lista de la semana se arma sola con lo que de verdad se está acabando.',
+      vibeBody: 'Un repaso rápido deslizando y la lista de la semana se arma sola con lo que de verdad se está acabando.',
       pantryMixTitle: 'Toda la cesta de un vistazo',
       pantryMixBody: 'Fruta y verdura, proteína, hidratos: cómo come de verdad tu casa, no solo lo que compraste.',
       staplesTitle: 'Se acabó rehacer la misma lista',
@@ -875,7 +875,11 @@ const es = {
   weekly: {
     title: 'La lista de esta semana',
     subtitle:
-      'Previstos como agotándose, según lo rápido que los gastas. Desmarca lo que no necesites.',
+      'Probablemente se están acabando. Desmarca lo que no necesites y Korb no te preguntará por ello durante al menos una semana.',
+    lapsed: 'Hace tiempo que no lo compras',
+    tickAll: 'Marcar todo',
+    untickAll: 'Desmarcar todo',
+    nothing: 'Nada esta semana',
     recapThisWeek: 'Esta semana',
     recapWriting: 'Escribiendo tu resumen…',
     recapEmpty:
@@ -902,7 +906,7 @@ const es = {
       'Comparte un hogar y tus listas se actualizan en directo en cada teléfono. Quien coja la leche, lo ven todos.',
     vibeTitle: 'Repaso de despensa',
     vibeBody:
-      'Korb aprende lo rápido que se te acaban las cosas y te da 10 segundos de deslizar para reponer — antes de que te pillen sin nada.',
+      'Korb aprende lo rápido que se te acaban las cosas y te deja reponer deslizando — antes de que te pillen sin nada.',
     insightsTitle: 'Análisis que te entienden',
     insightsBody:
       'Mira el equilibrio de tu cesta, tus básicos y un resumen semanal cercano de cómo compras de verdad.',
@@ -921,7 +925,7 @@ const es = {
   vibeCheck: {
     left: 'quedan %{count}',
     allSet: 'Todo listo.',
-    allSetSub: 'Genial — han sido diez segundos.',
+    allSetSub: 'Eso era todo lo que Korb quería saber.',
     emptyTitle: 'Nada que revisar',
     emptySub: 'Tu despensa parece bien surtida.',
   },

@@ -226,10 +226,10 @@ const pl = {
   lists: {
     vibeTitle: 'Przegląd spiżarni',
     vibeReview: {
-      one: '%{count} produkt do sprawdzenia · 10 sekund',
-      few: '%{count} produkty do sprawdzenia · 10 sekund',
-      many: '%{count} produktów do sprawdzenia · 10 sekund',
-      other: '%{count} produktów do sprawdzenia · 10 sekund',
+      one: '%{count} produkt do sprawdzenia',
+      few: '%{count} produkty do sprawdzenia',
+      many: '%{count} produktów do sprawdzenia',
+      other: '%{count} produktów do sprawdzenia',
     },
     vibeListedTitle: 'Już ogarnięte 🧺',
     vibeLearningTitle: 'Wciąż poznaję twój rytm',
@@ -661,7 +661,7 @@ const pl = {
       ecoTitle: 'Zobacz, jak spada Twój wpływ',
       ecoBody: 'Twój wynik klimatyczny, tydzień po tygodniu — żeby zobaczyć, czy koszyk naprawdę się zmienia.',
       vibeTitle: 'Koniec z „czego nam brakuje?”',
-      vibeBody: 'Dziesięć sekund przesuwania i lista na ten tydzień układa się sama z tego, czego naprawdę brakuje.',
+      vibeBody: 'Kilka przesunięć i lista na ten tydzień układa się sama z tego, czego naprawdę brakuje.',
       pantryMixTitle: 'Cały koszyk na jednym ekranie',
       pantryMixBody: 'Warzywa i owoce, białko, węglowodany — jak naprawdę je Twój dom, nie tylko co trafiło do koszyka.',
       staplesTitle: 'Koniec z układaniem tej samej listy',
@@ -978,7 +978,11 @@ const pl = {
   weekly: {
     title: 'Lista na ten tydzień',
     subtitle:
-      'Przewidywane jako kończące się, na podstawie tego, jak szybko je zużywasz. Odznacz to, czego nie potrzebujesz.',
+      'Prawdopodobnie się kończą. Odznacz to, czego nie potrzebujesz, a Korb nie zapyta o to przez co najmniej tydzień.',
+    lapsed: 'Dawno niekupowane',
+    tickAll: 'Zaznacz wszystko',
+    untickAll: 'Odznacz wszystko',
+    nothing: 'Nic w tym tygodniu',
     recapThisWeek: 'Ten tydzień',
     recapWriting: 'Piszę Twoje podsumowanie…',
     recapEmpty:
@@ -1005,7 +1009,7 @@ const pl = {
       'Udostępnij gospodarstwo, a Twoje listy zaktualizują się na żywo na każdym telefonie. Kto weźmie mleko, zobaczą wszyscy.',
     vibeTitle: 'Przegląd spiżarni',
     vibeBody:
-      'Korb uczy się, jak szybko coś Ci się kończy, i daje 10 sekund przesuwania, żeby uzupełnić zapasy — zanim Cię zabraknie.',
+      'Korb uczy się, jak szybko coś Ci się kończy, i pozwala uzupełnić zapasy jednym przesunięciem — zanim Cię zabraknie.',
     insightsTitle: 'Analizy, które Cię rozumieją',
     insightsBody:
       'Zobacz równowagę koszyka, swoje podstawy i ciepłe tygodniowe podsumowanie tego, jak naprawdę robisz zakupy.',
@@ -1029,7 +1033,7 @@ const pl = {
   vibeCheck: {
     left: 'zostało %{count}',
     allSet: 'Gotowe.',
-    allSetSub: 'Nieźle — zajęło to dziesięć sekund.',
+    allSetSub: 'To wszystko, o co Korb chciał zapytać.',
     emptyTitle: 'Nie ma czego sprawdzać',
     emptySub: 'Twoja spiżarnia wygląda na dobrze zaopatrzoną.',
   },

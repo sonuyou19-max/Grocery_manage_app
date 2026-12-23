@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MeshBackground } from '@/components/mesh-background';
 import { PlusFeatures } from '@/components/plus-features';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { ScreenNoticeView, useScreenNotice } from '@/components/screen-notice';
 import {

@@ -2,11 +2,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { goBack } from '@/lib/navigate';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Alert,
-  LayoutAnimation,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +30,7 @@ import Animated, {
   withSpring,
   useAnimatedScrollHandler,
 } from "react-native-reanimated";
+import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { AisleSign } from "@/components/aisle-sign";
@@ -57,8 +56,11 @@ import { emojiFor } from "@/lib/item-emoji";
 import { haptics } from "@/lib/haptics";
 import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
+import { cutGroups, sameRow, useEvent, useGrowing } from "@/lib/row";
+import { settleLayout } from "@/lib/settle-layout";
 import { useAuth } from "@/store/auth";
 import { useGroceries, useList, type Item } from "@/store/groceries";
+import { HoldStill } from "@/store/hold-still";
 import { useHousehold } from "@/store/household";
 import { useLocale } from "@/store/locale";
 import { usePantryIntel, type PurchaseDetail } from "@/store/pantry-intel";
@@ -99,6 +101,14 @@ const dismissKeyboardAndWait = async () => {
 };
 
 export default function ListDetailScreen() {
+  return (
+    <HoldStill>
+      <ListDetail />
+    </HoldStill>
+  );
+}
+
+function ListDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, scheme } = useTheme();
   const focused = useIsFocused();
@@ -225,6 +235,11 @@ export default function ListDetailScreen() {
     })).filter((g) => g.items.length > 0);
   }, [list]);
 
+  // The first screenful straight away, the rest a moment later. See lib/row.
+  const openCount = grouped.reduce((n, g) => n + g.items.length, 0);
+  const built = useGrowing(openCount);
+  const visible = useMemo(() => cutGroups(grouped, built), [grouped, built]);
+
   /** What's in the cart, newest first, for the collapsed section at the end. */
   const inCartItems = useMemo(
     () => (list ? list.items.filter((it) => it.checked) : []),
@@ -263,6 +278,30 @@ export default function ListDetailScreen() {
   const firstOpenId = grouped.find((g) => g.items.length > 0)?.items[0]?.id ?? null;
   const coachRef = useRef<ComponentRef<typeof View> | null>(null);
   const deleteCoach = useCoachMark("listSwipeDelete", firstOpenId != null, coachRef);
+
+  /*
+   * What a row can ask for, as functions that never change identity — so ticking
+   * one item redraws that item and not the other twenty-nine. See lib/row.
+   *
+   * Up here with the other hooks, above the return below, for the reason given
+   * on bagStyle. They only ever run from a row, so the list exists by then.
+   */
+  const onRowToggle = useEvent((it: Item) => handleToggle(it));
+  const onRowEdit = useEvent((it: Item) => openEdit(it));
+  const onRowDelete = useEvent((it: Item) => {
+    if (list) deleteItem(list.id, it.id);
+  });
+  const onRowClaim = useEvent((it: Item) => {
+    haptics.tick();
+    if (list) setClaim(list.id, it.id, it.claimedBy == null);
+  });
+  const onRowView = useEvent((it: Item, v: ComponentRef<typeof View> | null) => {
+    if (v) rowRefs.current.set(it.id, v);
+    else rowRefs.current.delete(it.id);
+    // The same view the fly-to-cart animation measures also serves as the coach
+    // mark's target, for the first row.
+    if (it.id === firstOpenId) coachRef.current = v;
+  });
 
   if (!list) {
     return (
@@ -352,7 +391,7 @@ export default function ListDetailScreen() {
     // One configureNext covers the row leaving its category group and the cart
     // section growing, so the two halves of the move animate together instead
     // of as two separate jumps.
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     toggleItem(list.id, item.id);
 
     // Checking an item = you bought it → feed the burn-rate model, but only if
@@ -423,7 +462,7 @@ export default function ListDetailScreen() {
      * list before, the heading arrives with them. Without it the list simply
      * changes shape between frames and the eye has nothing to follow.
      */
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     const id = addItem(list.id, name);
     setDraft("");
 
@@ -714,9 +753,7 @@ export default function ListDetailScreen() {
               <View>
                 <Pressable
                   onPress={() => {
-                    LayoutAnimation.configureNext(
-                      LayoutAnimation.Presets.easeInEaseOut,
-                    );
+                    settleLayout();
                     haptics.tick();
                     setCartOpen((v) => !v);
                   }}
@@ -753,20 +790,20 @@ export default function ListDetailScreen() {
                     <SwipeableItemRow
                       key={it.id}
                       item={it}
-                    justAdded={it.id === justAdded}
-                      onToggle={() => handleToggle(it)}
-                      onEdit={() => openEdit(it)}
-                      onDelete={() => deleteItem(list.id, it.id)}
+                      justAdded={it.id === justAdded}
+                      onToggle={onRowToggle}
+                      onEdit={onRowEdit}
+                      onDelete={onRowDelete}
                       claimable={false}
                       claimedByName={null}
                       claimMine={false}
-                      onToggleClaim={() => {}}
+                      onToggleClaim={onRowClaim}
                     />
                   ))}
               </View>
             )}
 
-            {grouped.map((group) => (
+            {visible.map((group) => (
               <View key={group.category} style={styles.aisle}>
                 <AisleSign category={group.category} />
                 {group.items.map((it) => (
@@ -774,16 +811,10 @@ export default function ListDetailScreen() {
                     key={it.id}
                     item={it}
                     justAdded={it.id === justAdded}
-                    rowRef={(v) => {
-                      if (v) rowRefs.current.set(it.id, v);
-                      else rowRefs.current.delete(it.id);
-                      // The same view the fly-to-cart animation measures also
-                      // serves as the coach mark's target, for the first row.
-                      if (it.id === firstOpenId) coachRef.current = v;
-                    }}
-                    onToggle={() => handleToggle(it)}
-                    onEdit={() => openEdit(it)}
-                    onDelete={() => deleteItem(list.id, it.id)}
+                    onView={onRowView}
+                    onToggle={onRowToggle}
+                    onEdit={onRowEdit}
+                    onDelete={onRowDelete}
                     // Only offer claiming when it can matter: someone else is
                     // online, or the item is already claimed. Solo shoppers see the
                     // row exactly as before.
@@ -794,10 +825,7 @@ export default function ListDetailScreen() {
                     claimMine={
                       it.claimedBy != null && it.claimedBy === user?.id
                     }
-                    onToggleClaim={() => {
-                      haptics.tick();
-                      setClaim(list.id, it.id, it.claimedBy == null);
-                    }}
+                    onToggleClaim={onRowClaim}
                   />
                 ))}
               </View>
@@ -1030,9 +1058,9 @@ const DELETE_WIDTH = 92;
  * ScrollView (failOffsetY). Taps are guarded so a swipe never opens the edit
  * sheet, and a tap while open simply closes the row.
  */
-function SwipeableItemRow({
+const SwipeableItemRow = memo(function SwipeableItemRow({
   item: it,
-  rowRef,
+  onView,
   onToggle,
   claimable,
   claimedByName,
@@ -1043,17 +1071,17 @@ function SwipeableItemRow({
   justAdded = false,
 }: {
   /** Registered so a check-off can measure where this row currently sits. */
-  rowRef?: (v: ComponentRef<typeof View> | null) => void;
+  onView?: (item: Item, v: ComponentRef<typeof View> | null) => void;
   item: Item;
   /** True for a moment after this row was typed, so it can announce itself. */
   justAdded?: boolean;
-  onToggle: () => void;
+  onToggle: (item: Item) => void;
   claimable: boolean;
   claimedByName: string | null;
   claimMine: boolean;
-  onToggleClaim: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  onToggleClaim: (item: Item) => void;
+  onEdit: (item: Item) => void;
+  onDelete: (item: Item) => void;
 }) {
   const { colors } = useTheme();
   const { t, money } = useLocale();
@@ -1078,6 +1106,7 @@ function SwipeableItemRow({
     },
     [tx, startX, pastThreshold],
   );
+  const setView = useEvent((v: ComponentRef<typeof View> | null) => onView?.(it, v));
   const openRef = useRef(false);
   const swipingRef = useRef(false);
 
@@ -1161,12 +1190,12 @@ function SwipeableItemRow({
 
   return (
     /* collapsable={false} is load-bearing: swipeWrap carries only
-       overflow:hidden, so Android flattens it away and rowRef then resolves to
+       overflow:hidden, so Android flattens it away and the ref then resolves to
        an ancestor. The coach mark measured that ancestor and spotlit the whole
        category group, starting at its header. The pantry row already had this;
        this one did not, which is exactly why only this screen stayed wrong. */
     <Animated.View
-      ref={rowRef}
+      ref={setView}
       collapsable={false}
       /* Only a row that has just mounted plays this, which is exactly the new
          one — every other row is already on screen and re-renders in place. */
@@ -1198,7 +1227,7 @@ function SwipeableItemRow({
               entirely would make the count in the header unexplainable. */}
           <Pressable
             style={styles.grow}
-            onPress={guard(onEdit)}
+            onPress={guard(() => onEdit(it))}
             accessibilityRole="button"
             accessibilityLabel={[
               it.name,
@@ -1211,7 +1240,7 @@ function SwipeableItemRow({
                nor a switch can do. This puts it in the actions menu instead;
                the item sheet has a button for it as well. */
             accessibilityActions={[{ name: "delete", label: t("listDetail.removeItem") }]}
-            onAccessibilityAction={onDelete}
+            onAccessibilityAction={() => onDelete(it)}
           >
             <View style={styles.nameRow}>
               {/*
@@ -1273,7 +1302,7 @@ function SwipeableItemRow({
             <ClaimChip
               claimedByName={claimedByName}
               mine={claimMine}
-              onPress={onToggleClaim}
+              onPress={() => onToggleClaim(it)}
             />
           )}
 
@@ -1305,7 +1334,7 @@ function SwipeableItemRow({
           {/* Same destination as the row, so one stop for a screen reader and
               not two — the price is already in the row's label. */}
           <Pressable
-            onPress={guard(onEdit)}
+            onPress={guard(() => onEdit(it))}
             hitSlop={12}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -1327,11 +1356,9 @@ function SwipeableItemRow({
         pointerEvents="box-none"
       >
         <Pressable
-          onPress={() => {
-            tx.value = withSpring(0, SPRING.settle);
-            openRef.current = false;
-            onDelete();
-          }}
+          // No spring back first: the row is about to be removed, and nothing
+          // may still be moving on it when it is.
+          onPress={() => onDelete(it)}
           style={[styles.deleteAction, { backgroundColor: colors.crit }]}
         >
           <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
@@ -1340,7 +1367,7 @@ function SwipeableItemRow({
       </Animated.View>
     </Animated.View>
   );
-}
+}, sameRow);
 
 /**
  * "Most of this basket is light" — the live read on the open list.
@@ -1384,9 +1411,7 @@ function BasketEcoStrip({ items }: { items: Item[] }) {
         <Pressable
           onPress={() => {
             haptics.tick();
-            LayoutAnimation.configureNext(
-              LayoutAnimation.Presets.easeInEaseOut,
-            );
+            settleLayout();
             setExplained((v) => !v);
           }}
           hitSlop={10}

@@ -6,8 +6,6 @@ import { goBack } from '@/lib/navigate';
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  LayoutAnimation,
-  Pressable,
   SectionList,
   StyleSheet,
   Text,
@@ -24,6 +22,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { EcoBar } from "@/components/eco-bar";
@@ -43,6 +42,7 @@ import { CARBON_COLORS, heavyHitters } from "@/lib/eco";
 import { haptics } from "@/lib/haptics";
 import { ecoScoreFor } from "@/lib/item-carbon";
 import { hasStopped } from "@/lib/pantry-intel";
+import { settleLayout } from "@/lib/settle-layout";
 import {
   cachedSwaps,
   fetchSwaps,
@@ -294,7 +294,7 @@ export default function ClimateScreen() {
     haptics.tick();
     // The accordion, and the "close the other one" rule, in one line: setting a
     // new name closes whatever was open because only one can be the open one.
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     const next = openName === name ? null : name;
     setOpenName(next);
     // An 'error' is not an answer, so reopening the row asks again. A cached

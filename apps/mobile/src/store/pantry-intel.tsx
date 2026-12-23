@@ -17,10 +17,12 @@ import { singularKey } from '@/lib/item-plural';
 import { recallItemList } from '@/lib/item-home-list';
 import { reportWriteFailure } from '@/lib/monitoring';
 import { supabase } from '@/lib/supabase';
+import { waitingKeys } from '@/lib/item-dup';
 import { uuidv4 } from '@/lib/uuid';
 import { useAppActive } from '@/lib/use-app-active';
 import {
   applyAlmostOut,
+  applyAnswers,
   applyStopped,
   applyStaple,
   applyStillGood,
@@ -146,6 +148,13 @@ interface PantryIntelContext {
   markAlmostOut: (key: string) => void;
   /** Swipe right: user says it's still good; the model learns to wait longer. */
   markStillGood: (key: string) => void;
+  /**
+   * A whole list of suggestions answered at once: what went on a list, and what
+   * was left unticked. One write for all of them. Calling the two methods above
+   * in a loop would not do it: each starts from the stats as last rendered, so
+   * in a loop every call undoes the one before. See applyAnswers.
+   */
+  answerSuggestions: (answers: { added: readonly string[]; skipped: readonly string[] }) => void;
   /**
    * Mark a staple and/or pin its restock cadence. Pass `cadenceDays: null` to
    * hand the interval back to the learning engine.
@@ -401,7 +410,8 @@ const seededDemoStats = (base: StatMap): StatMap => {
   return next;
 };
 
-const Ctx = createContext<PantryIntelContext | null>(null);
+/** Exported for store/hold-still and nothing else. Read it through the hook. */
+export const PantryIntelCtx = createContext<PantryIntelContext | null>(null);
 
 // ---------------------------------------------------------------------------
 // Provider selector
@@ -502,6 +512,7 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
       // better failure than a crash in a shipped app.
       markAlmostOut: () => {},
       markStillGood: () => {},
+      answerSuggestions: () => {},
       setStaple: () => {},
       setStopped: () => {},
       forgetItem: () => {},
@@ -514,7 +525,7 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
     [purchases],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <PantryIntelCtx.Provider value={value}>{children}</PantryIntelCtx.Provider>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1088,6 +1099,13 @@ function CloudPantryIntelProvider({
         apply(next);
         upsert([key], next);
       },
+      answerSuggestions: (answers) => {
+        const keys = [...answers.added, ...answers.skipped].filter((k) => statsRef.current[k]);
+        if (keys.length === 0) return;
+        const next = applyAnswers(statsRef.current, answers);
+        apply(next);
+        upsert(keys, next);
+      },
       setStaple: (key, patch) => {
         const next = applyStaple(statsRef.current, key, patch);
         apply(next);
@@ -1288,7 +1306,7 @@ function CloudPantryIntelProvider({
     };
   }, [stats, purchases, householdId, apply, applyPurchases, fetchPurchases, scheduleRefetch]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return <PantryIntelCtx.Provider value={value}>{children}</PantryIntelCtx.Provider>;
 }
 
 // ---------------------------------------------------------------------------
@@ -1296,7 +1314,7 @@ function CloudPantryIntelProvider({
 // ---------------------------------------------------------------------------
 
 export function usePantryIntel(): PantryIntelContext {
-  const ctx = useContext(Ctx);
+  const ctx = useContext(PantryIntelCtx);
   if (!ctx) throw new Error('usePantryIntel must be used within PantryIntelProvider');
   return ctx;
 }
@@ -1310,16 +1328,7 @@ export function useVibeDeck(): { deck: DeckCard[]; count: number } {
   const { lists } = useGroceries();
 
   return useMemo(() => {
-    // Only items still waiting to be bought suppress a card. A ticked item is
-    // one you already bought — it stays on the list as a checked row, and
-    // treating that as "queued" would hide it from the deck forever.
-    const excludeKeys = new Set<string>();
-    for (const list of lists) {
-      for (const item of list.items) {
-        if (!item.checked) excludeKeys.add(normalizeKey(item.name));
-      }
-    }
-    const deck = buildDeck(stats, excludeKeys, Date.now());
+    const deck = buildDeck(stats, waitingKeys(lists, stats), Date.now());
     return { deck, count: deck.length };
   }, [stats, lists]);
 }

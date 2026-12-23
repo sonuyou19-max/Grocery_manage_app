@@ -209,8 +209,8 @@ const de = {
   lists: {
     vibeTitle: 'Vorrats-Check',
     vibeReview: {
-      one: '%{count} Artikel prüfen · 10 Sekunden',
-      other: '%{count} Artikel prüfen · 10 Sekunden',
+      one: '%{count} Artikel prüfen',
+      other: '%{count} Artikel prüfen',
     },
     vibeListedTitle: 'Schon erledigt 🧺',
     vibeLearningTitle: 'Ich lerne noch deinen Rhythmus',
@@ -597,7 +597,7 @@ const de = {
       ecoTitle: 'Sieh deine Wirkung sinken',
       ecoBody: 'Dein Klimawert, Woche für Woche – damit du siehst, ob sich dein Einkauf wirklich ändert.',
       vibeTitle: 'Schluss mit „Was ist eigentlich alle?“',
-      vibeBody: 'Zehn Sekunden wischen, und die Liste dieser Woche baut sich aus dem, was wirklich zur Neige geht.',
+      vibeBody: 'Einmal kurz durchwischen, und die Liste dieser Woche baut sich aus dem, was wirklich zur Neige geht.',
       pantryMixTitle: 'Der ganze Warenkorb auf einen Blick',
       pantryMixBody: 'Obst und Gemüse, Eiweiß, Kohlenhydrate – wie dein Haushalt wirklich isst, nicht nur was du gekauft hast.',
       staplesTitle: 'Schluss mit derselben Liste von vorn',
@@ -877,7 +877,11 @@ const de = {
   weekly: {
     title: 'Liste für diese Woche',
     subtitle:
-      'Vermutlich bald leer, basierend darauf, wie schnell du sie verbrauchst. Hake ab, was du nicht brauchst.',
+      'Vermutlich bald leer. Entferne den Haken bei allem, was du nicht brauchst, dann fragt Korb mindestens eine Woche nicht mehr danach.',
+    lapsed: 'Länger nicht gekauft',
+    tickAll: 'Alle auswählen',
+    untickAll: 'Alle abwählen',
+    nothing: 'Diese Woche nichts',
     recapThisWeek: 'Diese Woche',
     recapWriting: 'Dein Rückblick wird geschrieben…',
     recapEmpty:
@@ -905,7 +909,7 @@ const de = {
       'Teile einen Haushalt und deine Listen aktualisieren sich live auf jedem Handy. Wer die Milch nimmt, sehen alle.',
     vibeTitle: 'Vorrats-Check',
     vibeBody:
-      'Korb lernt, wie schnell dir Dinge ausgehen, und gibt dir 10 Sekunden zum Durchwischen, um nachzukaufen — bevor du überrascht wirst.',
+      'Korb lernt, wie schnell dir Dinge ausgehen, und lässt dich mit einem Wisch nachkaufen — bevor du überrascht wirst.',
     insightsTitle: 'Einblicke, die dich verstehen',
     insightsBody:
       'Sieh die Balance deines Korbs, deine Basics und einen warmen Wochenrückblick, wie du wirklich einkaufst.',
@@ -924,7 +928,7 @@ const de = {
   vibeCheck: {
     left: 'noch %{count}',
     allSet: 'Alles erledigt.',
-    allSetSub: 'Schön — das hat zehn Sekunden gedauert.',
+    allSetSub: 'Das war alles, was Korb wissen wollte.',
     emptyTitle: 'Nichts zu prüfen',
     emptySub: 'Dein Vorrat sieht gut gefüllt aus.',
   },

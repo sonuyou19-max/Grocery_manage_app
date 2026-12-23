@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ItemCategory } from '@korb/shared';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type RefObject } from 'react';
 import {
   Alert,
-  LayoutAnimation,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -17,6 +15,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 
 import { EmptyState } from '@/components/empty-state';
@@ -24,6 +23,7 @@ import { ItemEmoji } from '@/components/item-emoji';
 import { ListPickerSheet } from '@/components/list-picker-sheet';
 import { PantryTeaser } from '@/components/pantry-teaser';
 import { CoachMark } from '@/components/coach-mark';
+import { Pressable } from '@/components/pressable';
 import { PurchaseLedger } from '@/components/purchase-ledger';
 import { Screen } from '@/components/screen';
 import { PurchaseSheet } from '@/components/purchase-sheet';
@@ -36,8 +36,8 @@ import { useToast } from '@/components/toast';
 import { categorizeSync } from '@/lib/categorize';
 import { coachMarkDue, useCoachMark } from '@/lib/coach-marks';
 import { haptics } from '@/lib/haptics';
-import { cascade, depart } from '@/lib/cascade';
-import { rubberBand, springTo } from '@/lib/motion';
+import { cascade } from '@/lib/cascade';
+import { DURATION, rubberBand, springTo } from '@/lib/motion';
 import { usePlusGate } from '@/lib/plus-gate';
 import {
   dueAt,
@@ -54,9 +54,12 @@ import {
   type ItemStat,
   type StockTone,
 } from '@/lib/pantry-intel';
+import { Growing, sameRow, useEvent } from '@/lib/row';
+import { settleLayout } from '@/lib/settle-layout';
 import { useHomeListAdd } from '@/lib/use-home-list-add';
 import { useAuth } from '@/store/auth';
 import { useGroceries } from '@/store/groceries';
+import { HoldStill } from '@/store/hold-still';
 import { useT } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
 import { radii, spacing, type, useTheme } from '@/theme';
@@ -96,7 +99,11 @@ type Shelf = 'low' | 'stock' | 'rest';
 export default function PantryScreen() {
   const { user } = useAuth();
   if (!user) return <PantryTeaser />;
-  return <SignedInPantry />;
+  return (
+    <HoldStill>
+      <SignedInPantry />
+    </HoldStill>
+  );
 }
 
 function SignedInPantry() {
@@ -135,7 +142,9 @@ function SignedInPantry() {
   >(null);
   /** The staple sheet is mounted exactly while `stapleKey` is set. */
 
-  const now = Date.now();
+  // To the minute. Every row is handed this, and a clock that has moved on by
+  // three milliseconds would be a reason for all of them to draw again.
+  const now = Math.floor(Date.now() / 60_000) * 60_000;
   // Stopped items are split off before anything else: every count, section and
   // prediction on this screen is about what Korb is actively tracking.
   const { items, stopped } = useMemo(() => {
@@ -264,7 +273,7 @@ function SignedInPantry() {
   };
 
   const onWake = (item: ItemStat) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     setStopped(item.key, false);
     haptics.success();
     showToast(t('stopped.toastResumed', { item: item.display }));
@@ -332,9 +341,19 @@ function SignedInPantry() {
     coachRef,
   );
 
+  // The same functions every render, so a row redraws when ITS item changes and
+  // not when any of the other eighty does. See lib/row.
+  const onRowStillGood = useEvent(onStillGood);
+  const onRowAdd = useEvent(onAddToList);
+  const onRowOpen = useEvent((item: ItemStat) => {
+    haptics.tick();
+    setStapleKey(item.key);
+  });
+
   const renderRows = (rows: ItemStat[]) => (
     <View style={styles.rowStack}>
-      {rows.map((item, i) => (
+      <Growing items={rows}>
+        {(item, i) => (
         /*
          * The cascade goes on a wrapper, not on the row.
          *
@@ -349,24 +368,15 @@ function SignedInPantry() {
          * expanding should cascade from its own top, not continue a count from
          * whatever was above it.
          *
-         * `depart` is why a swipe no longer flickers: swiping right takes the
-         * row out of Running low, and without it the row vanished and the next
-         * one jumped into its place on the same frame.
-         *
-         * There is deliberately no `layout` here, and that is a retraction. A
-         * LinearTransition went on alongside it to close the gap smoothly, and
-         * on a real pantry it left the list visibly broken: a row that MOVED
-         * rather than left — same key, new index, so React re-parents it and the
-         * exit never runs — came to rest overlapping its neighbour above, with a
-         * hole where it used to be. Reported with a screenshot of exactly that.
-         *
-         * The gap this stack uses is a flex `gap`, which a layout animation does
-         * not account for when it interpolates a child's position, so every
-         * reorder accumulates the error. Since a still-good swipe now REMOVES
-         * the row from this section rather than re-sorting it within it, the
-         * departure is the case that matters and `depart` covers it alone.
+         * There is deliberately no `exiting` and no `layout`. Both were here, and
+         * both are retractions. The `layout` left rows overlapping with a hole
+         * where one used to be; the `exiting` kept a swiped row alive on the
+         * native side while the rows around it were being re-sorted, which is a
+         * shape the library is known to crash on, and the app was closing on
+         * exactly that swipe. A row that is leaving now fades itself out FIRST
+         * and is removed once that has finished: see `leaves` below.
          */
-        <Animated.View key={item.key} entering={cascade(i)} exiting={depart()}>
+        <Animated.View key={item.key} entering={cascade(i)}>
         <PantrySwipeRow
           /* Only the first row of the FIRST section carries a coach ref, and
              collapsable={false} inside the row keeps Android from flattening
@@ -376,15 +386,15 @@ function SignedInPantry() {
           now={now}
           queued={queued.has(item.key)}
           colors={colors}
-          onStillGood={() => onStillGood(item)}
-          onAddToList={() => onAddToList(item)}
-          onOpen={() => {
-            haptics.tick();
-            setStapleKey(item.key);
-          }}
+          // Whether "still good" takes it off the shelf it is on.
+          leaves={rows === low && !queued.has(item.key)}
+          onStillGood={onRowStillGood}
+          onAddToList={onRowAdd}
+          onOpen={onRowOpen}
         />
         </Animated.View>
-      ))}
+        )}
+      </Growing>
     </View>
   );
 
@@ -795,11 +805,12 @@ const MAX_TRAVEL = 130;
  * between sections on its own as its status changes. The gesture only engages
  * on a clear horizontal drag and yields to the vertical scroll (failOffsetY).
  */
-function PantrySwipeRow({
+const PantrySwipeRow = memo(function PantrySwipeRow({
   item,
   now,
   queued,
   colors,
+  leaves,
   onStillGood,
   onAddToList,
   onOpen,
@@ -810,15 +821,18 @@ function PantrySwipeRow({
   /** Currently sitting unticked on a shopping list. */
   queued: boolean;
   colors: Colors;
-  onStillGood: () => void;
-  onAddToList: () => void;
-  onOpen: () => void;
+  /** "Still good" would take this row away, so it bows out first. */
+  leaves: boolean;
+  onStillGood: (item: ItemStat) => void;
+  onAddToList: (item: ItemStat) => void;
+  onOpen: (item: ItemStat) => void;
   /** Set on the first row only, so a coach mark can measure where it sits. */
   coachRef?: RefObject<ComponentRef<typeof View> | null>;
 }) {
   const t = useT();
   const tx = useSharedValue(0);
   const armed = useSharedValue(0); // -1/0/1: which side is past threshold (for haptic)
+  const seen = useSharedValue(1); // to 0 as the row leaves the shelf
 
   /*
    * ---------------------------------------------------------------------------
@@ -826,9 +840,9 @@ function PantrySwipeRow({
    * ---------------------------------------------------------------------------
    *
    * This row is the one view in the app that removes ITSELF. A right swipe
-   * stretches the interval, `lifeRemaining` rises past LOW_THRESHOLD, the item
-   * leaves the Low section, and React unmounts it — on the same tick that
-   * `onEnd` has just started a spring on `tx`. A spring running against a view
+   * snoozes the item, it leaves the Low section, and React unmounts it — and it
+   * used to do so on the same tick that `onEnd` had started a spring on `tx`. A
+   * spring running against a view
    * being removed is a use-after-free on the UI thread, and what it looks like
    * from outside is the whole app closing with no red screen and nothing in the
    * log.
@@ -845,8 +859,9 @@ function PantrySwipeRow({
     () => () => {
       cancelAnimation(tx);
       cancelAnimation(armed);
+      cancelAnimation(seen);
     },
-    [tx, armed],
+    [tx, armed, seen],
   );
 
   const pan = Gesture.Pan()
@@ -869,29 +884,24 @@ function PantrySwipeRow({
       armed.value = 0;
 
       /*
-       * The row is put back BEFORE the action is announced, and the order is
-       * the fix rather than a tidy-up.
+       * Everything this row has to animate is OVER before the action is
+       * announced. That order is the fix, not a tidy-up: announcing it is what
+       * lets the JS side take the row away, and nothing may still be moving on
+       * a view that is being removed (see the cleanup above).
        *
-       * Announcing first meant the JS side could unmount this row while the
-       * spring below was still being scheduled against it — see the note on the
-       * cleanup above. Settling first means that by the time anything can
-       * remove the view, its own animation is already over.
-       *
-       * Snapped rather than sprung when an action fired: a row that is leaving
-       * the section has nothing to show a spring TO, and the one case where it
-       * stays — a left swipe, which makes the item queued and therefore still
-       * low — is behind a sheet or a toast on that frame anyway.
-       *
-       * The softness people asked for is NOT here. It is `depart` on the
-       * wrapper, which is the right place for it: what read as a flicker was
-       * the row vanishing and its neighbour jumping up, not this snap. And
-       * this snap is the half that has to stay instant — springing here would
-       * put a running animation back on a view the JS side is about to unmount,
-       * which is the shape of the crash the ordering above exists to prevent.
+       * So a "still good" that takes the row off this shelf fades the row out,
+       * and says so when the fade has finished. Any other action leaves the row
+       * where it is, and it simply goes back.
        */
+      if (fired === 'right' && leaves) {
+        seen.value = withTiming(0, { duration: DURATION.exit }, (finished) => {
+          if (finished) runOnJS(onStillGood)(item);
+        });
+        return;
+      }
       if (fired) {
         tx.value = 0;
-        runOnJS(fired === 'right' ? onStillGood : onAddToList)();
+        runOnJS(fired === 'right' ? onStillGood : onAddToList)(item);
         return;
       }
       // Carries the release velocity, so a flung row leaves the finger at the
@@ -900,6 +910,7 @@ function PantrySwipeRow({
     });
 
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }] }));
+  const rowStyle = useAnimatedStyle(() => ({ opacity: seen.value }));
   const leftStyle = useAnimatedStyle(() => ({
     opacity: interpolate(tx.value, [0, ACTION_THRESHOLD], [0, 1], Extrapolation.CLAMP),
   }));
@@ -930,7 +941,7 @@ function PantrySwipeRow({
     /* collapsable={false} so Android keeps this view in the hierarchy — a
        flattened view has nothing to measure, and the coach mark would spotlight
        a rect of zeroes. Harmless on the rows that carry no ref. */
-    <View ref={coachRef} collapsable={false} style={styles.swipeWrap}>
+    <Animated.View ref={coachRef} collapsable={false} style={[styles.swipeWrap, rowStyle]}>
       {/* Revealed behind the row; only the swiped side fades in. */}
       <Animated.View style={[styles.actionPanel, styles.actionLeft, { backgroundColor: colors.warn }, leftStyle]}>
         <Ionicons name="time-outline" size={20} color="#FFFFFF" />
@@ -946,7 +957,7 @@ function PantrySwipeRow({
           {/* Tap opens restock settings. Nested inside the pan gesture rather
               than wrapping it, so a swipe still wins over a press. */}
           <Pressable
-            onPress={onOpen}
+            onPress={() => onOpen(item)}
             style={styles.body}
             accessibilityRole="button"
             accessibilityLabel={[
@@ -963,7 +974,7 @@ function PantrySwipeRow({
               { name: 'addToList', label: t('pantry.addToList') },
             ]}
             onAccessibilityAction={(e) =>
-              e.nativeEvent.actionName === 'stillGood' ? onStillGood() : onAddToList()
+              e.nativeEvent.actionName === 'stillGood' ? onStillGood(item) : onAddToList(item)
             }
           >
             {/*
@@ -1003,7 +1014,7 @@ function PantrySwipeRow({
             stops being pressable, which is also how the row used to say it.
           */}
           <Pressable
-            onPress={onAddToList}
+            onPress={() => onAddToList(item)}
             disabled={queued}
             accessibilityRole="button"
             accessibilityLabel={`${queued ? t('pantry.onList') : t('pantry.addToList')}, ${item.display}`}
@@ -1021,9 +1032,9 @@ function PantrySwipeRow({
           </Pressable>
         </Animated.View>
       </GestureDetector>
-    </View>
+    </Animated.View>
   );
-}
+}, sameRow);
 
 const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', marginRight: -5 },

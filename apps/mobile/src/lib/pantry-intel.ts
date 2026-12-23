@@ -21,9 +21,6 @@ const DAY = 24 * 60 * 60 * 1000;
 /** When an item reaches this fraction of its lifespan it's flagged as due. */
 const DUE_FRACTION = 0.9;
 
-/** Fun stays fast: the deck is capped so it's always a 10-second ritual. */
-export const DECK_CAP = 10;
-
 /**
  * Sensible restock intervals (days) per category, so a brand-new user gets a
  * useful Vibe Check on day one. Personal history overrides these as it accrues.
@@ -596,31 +593,131 @@ function whenBought(
 }
 
 /**
- * Build the capped, urgency-sorted deck. Items already sitting on an active
- * shopping list are excluded — no point reminding you to buy what's queued.
+ * Something this household has quietly stopped buying.
+ *
+ * ---------------------------------------------------------------------------
+ * Why "due" is not enough
+ * ---------------------------------------------------------------------------
+ *
+ * An item stays due until somebody buys it or answers for it, so everything
+ * ever bought once and never again was due FOREVER: the paprika from one recipe
+ * in spring, still asking every week. Come back to the app after a while and
+ * they were most of what it had to say, in front of the milk.
+ *
+ * ---------------------------------------------------------------------------
+ * Measured from the last SHOP, not from today
+ * ---------------------------------------------------------------------------
+ *
+ * Counting from today would call everything lapsed after a month away, milk
+ * included, on exactly the day a full list is most useful. So the question is
+ * whether you have been shopping since and left it out: three of its own cycles
+ * by the time of your most recent shop, and never less than three weeks.
+ *
+ * A staple, or anything with a rhythm the user set by hand, never lapses. They
+ * said they want it.
+ */
+const LAPSED_CYCLES = 3;
+const LAPSED_MIN_DAYS = 21;
+
+export function lastShopAt(stats: StatMap): number {
+  return Object.values(stats).reduce((at, s) => Math.max(at, s.lastPurchasedAt), 0);
+}
+
+export function hasLapsed(stat: ItemStat, lastShop: number): boolean {
+  if (stat.keepStocked || hasUserCadence(stat)) return false;
+  const quiet = Math.max(LAPSED_MIN_DAYS, LAPSED_CYCLES * effectiveInterval(stat)) * DAY;
+  return lastShop - stat.lastPurchasedAt > quiet;
+}
+
+/** Everything due and not on a list, staples first and then by how overdue. */
+function due(stats: StatMap, excludeKeys: Set<string>, now: number): ItemStat[] {
+  return Object.values(stats)
+    .filter((s) => isDue(s, now) && !excludeKeys.has(s.key))
+    .map((stat) => ({ stat, overdue: now - dueAt(stat) }))
+    .sort((a, b) => {
+      // Running out of something the user explicitly said to always keep is the
+      // failure they asked us to prevent, so it outranks a merely-more-overdue
+      // incidental item.
+      const staple = Number(b.stat.keepStocked ?? false) - Number(a.stat.keepStocked ?? false);
+      return staple !== 0 ? staple : b.overdue - a.overdue;
+    })
+    .map(({ stat }) => stat);
+}
+
+const toCard = (stat: ItemStat): DeckCard => ({
+  key: stat.key,
+  display: stat.display,
+  category: stat.category,
+  lastPurchasedAt: stat.lastPurchasedAt,
+  keepStocked: stat.keepStocked ?? false,
+});
+
+/**
+ * What to ask about: ALL of it, most pressing first.
+ *
+ * Items already waiting on a list are excluded, there being nothing left to
+ * decide about them (`excludeKeys`: see waitingKeys in lib/item-dup).
+ *
+ * This was cut off at ten, to keep it a ten-second ritual. The cut was
+ * invisible: nothing said there were more, so you added ten things, the next
+ * ten slid into their place, and it read as the app losing what you had just
+ * done — reported as "I added the items it predicted, then it again shows 10+
+ * items. If there are more, it should appear in one long list". So it is one
+ * list, and it says how long it is.
  */
 export function buildDeck(stats: StatMap, excludeKeys: Set<string>, now: number): DeckCard[] {
-  return (
-    Object.values(stats)
-      .filter((s) => isDue(s, now) && !excludeKeys.has(s.key))
-      .map((s) => ({ stat: s, overdue: now - dueAt(s) }))
-      // Staples first, then by how overdue. Running out of something the user
-      // explicitly said to always keep is the failure they asked us to prevent,
-      // so it outranks a merely-more-overdue incidental item — and the deck is
-      // capped, so without this a staple can be pushed off the end entirely.
-      .sort((a, b) => {
-        const staple = Number(b.stat.keepStocked ?? false) - Number(a.stat.keepStocked ?? false);
-        return staple !== 0 ? staple : b.overdue - a.overdue;
-      })
-      .slice(0, DECK_CAP)
-      .map(({ stat }) => ({
-        key: stat.key,
-        display: stat.display,
-        category: stat.category,
-        lastPurchasedAt: stat.lastPurchasedAt,
-        keepStocked: stat.keepStocked ?? false,
-      }))
-  );
+  const lastShop = lastShopAt(stats);
+  return due(stats, excludeKeys, now)
+    .filter((s) => !hasLapsed(s, lastShop))
+    .map(toCard);
+}
+
+/** The due items left out of the deck because they have lapsed. */
+export function buildLapsed(stats: StatMap, excludeKeys: Set<string>, now: number): DeckCard[] {
+  const lastShop = lastShopAt(stats);
+  return due(stats, excludeKeys, now)
+    .filter((s) => hasLapsed(s, lastShop))
+    .map(toCard);
+}
+
+/**
+ * One answer for a whole list of suggestions.
+ *
+ * Pressing Add answers EVERY row, not only the ticked ones: leaving one
+ * unticked is saying no to it, and until now that went unrecorded, so it was
+ * back on the list the moment the sheet closed.
+ *
+ *   added     on a shopping list now. Paused for two days, the same as a swipe
+ *             to a list, so taking it off again is not an instant reminder.
+ *   skipped   not this week: a week, or longer for something slow. Lapsed
+ *             things get a month, having already been left out for a while.
+ *
+ * Teaches nothing about the rate, for the reason given on stillGoodDays: only
+ * purchases do that. One map in and one map out, so a list of forty is a single
+ * write rather than forty that overwrite each other.
+ */
+const ADDED_PAUSE_DAYS = 2;
+const SKIP_MIN_DAYS = 7;
+const SKIP_LAPSED_DAYS = 30;
+
+export function applyAnswers(
+  stats: StatMap,
+  answers: { added: readonly string[]; skipped: readonly string[] },
+  now: number = Date.now(),
+): StatMap {
+  const lastShop = lastShopAt(stats);
+  const next = { ...stats };
+  const pause = (key: string, days: number) => {
+    const s = next[key];
+    if (s) next[key] = { ...s, snoozeUntil: now + days * DAY };
+  };
+  for (const key of answers.added) pause(key, ADDED_PAUSE_DAYS);
+  for (const key of answers.skipped) {
+    const s = stats[key];
+    if (!s) continue;
+    pause(key, hasLapsed(s, lastShop) ? SKIP_LAPSED_DAYS : Math.max(SKIP_MIN_DAYS, stillGoodDays(s)));
+  }
+  return next;
 }
 
 /**

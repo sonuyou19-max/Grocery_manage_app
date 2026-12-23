@@ -2,19 +2,22 @@ import { asUnit, type ItemCategory, type ParsedItem } from '@korb/shared';
 
 import { recallItemDetails } from '@/lib/item-memory';
 import { unitFor } from '@/lib/item-unit';
-import { buildDeck, type StatMap } from '@/lib/pantry-intel';
+import { buildDeck, buildLapsed, type DeckCard, type StatMap } from '@/lib/pantry-intel';
 
 /**
- * "Build my weekly list" suggestions: the pantry items predicted to be running
- * low (buildDeck — due, urgency-sorted, and already excluding anything on a
- * list), enriched with each item's remembered usual quantity/unit/store (#3).
- * Pure composition of existing intelligence — no new data.
+ * "Build my weekly list" suggestions: every pantry item predicted to be running
+ * low (buildDeck: due, most pressing first, and already excluding anything on a
+ * list), then the ones this household has stopped buying (buildLapsed). Pure
+ * composition of existing intelligence — no new data.
  */
 
 export interface WeeklySuggestion {
   key: string;
   display: string;
   category: ItemCategory;
+  lastPurchasedAt: number;
+  /** Due, but not bought in a while. Offered at the end, and not ticked. */
+  lapsed: boolean;
   quantity: number | null;
   unit: ParsedItem['unit'];
   store: string | null;
@@ -25,12 +28,14 @@ export function buildWeeklySuggestions(
   excludeKeys: Set<string>,
   now: number,
 ): WeeklySuggestion[] {
-  return buildDeck(stats, excludeKeys, now).map((c) => {
+  const suggest = (c: DeckCard, lapsed: boolean): WeeklySuggestion => {
     const usual = recallItemDetails(c.display);
     return {
       key: c.key,
       display: c.display,
       category: c.category,
+      lastPurchasedAt: c.lastPurchasedAt,
+      lapsed,
       // No quantity and no store. A suggestion is a reminder that you are due
       // something, not a claim about how much of it you buy or where — and both
       // used to arrive prefilled from the last purchase.
@@ -41,5 +46,9 @@ export function buildWeeklySuggestions(
       unit: asUnit(usual?.unit) ?? unitFor(c.display, c.category),
       store: null,
     };
-  });
+  };
+  return [
+    ...buildDeck(stats, excludeKeys, now).map((c) => suggest(c, false)),
+    ...buildLapsed(stats, excludeKeys, now).map((c) => suggest(c, true)),
+  ];
 }

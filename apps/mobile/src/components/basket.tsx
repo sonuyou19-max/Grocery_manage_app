@@ -3,15 +3,13 @@ import { useEffect, type PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
-  FadeOut,
   interpolate,
-  LinearTransition,
-  ReduceMotion,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
   withSpring,
+  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -49,6 +47,18 @@ import { DURATION, SPRING } from '@/lib/motion';
  * rest on the price.
  *
  * Under Reduce Motion everything is simply already in the basket.
+ *
+ * ---------------------------------------------------------------------------
+ * And why no `layout` or `exiting`
+ * ---------------------------------------------------------------------------
+ *
+ * Both were here for the shuffle, and both are Reanimated LAYOUT animations:
+ * the library keeps a removed view alive on the native side until it has
+ * finished with it, while React believes it is gone. These baskets sit on Home,
+ * so that was happening behind the Pantry and the Vibe Check on every single
+ * add, on a screen nobody could see — and the app was closing on exactly those
+ * two actions. The shuffle is an ordinary shared value now and a glyph that
+ * leaves just leaves. check-motion keeps it that way.
  *
  * ---------------------------------------------------------------------------
  * And it is silent
@@ -138,6 +148,8 @@ function Falling({
 }) {
   const reduced = useReducedMotion();
   const fall = useSharedValue(reduced ? 1 : 0);
+  // When one arrives the rest shuffle along to make room for it.
+  const x = useSharedValue(rest.x);
   const lift = 5 + (jitter(rest.item.key, 4) + 1) * 5;
 
   useEffect(() => {
@@ -147,24 +159,23 @@ function Falling({
     return () => cancelAnimation(fall);
   }, [fall, order, reduced]);
 
+  useEffect(() => {
+    x.value = reduced ? rest.x : withTiming(rest.x, { duration: DURATION.settle });
+    return () => cancelAnimation(x);
+  }, [x, rest.x, reduced]);
+
   const style = useAnimatedStyle(() => ({
     opacity: interpolate(fall.value, [0, 0.25], [0, 1], 'clamp'),
     transform: [
+      { translateX: x.value },
       { translateY: (fall.value - 1) * size * 3 - (hop ? hop.value * lift : 0) },
       { rotate: `${rest.turn + (1 - fall.value) * (rest.turn < 0 ? 70 : -70)}deg` },
     ],
   }));
 
   return (
-    <Animated.View
-      // When one arrives the rest shuffle along to make room for it.
-      layout={LinearTransition.duration(DURATION.settle).reduceMotion(ReduceMotion.System)}
-      exiting={FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.System)}
-      style={[styles.glyph, { left: rest.x, bottom: rest.y }]}
-    >
-      <Animated.View style={style}>
-        <ItemEmoji name={rest.item.name} category={rest.item.category} size={size} />
-      </Animated.View>
+    <Animated.View style={[styles.glyph, { bottom: rest.y }, style]}>
+      <ItemEmoji name={rest.item.name} category={rest.item.category} size={size} />
     </Animated.View>
   );
 }
@@ -278,7 +289,7 @@ export function Basket({
 }
 
 const styles = StyleSheet.create({
-  glyph: { position: 'absolute' },
+  glyph: { position: 'absolute', left: 0 },
   rim: { height: RIM_H, borderRadius: RIM_H / 2, zIndex: 1 },
   body: {
     flexGrow: 1,

@@ -1,16 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import {
-  LayoutAnimation,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { Pressable } from '@/components/pressable';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { euros } from '@/lib/money';
+import { settleLayout } from '@/lib/settle-layout';
 import { supermarketLabel } from '@/lib/supermarkets';
 import { useGroceries, type Item } from '@/store/groceries';
 import { spacing, type, useTheme } from '@/theme';
@@ -70,7 +66,7 @@ export function StoreGroups() {
   if (groups.length === 0) return null;
 
   const toggleExpanded = (store: string) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    settleLayout();
     setExpanded((prev) => (prev === store ? null : store));
   };
 

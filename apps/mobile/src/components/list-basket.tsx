@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -11,6 +11,7 @@ import Animated, {
 
 import { Basket } from '@/components/basket';
 import { PressScale } from '@/components/press-scale';
+import { Pressable } from '@/components/pressable';
 import { PriceTag } from '@/components/price-tag';
 import { cascade } from '@/lib/cascade';
 import { haptics } from '@/lib/haptics';
@@ -39,7 +40,7 @@ import { radii, spacing, type, useTheme } from '@/theme';
  * the card's own target is an invisible sibling BEHIND the content, with the
  * whole sentence as its label, and the button is a separate stop after it.
  */
-export function ListBasket({
+export const ListBasket = memo(function ListBasket({
   list,
   width,
   hero = false,
@@ -156,7 +157,7 @@ export function ListBasket({
       </Animated.View>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   fill: { flexGrow: 1 },

@@ -2,9 +2,10 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 
 import { GlassView } from "@/components/glass";
+import { Pressable } from "@/components/pressable";
 import { Sheet, useSheetDismiss } from "@/components/sheet";
 import { TextPromptModal } from "@/components/text-prompt-modal";
 import { haptics } from "@/lib/haptics";

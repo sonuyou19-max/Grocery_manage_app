@@ -15,7 +15,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,6 +23,7 @@ import {
 
 import { PrimaryButton } from '@/components/form';
 import { PressScale } from '@/components/press-scale';
+import { Pressable } from '@/components/pressable';
 import { ScanOverlay } from '@/components/scan-overlay';
 import { Safe } from '@/components/safe';
 import { ScreenNoticeView, useScreenNotice } from '@/components/screen-notice';

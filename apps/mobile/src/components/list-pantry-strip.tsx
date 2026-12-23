@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ItemEmoji } from '@/components/item-emoji';
+import { Pressable } from '@/components/pressable';
 import { recallItemList } from '@/lib/item-home-list';
 import { isDue, normalizeKey, type ItemStat } from '@/lib/pantry-intel';
 import { purchaseCounts, usualBuys } from '@/lib/usual-buys';

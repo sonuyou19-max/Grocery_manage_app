@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { Pressable } from '@/components/pressable';
 import { useToast } from '@/components/toast';
 import { haptics } from '@/lib/haptics';
 import { useHousehold } from '@/store/household';
@@ -102,7 +103,7 @@ export function HouseholdNudge() {
   };
 
   return (
-    <Pressable
+    <Pressable dim={false}
       onPress={() => void fix()}
       disabled={busy}
       accessibilityRole="button"

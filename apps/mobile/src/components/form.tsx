@@ -1,6 +1,5 @@
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -8,6 +7,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
+import { Pressable } from '@/components/pressable';
 import { radii, spacing, type, useTheme } from '@/theme';
 
 export function FormField({

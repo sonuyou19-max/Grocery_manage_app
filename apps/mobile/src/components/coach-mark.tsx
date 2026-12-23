@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   BackHandler,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -17,6 +16,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useCoachMarkPortal } from '@/components/coach-mark-host';
+import { Pressable } from '@/components/pressable';
 import type { TargetRect } from '@/lib/coach-marks';
 import { useT } from '@/store/locale';
 import { DURATION, EASE } from '@/lib/motion';
@@ -169,7 +169,7 @@ export function CoachMarkOverlay({ content }: { content: CoachMarkContent }) {
         <Animated.View style={[StyleSheet.absoluteFill, enterStyle]}>
           {/* Tapping anywhere dismisses, including the hole: the target is
               inert here anyway, so a dead zone would just read as a freeze. */}
-          <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss}>
+          <Pressable dim={false} style={StyleSheet.absoluteFill} onPress={onDismiss}>
             <View style={styles.scrimGroup} pointerEvents="none">
               <View style={[styles.op, { top: 0, height: Math.max(hy, 0), left: 0, right: 0 }]} />
               <View style={[styles.op, { top: hy + hh, bottom: 0, left: 0, right: 0 }]} />

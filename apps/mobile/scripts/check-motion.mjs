@@ -420,6 +420,37 @@ if (faded.length) {
 }
 
 /* ------------------------------------------------------------------------- */
+/* Lists that reorder or lose rows do not animate the views doing it.         */
+/* ------------------------------------------------------------------------- */
+{
+  /*
+   * `layout` and `exiting` keep a native view alive, and moving, after React
+   * has finished with it. The app was reported to close by itself on exactly
+   * the two actions that did that to a row or to the pictures in a basket, so
+   * neither belongs in anything whose contents come and go while you use it.
+   */
+  const risky = [];
+  for (const rel of [
+    'components/basket.tsx',
+    'components/list-basket.tsx',
+    'components/weekly-list-sheet.tsx',
+    'app/(tabs)/pantry.tsx',
+    'app/(tabs)/index.tsx',
+    'app/shop/[id].tsx',
+    'app/vibe-check.tsx',
+  ]) {
+    const text = stripComments(readFileSync(join(APP, rel), 'utf8'));
+    if (/\b(?:LinearTransition|Layout(?:Animation)?Config|itemLayoutAnimation)\b|\b(?:exiting|layout)=\{/.test(text)) {
+      risky.push(rel);
+    }
+  }
+  check('nothing animates a view on its way out of a live list', risky, []);
+  // The deck's one card is reused, never rebuilt mid-throw. See settle() there.
+  const vibe = stripComments(readFileSync(join(APP, 'app', 'vibe-check.tsx'), 'utf8'));
+  check('the Vibe Check card is not remounted per item', /<Animated\.View[^>]*key=\{top\.key\}/.test(vibe), false);
+}
+
+/* ------------------------------------------------------------------------- */
 /* The create menu's dim, which is the one scrim that cannot live in Sheet.   */
 /* ------------------------------------------------------------------------- */
 {

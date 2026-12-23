@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -9,6 +9,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GlassView } from '@/components/glass';
+import { Pressable } from '@/components/pressable';
 import { DURATION } from '@/lib/motion';
 import { radii, spacing, type, useTheme } from '@/theme';
 
@@ -122,7 +123,7 @@ export function ScreenNoticeView({
       pointerEvents="box-none"
       accessibilityLiveRegion="assertive"
     >
-      <Pressable onPress={dismiss} accessibilityRole="button">
+      <Pressable dim={false} onPress={dismiss} accessibilityRole="button">
         <GlassView over="content" radius={radii.lg} style={styles.pill}>
           <Text style={[type.sub, { color: colors.ink }]}>{message}</Text>
         </GlassView>

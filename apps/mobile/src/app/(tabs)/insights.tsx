@@ -1,13 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  LayoutAnimation,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { LayoutAnimation, StyleSheet, Text, View } from "react-native";
 
 import type { ItemCategory } from "@korb/shared";
 
@@ -16,6 +10,7 @@ import { BalanceBar } from "@/components/balance-bar";
 import { BalanceDonut } from "@/components/balance-donut";
 import { Card } from "@/components/card";
 import { EcoBar } from "@/components/eco-bar";
+import { Pressable } from "@/components/pressable";
 import {
   RangePicker,
   withinRange,
@@ -62,6 +57,7 @@ import {
   weekStartOf,
   type PriceMove,
 } from "@/lib/purchase-log";
+import { settleLayout } from "@/lib/settle-layout";
 import { supermarketLabel } from "@/lib/supermarkets";
 import { useLastPresent } from "@/lib/motion";
 import { usePlusGate } from "@/lib/plus-gate";
@@ -70,6 +66,7 @@ import { useReceipts } from "@/lib/use-receipts";
 import { useAuth } from "@/store/auth";
 import { useEntitlement } from "@/store/entitlement";
 import { useGroceries } from "@/store/groceries";
+import { HoldStill } from "@/store/hold-still";
 import { useLocale, useT } from "@/store/locale";
 import { usePantryIntel } from "@/store/pantry-intel";
 import { radii, spacing, type, useTheme } from "@/theme";
@@ -145,7 +142,11 @@ type Topic = "money" | "food" | "climate";
 export default function InsightsScreen() {
   const { user } = useAuth();
   if (!user) return <InsightsTeaser />;
-  return <SignedInInsights />;
+  return (
+    <HoldStill>
+      <SignedInInsights />
+    </HoldStill>
+  );
 }
 
 function SignedInInsights() {
@@ -1384,9 +1385,7 @@ function EcoCard({
         <Pressable
           onPress={() => {
             haptics.tick();
-            LayoutAnimation.configureNext(
-              LayoutAnimation.Presets.easeInEaseOut,
-            );
+            settleLayout();
             setExplained((v) => !v);
           }}
           hitSlop={10}

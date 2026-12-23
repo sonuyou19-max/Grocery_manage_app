@@ -35,7 +35,7 @@ more “I thought we had eggs.”
 WHY YOU’LL LIKE IT
 • Quick add in plain language — Korb categorises everything automatically
 • Shared households — one list, everyone in sync, in real time
-• Running low, handled — a 10-second swipe to top up your staples
+• Running low, handled — a quick swipe to top up your staples
 • Insights — your basket balance, your staples, and a friendly weekly recap
 • Beautiful, fast, and calm — built to get you in and out
 

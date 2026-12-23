@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -27,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UNITS } from '@korb/shared';
 
 import { Frosted } from '@/components/frosted';
+import { Pressable } from '@/components/pressable';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { supermarketLabel } from '@/lib/supermarkets';
 import { TextPromptModal } from '@/components/text-prompt-modal';

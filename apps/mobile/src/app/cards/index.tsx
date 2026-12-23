@@ -6,7 +6,6 @@ import { useState } from "react";
 import {
   Alert,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -19,6 +18,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
 } from "react-native-reanimated";
+import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { Sheet } from "@/components/sheet";

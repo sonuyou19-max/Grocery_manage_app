@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -18,6 +17,7 @@ import { Basket, type BasketItem } from '@/components/basket';
 import { ItemEmoji } from '@/components/item-emoji';
 import { MemberAvatars } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { PriceTag } from '@/components/price-tag';
 import { StockJar } from '@/components/stock-jar';
 import { haptics } from '@/lib/haptics';

@@ -143,3 +143,41 @@ export function dedupeByName<T>(items: readonly T[], nameOf: (item: T) => string
     return true;
   });
 }
+
+/**
+ * The pantry items with nothing left to decide about them, because they are
+ * already waiting on a list.
+ *
+ * ---------------------------------------------------------------------------
+ * Matched the way adding matches, or the suggestion never goes away
+ * ---------------------------------------------------------------------------
+ *
+ * This compared exact names, while adding an item uses `findEquivalent` above.
+ * So with "Carrot" on the list and "Carrots" in the pantry, the suggestion
+ * showed, Add found the carrot already there and rightly did nothing — and the
+ * suggestion was still showing afterwards, every time, however often you added
+ * it.
+ *
+ * Only UNTICKED rows count. A ticked one has been bought, which is how it got
+ * into the pantry in the first place, and treating it as waiting would drop it
+ * from every suggestion from then on.
+ *
+ * One function for the three places that ask (Home, the Vibe Check, and the
+ * count on Home), which had a copy each.
+ */
+export function waitingKeys(
+  lists: readonly { items: readonly { name: string; checked: boolean }[] }[],
+  stats: Readonly<Record<string, { key: string; display: string }>>,
+): Set<string> {
+  const exact = new Set<string>();
+  const either = new Set<string>();
+  for (const list of lists) {
+    for (const item of list.items) {
+      if (item.checked) continue;
+      exact.add(normalizeKey(item.name));
+      either.add(singularKey(item.name));
+    }
+  }
+  for (const s of Object.values(stats)) if (either.has(singularKey(s.display))) exact.add(s.key);
+  return exact;
+}

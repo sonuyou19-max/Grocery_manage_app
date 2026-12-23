@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Alert, Linking, Pressable, Share, StyleSheet } from "react-native";
+import { Alert, Linking, Share, StyleSheet } from "react-native";
 
+import { Pressable } from "@/components/pressable";
 import { haptics } from "@/lib/haptics";
 import { useAuth } from "@/store/auth";
 import { useHousehold } from "@/store/household";

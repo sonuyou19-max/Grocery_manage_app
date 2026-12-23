@@ -5,8 +5,7 @@
  * due date, the Vibe Check deck, the pantry bar and the weekly list builder. A
  * wrong precedence there is invisible in the UI but silently ignores what the
  * user explicitly told us, which is the one thing a "set your own cadence"
- * feature must never do. The deck cap makes ordering matter too — a staple
- * pushed past the cap disappears entirely.
+ * feature must never do.
  *
  * Run with `pnpm --filter mobile check:pantry-intel`.
  */
@@ -124,12 +123,12 @@ const both = mod.applyStaple({ milk: stat({ keepStocked: true, cadenceDays: 7 })
 check('patch leaves the untouched field alone', both.milk.cadenceDays, 7);
 check('unknown key is a no-op', mod.applyStaple(base, 'nope', { keepStocked: true }), base);
 
-/* ------------------------------------------------- deck ordering + the cap */
+/* ------------------------------------------------- the deck: order, and ALL of it */
 
 // Staples outrank more-overdue incidentals.
 const deck = mod.buildDeck(
   {
-    incidental: stat({ key: 'incidental', display: 'Incidental', lastPurchasedAt: now - 100 * DAY }),
+    incidental: stat({ key: 'incidental', display: 'Incidental', lastPurchasedAt: now - 20 * DAY }),
     staple: stat({ key: 'staple', display: 'Staple', keepStocked: true, lastPurchasedAt: now - 8 * DAY }),
   },
   new Set(),
@@ -139,17 +138,17 @@ check('staple sorts ahead of a more-overdue item', deck.map((c) => c.key), ['sta
 check('deck exposes keepStocked', deck[0].keepStocked, true);
 check('non-staple reports keepStocked false', deck[1].keepStocked, false);
 
-// The cap is why ordering matters: with more due items than DECK_CAP, a staple
-// must still make the cut.
+// Nothing is cut off. The deck stopped at ten without saying so, and adding
+// those ten brought up the next ten: "I added the items it predicted, then it
+// again shows 10+ items".
 const many = {};
-for (let i = 0; i < mod.DECK_CAP + 5; i += 1) {
-  many[`old${i}`] = stat({ key: `old${i}`, display: `Old ${i}`, lastPurchasedAt: now - (200 + i) * DAY });
+for (let i = 0; i < 43; i += 1) {
+  many[`old${i}`] = stat({ key: `old${i}`, display: `Old ${i}`, lastPurchasedAt: now - (20 + i / 10) * DAY });
 }
 many.staple = stat({ key: 'staple', display: 'Staple', keepStocked: true, lastPurchasedAt: now - 8 * DAY });
-const capped = mod.buildDeck(many, new Set(), now);
-check('deck respects the cap', capped.length, mod.DECK_CAP);
-check('a staple survives the cap', capped.some((c) => c.key === 'staple'), true);
-check('the staple is first', capped[0].key, 'staple');
+const all = mod.buildDeck(many, new Set(), now);
+check('every due item is in the deck', all.length, 44);
+check('the staple is first', all[0].key, 'staple');
 
 // Excluded keys still win over staple status — it's already on a list.
 check(
@@ -157,6 +156,52 @@ check(
   mod.buildDeck(many, new Set(['staple']), now).some((c) => c.key === 'staple'),
   false,
 );
+
+/* ------------------------------------------------------------ lapsed items */
+
+// Bought weekly, left out of a month of shops: lapsed. Category default is 7.
+{
+  const stats = {
+    milk: stat({ key: 'milk', lastPurchasedAt: now - 8 * DAY }),
+    paprika: stat({ key: 'paprika', display: 'Paprika', lastPurchasedAt: now - 40 * DAY }),
+    vanilla: stat({ key: 'vanilla', display: 'Vanilla', lastPurchasedAt: now - 40 * DAY, keepStocked: true }),
+    pinned: stat({ key: 'pinned', display: 'Pinned', lastPurchasedAt: now - 40 * DAY, cadenceDays: 5 }),
+    flour: stat({ key: 'flour', display: 'Flour', lastPurchasedAt: now - 40 * DAY, intervalDays: 30, sampleCount: 5 }),
+  };
+  const keys = (cards) => cards.map((c) => c.key).sort();
+  check('a lapsed item is not in the deck', keys(mod.buildDeck(stats, new Set(), now)), ['flour', 'milk', 'pinned', 'vanilla']);
+  check('...it is in the lapsed list instead', keys(mod.buildLapsed(stats, new Set(), now)), ['paprika']);
+  check('...unless it is already on a list', mod.buildLapsed(stats, new Set(['paprika']), now), []);
+
+  // THE POINT OF MEASURING FROM THE LAST SHOP. Five weeks away: everything is
+  // that much older and nothing has lapsed that had not before.
+  const later = now + 35 * DAY;
+  check('a month away lapses nothing by itself', keys(mod.buildLapsed(stats, new Set(), later)), ['paprika']);
+  check('...and the milk is still asked about', keys(mod.buildDeck(stats, new Set(), later)).includes('milk'), true);
+}
+
+/* ------------------------------------- one press answers the whole list */
+{
+  const stats = {
+    milk: stat({ key: 'milk', lastPurchasedAt: now - 8 * DAY }),
+    eggs: stat({ key: 'eggs', lastPurchasedAt: now - 9 * DAY }),
+    rice: stat({ key: 'rice', lastPurchasedAt: now - 50 * DAY, intervalDays: 48, sampleCount: 6 }),
+    paprika: stat({ key: 'paprika', lastPurchasedAt: now - 60 * DAY }),
+  };
+  const next = mod.applyAnswers(stats, { added: ['milk'], skipped: ['eggs', 'rice', 'paprika', 'gone'] }, now);
+  const days = (k) => (next[k].snoozeUntil - now) / DAY;
+  check('after Add there is nothing left to suggest',
+    [mod.buildDeck(next, new Set(), now).length, mod.buildLapsed(next, new Set(), now).length], [0, 0]);
+  check('an added item is paused for two days', days('milk'), 2);
+  check('an unticked one for a week', days('eggs'), 7);
+  check('...longer when it lasts longer', days('rice') > 7, true);
+  check('...and a month when it had lapsed', days('paprika'), 30);
+  check('a key that has gone is ignored', 'gone' in next, false);
+  check('it teaches nothing about the rate',
+    Object.keys(stats).map((k) => [next[k].intervalDays, next[k].sampleCount, next[k].lastPurchasedAt]),
+    Object.keys(stats).map((k) => [stats[k].intervalDays, stats[k].sampleCount, stats[k].lastPurchasedAt]));
+  check('it does not edit the map it was given', stats.milk.snoozeUntil, null);
+}
 
 /* ----------------------------------------- existing behaviour still intact */
 
@@ -1118,24 +1163,28 @@ check('...and a ceiling, so a slow one cannot vanish for a month',
     true);
 
   /* ----------------------------------------------------------------------- */
-  /* The row leaves softly, and does NOT animate its own reordering           */
+  /* Nothing animates a row that React is taking away or moving               */
   /* ----------------------------------------------------------------------- */
 
   /*
-   * `layout` was here and is deliberately gone. A LinearTransition alongside
-   * the exit left the list visibly broken on a real pantry: a row that MOVED
-   * rather than left — same key, new index, so React re-parents it and the exit
-   * never runs — came to rest overlapping its neighbour above with a hole where
-   * it used to be. This stack spaces its rows with a flex `gap`, which a layout
-   * animation does not account for when it interpolates a position.
+   * No `layout` and no `exiting`, both asserted as ABSENCES because the
+   * tempting fix for a snappy reorder is to put one back.
    *
-   * Asserted as an ABSENCE, because the tempting fix for a snappy reorder is to
-   * put it back.
+   * `layout` left the list visibly broken on a real pantry: a row that MOVED
+   * came to rest overlapping its neighbour, because this stack spaces its rows
+   * with a flex `gap` that a layout animation does not account for.
+   *
+   * `exiting` hands a view React has already let go of to the animation library
+   * to finish with. Swiping a pantry item was reported to close the whole app,
+   * and this is the leading suspect. The row fades itself out first instead,
+   * and only then is the item changed: see PantrySwipeRow's onEnd.
    */
   const wrapper = /<Animated\.View key=\{item\.key\}([^>]*)>/.exec(screen)?.[1] ?? '';
   check('the row wrapper animates in', /entering=\{cascade\(i\)\}/.test(wrapper), true);
-  check('...and out', /exiting=\{depart\(\)\}/.test(wrapper), true);
-  check('...and does not animate its own reorder', /layout=/.test(wrapper), false);
+  check('...and is not animated out', /exiting=/.test(wrapper), false);
+  check('...or along when it moves', /layout=/.test(wrapper), false);
+  check('a row that is leaving fades first and changes the item after',
+    /seen\.value = withTiming\(0,[^;]*?if \(finished\) runOnJS\(onStillGood\)\(item\)/s.test(screen), true);
 }
 
 

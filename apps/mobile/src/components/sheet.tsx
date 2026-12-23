@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   Modal,
-  Pressable,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -33,6 +32,7 @@ import {
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
 
+import { Pressable } from "@/components/pressable";
 import { useDeferUntilClosed } from "@/lib/modal-nav";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { DURATION } from '@/lib/motion';
