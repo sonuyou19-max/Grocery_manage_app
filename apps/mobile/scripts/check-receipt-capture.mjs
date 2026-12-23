@@ -258,9 +258,15 @@ console.log('\nconfirm before keeping');
  * counted.
  */
 assert(
-  /setPending\(\{ uri: photo\.uri, base64 \}\)/.test(screen),
+  /setPending\(\{ uri: photo\.uri, base64: upright \?\? base64 \}\)/.test(screen),
   'a shot is HELD, not appended',
   'appending straight from the shutter is what left a blurred frame undetectable until the scan came back',
+);
+
+assert(
+  /const upright = await fit\(photo\.uri, photo\.width\);/.test(screen),
+  'a photograph is turned upright before it is sent',
+  'an iPhone stores it on its side with a note, and the reader is never shown the note',
 );
 
 assert(

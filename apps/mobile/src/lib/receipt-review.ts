@@ -1,6 +1,11 @@
 import type { DecimalMark } from '@/i18n/regions';
 import { normaliseNumber } from '@/lib/money';
-import type { ListCandidate, MatchOutcome, ReceiptPurchase } from '@/lib/receipt';
+import type {
+  ListCandidate,
+  MatchOutcome,
+  ReceiptPurchase,
+  ScannedReceipt,
+} from '@/lib/receipt';
 
 /**
  * What the shopper decided about a scanned receipt.
@@ -191,6 +196,43 @@ export function setPrice(d: Decisions, key: string, priceCents: number): Map<str
   const current = out.get(key);
   if (current) out.set(key, { ...current, priceCents });
   return out;
+}
+
+/**
+ * Is this price still a gap, rather than a price of nothing?
+ *
+ * The scan could not read it and nobody has typed one since. It shows as a
+ * blank, and it is saved as no price at all: 0,00 in the history would say the
+ * thing was free and pull every average down with it.
+ */
+export function priceMissing(p: ReceiptPurchase, d: Decision | undefined): boolean {
+  return p.amount === 'unread' && (d?.priceCents ?? p.priceCents) === 0;
+}
+
+/**
+ * What was paid, when the paper's own total could not be read.
+ *
+ * Then the figure is only our rows added up, so it has to follow them: a price
+ * filled in by hand would otherwise be reported as that much over a total
+ * nobody has ever seen. Every row counts, ticked or not, because leaving one
+ * out of the import does not change what the shop charged.
+ */
+export function withPaid<T extends Pick<ScannedReceipt, 'paidRead' | 'paidCents' | 'depositCents' | 'discountCents'>>(
+  receipt: T,
+  purchases: readonly ReceiptPurchase[],
+  decisions: Decisions,
+): T {
+  if (receipt.paidRead !== false) return receipt;
+  const rows = purchases.reduce((n, p) => n + (decisions.get(p.key)?.priceCents ?? p.priceCents), 0);
+  return { ...receipt, paidCents: rows + receipt.depositCents + receipt.discountCents };
+}
+
+/** How many included rows are still waiting for a price. */
+export function missingPrices(purchases: readonly ReceiptPurchase[], decisions: Decisions): number {
+  return purchases.filter((p) => {
+    const d = decisions.get(p.key);
+    return d?.include === true && priceMissing(p, d);
+  }).length;
 }
 
 /**

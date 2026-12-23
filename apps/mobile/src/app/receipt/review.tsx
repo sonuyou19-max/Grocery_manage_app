@@ -47,7 +47,9 @@ import {
   initialDecisions,
   mergeLateMatches,
   restoreDecisions,
+  missingPrices,
   offBy,
+  priceMissing,
   collapseRaw,
   parseAmount,
   setAmount,
@@ -55,6 +57,7 @@ import {
   setPacks,
   setUnitPrice,
   unitPriceOf,
+  withPaid,
   pickerOptions,
   unclaimed,
   type Decisions,
@@ -261,6 +264,8 @@ export default function ReceiptReviewScreen() {
     store?: string | null;
     purchasedAt?: string | null;
     paidCents?: number;
+    /** Set with it: a total somebody typed in is one that has been read. */
+    paidRead?: boolean;
     discountCents?: number;
     currency?: string;
   }>({});
@@ -281,10 +286,15 @@ export default function ReceiptReviewScreen() {
    * once — it showed the printed 2028 while the import quietly substituted
    * today — and it is silent every time.
    */
-  const receipt = source ? { ...source.receipt, ...edits } : null;
+  const receipt = source
+    ? withPaid({ ...source.receipt, ...edits }, source.purchases, decisions)
+    : null;
   // Every amount on this screen is the paper's, so it is shown in its money.
   const currency = receipt?.currency ?? own;
   const money = (cents: number) => moneyIn(cents, currency);
+  // "€ ?", with the sign where this currency puts it. A bare ellipsis is taken:
+  // it is what an unprinted size looks like, and that one may stay empty.
+  const unknownPrice = money(0).replace(/\d+([.,]\d+)?/, '?');
   const foreign = isForeign(currency, own);
 
   /*
@@ -375,6 +385,21 @@ export default function ReceiptReviewScreen() {
 
   const total = includedTotal(purchases, decisions);
   const count = includedCount(purchases, decisions);
+  const blanks = missingPrices(purchases, decisions);
+  /*
+   * ONE warning, the most serious that holds: figures that contradict the
+   * paper, then prices nobody could read, then a total that was cut off and
+   * left nothing to check against. The last two go away once filled in.
+   */
+  const warning = !receipt
+    ? null
+    : (receipt.problems ?? []).length > 0
+      ? t('receipt.notReconciled')
+      : blanks > 0
+        ? t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })
+        : receipt.paidRead === false
+          ? t('receipt.totalNotRead')
+          : null;
   /*
    * The last comparison, against the number on the paper rather than against
    * the model's own arithmetic. Null when it cannot mean anything — see offBy.
@@ -493,7 +518,7 @@ export default function ReceiptReviewScreen() {
       if (cents != null) {
         setEdits((e) =>
           field === 'paid'
-            ? { ...e, paidCents: cents }
+            ? { ...e, paidCents: cents, paidRead: true }
             : /*
                * NEGATIVE, always. A discount is money coming off, every sum on
                * both sides of this app adds it rather than subtracting it, and
@@ -712,6 +737,7 @@ export default function ReceiptReviewScreen() {
      * the stored figure and this is what the chip shows.
      */
     const unitCents = unitPriceOf(d);
+    const noPrice = priceMissing(p, d);
 
     /*
      * ---------------------------------------------------------------------------
@@ -817,6 +843,14 @@ export default function ReceiptReviewScreen() {
             </Text>
           ))}
 
+          {/* Said on the row itself, because only this row has the problem. A
+              price typed over a worked-out one is the shopper's own. */}
+          {(noPrice || (p.amount === 'derived' && d.priceCents === p.priceCents)) && (
+            <Text style={[type.label, { color: colors.ink }]}>
+              {t(noPrice ? 'receipt.priceNotRead' : 'receipt.priceWorkedOut')}
+            </Text>
+          )}
+
           {/* Brand and match sit together on a wrapping row UNDER the name.
               Beside it they were a third claimant on one line of a phone —
               `DOUWE EGBERTS oploskoffie dessert glas 200g` plus a chip plus a
@@ -869,12 +903,18 @@ export default function ReceiptReviewScreen() {
               open={isEditing && editing.field === 'price'}
               text={editing?.text ?? ''}
               onChangeText={(text) => setEditing({ key: p.key, field: 'price', text })}
-              onOpen={() => setEditing({ key: p.key, field: 'price', text: (unitCents / 100).toFixed(2) })}
+              onOpen={() =>
+                setEditing({
+                  key: p.key,
+                  field: 'price',
+                  text: noPrice ? '' : (unitCents / 100).toFixed(2),
+                })
+              }
               onDone={commitEdit}
               keyboardType="decimal-pad"
               colors={colors}
             >
-              {money(shownUnit)}
+              {noPrice ? unknownPrice : money(shownUnit)}
             </EditChip>
 
             {/*
@@ -927,7 +967,7 @@ export default function ReceiptReviewScreen() {
             than one pack — below that the price chip already IS the total, and
             printing it twice says nothing.
           */}
-          {d.packs > 1 && (
+          {d.packs > 1 && (!noPrice || typedUnit != null) && (
             <View style={styles.totalRow}>
               <Text style={[type.label, { color: colors.muted }]}>{t('receipt.lineTotal')}</Text>
               {/* shownTotal, not d.priceCents: the multiplication has to be
@@ -971,18 +1011,21 @@ export default function ReceiptReviewScreen() {
                 know which. Hence: check before trusting, with the receipt's own
                 complaints listed underneath.
               */}
-              {!receipt.reconciled && (
+              {warning && (
                 <View style={[styles.banner, { borderColor: colors.warn }]}>
                   <Ionicons name="warning-outline" size={20} color={colors.warn} />
                   <View style={styles.grow}>
-                    <Text style={[type.body, { color: colors.ink }]}>
-                      {t('receipt.notReconciled')}
-                    </Text>
+                    <Text style={[type.body, { color: colors.ink }]}>{warning}</Text>
                     {receipt.problems.map((p) => (
                       <Text key={p.code} style={[type.label, { color: colors.muted }]}>
                         {phrase(p, t, money)}
                       </Text>
                     ))}
+                    {receipt.problems.length > 0 && blanks > 0 && (
+                      <Text style={[type.label, { color: colors.muted }]}>
+                        {t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })}
+                      </Text>
+                    )}
                   </View>
                 </View>
               )}

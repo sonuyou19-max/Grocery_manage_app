@@ -47,10 +47,20 @@ export interface ScannedLine {
   unitPriceCents: number | null;
   unitPriceDp: number | null;
   totalCents: number;
+  /** Absent when the money was simply read off the paper. See PriceSource. */
+  amount?: PriceSource;
   emoji: string | null;
   category: ItemCategory | null;
   confidence: 'high' | 'medium' | 'low';
 }
+
+/**
+ * Where a price came from, when it was not printed legibly.
+ *
+ * `unread`: nobody could read it, and the 0 beside it is not a price.
+ * `derived`: worked out from the quantity or from the receipt's total.
+ */
+export type PriceSource = 'unread' | 'derived';
 
 /** A failed reconciliation check, for the review sheet to phrase itself. */
 export type ReceiptProblem =
@@ -96,6 +106,11 @@ export interface ScannedReceipt {
   depositCents: number;
   discountCents: number;
   paidCents: number;
+  /**
+   * False when no printed total was legible, so `paidCents` is only the lines
+   * added up and nothing here was checked. Absent on receipts scanned earlier.
+   */
+  paidRead?: boolean;
   articleCount: number | null;
   lines: ScannedLine[];
 }
@@ -119,6 +134,8 @@ export interface ReceiptPurchase {
   unit: string | null;
   /** Summed across the grouped lines. What was actually paid for them. */
   priceCents: number;
+  /** Set when that price was not read: see PriceSource. */
+  amount?: PriceSource;
   emoji: string | null;
   category: ItemCategory | null;
   confidence: 'high' | 'medium' | 'low';
@@ -237,7 +254,12 @@ export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
      * merge even if a till somehow printed them identically. Summing a weight
      * into a pack count would produce a purchase of "1.9 packs".
      */
-    const key = `${normalizeKey(line.raw)}|${measure ? 'm' : 'c'}`;
+    /*
+     * A row whose price could not be read stays on its own. Added to a twin
+     * that was, it would make two packs out of the price of one.
+     */
+    const alone = line.amount === 'unread' ? `|${i}` : '';
+    const key = `${normalizeKey(line.raw)}|${measure ? 'm' : 'c'}${alone}`;
     const existing = byKey.get(key);
 
     if (!existing) {
@@ -259,6 +281,7 @@ export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
         quantity: measure ? line.multiplier : line.packSize,
         unit: measure ? line.unit : line.packUnit,
         priceCents: line.totalCents,
+        ...(line.amount ? { amount: line.amount } : null),
         emoji: line.emoji,
         category: line.category,
         confidence: line.confidence,
@@ -268,6 +291,7 @@ export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
 
     existing.raw.push(line.raw);
     existing.priceCents += line.totalCents;
+    if (line.amount) existing.amount = line.amount;
     if (measure) {
       // Two weighed rows of the same thing are one heavier purchase.
       existing.quantity = (existing.quantity ?? 0) + (line.multiplier ?? 0);

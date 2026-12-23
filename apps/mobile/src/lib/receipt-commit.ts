@@ -8,7 +8,7 @@ import {
 } from '@/lib/receipt';
 import { storeIdFor } from '@/lib/supermarkets';
 import { supabase } from '@/lib/supabase';
-import type { Decisions } from '@/lib/receipt-review';
+import { priceMissing, type Decisions } from '@/lib/receipt-review';
 
 /**
  * Turning a reviewed receipt into writes.
@@ -57,7 +57,7 @@ export interface PlannedPurchase {
   name: string;
   category: ItemCategory;
   detail: {
-    /** Null when the receipt is in another currency. */
+    /** Null when the receipt is in another currency, or the price was not legible. */
     priceCents: number | null;
     store: string | null;
     quantity: number | null;
@@ -177,7 +177,7 @@ export interface ItemRowPatch {
    */
   unit: ItemUnit | null;
   packs: number;
-  /** Absent when the receipt is in another currency: the typed price stays. */
+  /** Absent when the receipt gave no usable price: the typed one stays. */
   priceCents?: number;
   /**
    * The chain id, never the printed header — the BUY AT chip tests
@@ -429,13 +429,15 @@ export function planCommit(
      * constraint to satisfy, while a list row has both.
      */
     const amount = listAmount(d.quantity, d.unit);
+    // Another currency, or a price nobody could read: no price, never 0,00.
+    const priceless = foreign || priceMissing(p, d);
 
     planned.push({
       key: p.key,
       name,
       category,
       detail: {
-        priceCents: foreign ? null : d.priceCents,
+        priceCents: priceless ? null : d.priceCents,
         store,
         /*
          * From the DECISION, not the purchase. Every one of these is editable
@@ -476,7 +478,7 @@ export function planCommit(
           quantity: amount.quantity,
           unit: amount.unit,
           packs: d.packs,
-          ...(foreign ? null : { priceCents: d.priceCents }),
+          ...(priceless ? null : { priceCents: d.priceCents }),
           store,
         },
       });
@@ -505,7 +507,7 @@ export function planCommit(
           quantity: amount.quantity,
           unit: amount.unit,
           packs: d.packs,
-          ...(foreign ? null : { priceCents: d.priceCents }),
+          ...(priceless ? null : { priceCents: d.priceCents }),
           store,
         },
       });

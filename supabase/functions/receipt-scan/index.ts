@@ -13,7 +13,6 @@ import { readJob, sweepJobs, writeJob } from '../_shared/scan-jobs.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
 import {
   fingerprint,
-  foldContinuations,
   isBetter,
   MONEY_CODES,
   outcomeOf,
@@ -23,6 +22,14 @@ import {
   type Problem,
   type ReceiptLine,
 } from '../_shared/receipt-reconcile.ts';
+import {
+  fillPrices,
+  priced,
+  readCents,
+  readQuantity,
+  readUnitCents,
+  tidyReceipt,
+} from '../_shared/receipt-tidy.ts';
 
 /**
  * ---------------------------------------------------------------------------
@@ -79,9 +86,9 @@ const MAX_LINES = 300;
  * Lenient on purpose, in one direction only.
  *
  * A malformed field becomes null and the line survives, because a line with a
- * total and no unit price is a real thing German tills print — but the TOTAL is
- * required, since a line without one is not a line, and letting it default to
- * zero would quietly break the reconciliation that the whole design rests on.
+ * total and no unit price is a real thing German tills print. That includes the
+ * TOTAL: a smudged price is null, never zero, and the row stays so the shopper
+ * can fill it in. Dropping it hid that something had been bought.
  */
 const lineSchema = z.object({
   raw: z.string().min(1).transform((s) => s.slice(0, 200)),
@@ -91,14 +98,14 @@ const lineSchema = z.object({
   translated: z.string().max(200).nullable().optional().default(null).catch(null),
   brand: z.string().max(80).nullable().optional().default(null).catch(null),
   section: z.string().max(80).nullable().optional().default(null).catch(null),
-  multiplier: z.coerce.number().finite().nullable().optional().default(null).catch(null),
+  multiplier: z.unknown().transform(readQuantity),
   multiplierDp: z.coerce.number().int().min(0).max(4).nullable().optional().default(null).catch(null),
   unit: z.enum(UNITS).nullable().optional().default(null).catch(null),
   packSize: z.coerce.number().positive().nullable().optional().default(null).catch(null),
   packUnit: z.enum(UNITS).nullable().optional().default(null).catch(null),
-  unitPriceCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
+  unitPriceCents: z.unknown().transform(readUnitCents),
   unitPriceDp: z.coerce.number().int().min(0).max(4).nullable().optional().default(null).catch(null),
-  totalCents: z.coerce.number().finite(),
+  totalCents: z.unknown().transform(readCents),
   /**
    * The glyph and aisle for the product, so the shared dictionary learns
    * something the offline matcher can USE.
@@ -161,10 +168,10 @@ const receiptSchema = z.object({
     .default(null)
     .catch(null),
   language: z.string().min(2).max(12).nullable().optional().default(null).catch(null),
-  goodsCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
-  paidCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
+  goodsCents: z.unknown().transform(readCents),
+  paidCents: z.unknown().transform(readCents),
   articleCount: z.coerce.number().int().nullable().optional().default(null).catch(null),
-  savedCents: z.coerce.number().finite().nullable().optional().default(null).catch(null),
+  savedCents: z.unknown().transform(readCents),
   /*
    * One unreadable row costs that row, not the receipt. The totals notice what
    * is missing, which is what they are for.
@@ -175,10 +182,21 @@ const receiptSchema = z.object({
       rows
         .slice(0, MAX_LINES)
         .map((row) => lineSchema.safeParse(row))
-        .flatMap((row) => (row.success ? [row.data] : [])),
+        .flatMap((row) => (row.success ? [row.data] : []))
+        // A heading or a footnote: no money, and nothing that was bought.
+        .filter((row) => row.kind !== 'other' || row.totalCents != null),
     )
     .refine((lines) => lines.length > 0),
 });
+
+/** A reading with its rows joined and every amount a number. See receipt-tidy. */
+const tidy = (read: z.infer<typeof receiptSchema>) =>
+  tidyReceipt<(typeof read)['lines'][number], typeof read>(read);
+type Reading = ReturnType<typeof tidy>;
+
+/** Rows whose price nobody has read yet. */
+const unreadRows = (read: Reading): number[] =>
+  read.lines.flatMap((l, i) => (l.amount === 'unread' ? [i] : []));
 
 const SYSTEM_PROMPT = `You transcribe supermarket till receipts.
 
@@ -188,6 +206,11 @@ PHOTOGRAPHS are sections of ONE receipt, in order, and they OVERLAP. A line
 visible in two images is one printing and must appear once. A line genuinely
 printed twice on the paper — the same product on two separate rows — must
 appear twice. Do not tidy, merge or reorder anything else.
+
+A PHOTOGRAPH MAY BE SIDEWAYS, UPSIDE DOWN OR TILTED. Find which way the print
+runs before you read anything, and read along it: name first, then across the
+same printed row to its amount. The shop's name is at the top of the paper and
+the total near the bottom, wherever those are in the picture.
 
 A PDF is the shop's own emailed receipt and its pages do NOT overlap: they run
 on, so a line appearing on two pages is two printings. It is also typeset
@@ -289,7 +312,12 @@ WHAT EVERY FIELD MEANS. Read this before writing anything.
 - unitPriceDp: decimal places it was printed to. Colruyt prints 0,523 — that is
   3, and reporting 2 would make the line fail a check it should pass.
 - totalCents: the line's own money as printed, in whole cents. Negative for
-  discounts and deposit returns. This field is required on every line.
+  discounts and deposit returns.
+  WHEN THE AMOUNT CANNOT BE READ — smudged, torn, folded, faded, cut off — write
+  "totalCents":null and still give the line. Do not work it out from the total,
+  do not write 0, and do not put a likely price: a missing amount is noticed and
+  asked about, an invented one is not. 0 means the paper prints no money there
+  or prints 0,00.
 
 WEIGHED ITEMS ARE PRINTED IN MORE THAN ONE WAY. Transcribe the way the till in
 front of you does it, and do not go looking for a shape that is not there.
@@ -312,9 +340,19 @@ ALDI prints the measurement first, with the name and the money on the row below:
       0,762 kg x 1,15 EUR/kg
     BANAAN LOS                       0,88
 
+A COUNT of packs is split the same way, above the name or below it, and the
+money can be on either row. All of these are two rows each:
+
+    KAFFEE                           2,38        PAN DE MOLDE
+      2 Stk x 1,19                                 5 x 3,34            16,70
+
+    4 x 1,03                                     PLATANO
+    PINDAKAAS                        4,12          1,082 kg 2,19 €/kg   2,37
+
 TRANSCRIBE BOTH ROWS AND DO NOT JOIN THEM YOURSELF. The measurement row is a
 line of its own — multiplier 0.762, unit "kg", unitPriceCents 115, totalCents 0,
-because no money is printed on it. It is the one row not expected to multiply
+because no money is printed on it. Where the money IS on the measurement row, as
+on the right above, it stays there and the row with the name gets 0. It is the one row not expected to multiply
 out to its own total. Joining it to its product happens after you answer, from
 the arithmetic: 0,762 x 1,15 is 0,88, which is the bananas below it and not the
 cola above.
@@ -332,6 +370,12 @@ multiplier 1 — because nothing was weighed at the till.
 - store: the shop's name from the header, as printed. "Carrefour Market
   Heverlee", "ALDI SÜD", "EVEREST BVBA". Not the street, not the company number.
 - purchasedAt: the date and time PRINTED on the receipt, as ISO 8601. Not today.
+  This is what decides which of the shopper's purchases the receipt amends, so a
+  receipt scanned the next morning still lands on yesterday's shop.
+  A receipt cannot be dated in the future, and today's date is given to you in
+  the request. If what you read comes out later than today, you have misread a
+  digit — 2026 scanned as 2028 is the common one — so look again. If it is still
+  unreadable, answer null; a missing date is handled, a wrong one is not.
 - savedCents: what the receipt says the shopper SAVED in total, in cents, if it
   prints such a line — "Uw voordeel", "U bespaarde", "Totaal voordeel", "Votre
   avantage", "Ihre Ersparnis". Positive. Null when there is no such line.
@@ -347,12 +391,6 @@ multiplier 1 — because nothing was weighed at the till.
   not from the language: a British or Irish till prints 1.67 and groups with a
   comma, and most of the continent does the opposite. If nothing printed
   settles it, answer null.
-  This is what decides which of the shopper's purchases the receipt amends, so a
-  receipt scanned the next morning still lands on yesterday's shop.
-  A receipt cannot be dated in the future, and today's date is given to you in
-  the request. If what you read comes out later than today, you have misread a
-  digit — 2026 scanned as 2028 is the common one — so look again. If it is still
-  unreadable, answer null; a missing date is handled, a wrong one is not.
 - currency: the ISO code of the money on this receipt, read off the paper: a
   printed code or symbol, or failing that the country of the shop's address.
   "EUR" in the example, "PLN" for zł, "CHF" for Fr. Null when nothing tells.
@@ -480,6 +518,9 @@ RULES.
 
   A real reduction is one the till TAKES OFF: it has its own negative amount in
   the money column and the total below it is smaller because of it.
+- AN ITEM TAKEN BACK is a row of its own with a negative total — "STORNO",
+  "ANNULATIE", "ANULACION", "VOID". Give both rows, the item and the one that
+  cancels it. Never leave out the pair.
 - Never invent a line, a price or a total. A field you cannot read is null.`;
 
 /**
@@ -495,8 +536,20 @@ RULES.
  * receipt can have one row whose arithmetic is broken AND a different row read
  * wrongly; sending only the first sends the model to the wrong place.
  */
-function repairBrief(disputed: readonly number[], details: readonly Problem[]): string {
+function repairBrief(
+  disputed: readonly number[],
+  details: readonly Problem[],
+  unread: readonly number[],
+): string {
   const lines: string[] = [];
+
+  if (unread.length > 0) {
+    lines.push(
+      `Rows ${unread.join(', ')} have no amount, because it could not be read. Read each one ` +
+        `off the photographs. Leave a row out of "fixes" if it really is not legible: ` +
+        `never work an amount out from the total.`,
+    );
+  }
 
   if (disputed.length > 0) {
     lines.push(
@@ -941,7 +994,7 @@ Deno.serve(async (req) => {
     tokensIn += message.usage?.input_tokens ?? 0;
     tokensOut += message.usage?.output_tokens ?? 0;
     const raw = replyText(message);
-    return receiptSchema.parse(JSON.parse(extractJson(raw)));
+    return tidy(receiptSchema.parse(JSON.parse(extractJson(raw))));
   };
 
   /**
@@ -954,9 +1007,10 @@ Deno.serve(async (req) => {
    * every one it read back would be a token the shopper waits for.
    */
   const repair = async (
-    parsed: z.infer<typeof receiptSchema>,
+    parsed: Reading,
     disputed: readonly number[],
     details: readonly Problem[],
+    unread: readonly number[],
   ) => {
     const soFar = parsed.lines.map((l, i) => ({
       i,
@@ -968,7 +1022,7 @@ Deno.serve(async (req) => {
       multiplierDp: l.multiplierDp,
       unitPriceCents: l.unitPriceCents,
       unitPriceDp: l.unitPriceDp,
-      totalCents: l.totalCents,
+      totalCents: l.amount === 'unread' ? null : l.totalCents,
     }));
 
     const message = await guard.charge(() =>
@@ -1012,7 +1066,7 @@ Deno.serve(async (req) => {
                  * are 60 short" turns a re-read of twenty rows into a scan for a
                  * number ending in the right digits.
                  */
-                text: repairBrief(disputed, details),
+                text: repairBrief(disputed, details, unread),
               },
             ],
           },
@@ -1037,9 +1091,9 @@ Deno.serve(async (req) => {
    * so it is dropped rather than clamped onto the nearest row.
    */
   const applyFixes = (
-    parsed: z.infer<typeof receiptSchema>,
+    parsed: Reading,
     fix: z.infer<typeof repairSchema>,
-  ): z.infer<typeof receiptSchema> => {
+  ): Reading => {
     const lines = parsed.lines.map((l) => ({ ...l }));
     for (const f of fix.fixes) {
       const line = lines[f.i];
@@ -1048,7 +1102,11 @@ Deno.serve(async (req) => {
       if (f.multiplierDp != null) line.multiplierDp = f.multiplierDp;
       if (f.unitPriceCents != null) line.unitPriceCents = f.unitPriceCents;
       if (f.unitPriceDp != null) line.unitPriceDp = f.unitPriceDp;
-      if (f.totalCents != null) line.totalCents = f.totalCents;
+      if (f.totalCents != null) {
+        line.totalCents = f.totalCents;
+        // Read off the paper now, so it is no longer a gap or a calculation.
+        delete line.amount;
+      }
       /*
        * FIGURES ONLY. `kind` used to be repairable and is not any more.
        *
@@ -1064,15 +1122,14 @@ Deno.serve(async (req) => {
        * the sums agree afterwards whether or not the receipt does.
        */
     }
-    return {
-      ...parsed,
-      lines,
+    const totals = {
       goodsCents: fix.goodsCents ?? parsed.goodsCents,
       paidCents: fix.paidCents ?? parsed.paidCents,
     };
+    return { ...parsed, ...totals, lines: priced(fillPrices(lines, totals)) };
   };
 
-  const check = (parsed: z.infer<typeof receiptSchema>) => {
+  const check = (parsed: Reading) => {
     const lines: ReceiptLine[] = parsed.lines.map((l) => ({
       raw: l.raw,
       kind: l.kind,
@@ -1093,7 +1150,7 @@ Deno.serve(async (req) => {
     });
   };
 
-  let parsed: z.infer<typeof receiptSchema>;
+  let parsed: Reading;
   let result;
   let model = MODEL_FAST;
   const started = Date.now();
@@ -1124,11 +1181,9 @@ Deno.serve(async (req) => {
   try {
     parsed = await ask(MODEL_FAST);
     /*
-     * Before anything counts it or repairs it, so every index below means the
-     * same row as the one the shopper will see. A fold done after the repair
-     * would shift the indices the repair had just addressed.
+     * Already joined by `ask`, before anything counts it or repairs it, so every
+     * index below means the same row as the one the shopper will see.
      */
-    parsed.lines = foldContinuations(parsed.lines);
     result = check(parsed);
   } catch (err) {
     const why = whyNot(err);
@@ -1178,7 +1233,13 @@ Deno.serve(async (req) => {
    * review sheet as a warning — the shopper is told, and decides — it just does
    * not cost them a second call first.
    */
-  const worthRetrying = result.details.some((d) => MONEY_CODES.includes(d.code));
+  const unread = unreadRows(parsed);
+  /*
+   * A price nobody could read is worth one look with the stronger model, even
+   * when no total was printed to say so.
+   */
+  const worthRetrying =
+    unread.length > 0 || result.details.some((d) => MONEY_CODES.includes(d.code));
 
   /*
    * ---------------------------------------------------------------------------
@@ -1212,7 +1273,9 @@ Deno.serve(async (req) => {
    * cents. Above it, something was READ wrong.
    */
   const reReadThreshold = Math.max(100, Math.round(0.01 * (parsed.paidCents ?? 0)));
-  const misreadLine = gapCents > reReadThreshold;
+  // A known hole explains the gap better than a misread line does, and the
+  // repair can be pointed straight at it.
+  const misreadLine = unread.length === 0 && gapCents > reReadThreshold;
 
   /*
    * ...and WHICH re-read, once it is a re-read.
@@ -1226,7 +1289,7 @@ Deno.serve(async (req) => {
   const unexplained = unexplainedCents(parsed.lines, result);
   const pairingSuspect = unexplained > reReadThreshold;
 
-  if (!result.ok && worthRetrying) {
+  if (worthRetrying) {
     /*
      * One retry, never a loop. A receipt that will not reconcile twice is
      * usually a bad photograph rather than a weak model, and the user is
@@ -1236,7 +1299,7 @@ Deno.serve(async (req) => {
      */
     const retryAt = Date.now();
     try {
-      let candidate: z.infer<typeof receiptSchema>;
+      let candidate: Reading;
 
       if (misreadLine) {
         /*
@@ -1247,7 +1310,7 @@ Deno.serve(async (req) => {
          */
         candidate = await ask(MODEL_CAREFUL, pairingSuspect ? RE_READ_PAIRING : null);
       } else {
-        candidate = applyFixes(parsed, await repair(parsed, result.badLines, result.details));
+        candidate = applyFixes(parsed, await repair(parsed, result.badLines, result.details, unread));
       }
 
       const better = check(candidate);
@@ -1265,7 +1328,9 @@ Deno.serve(async (req) => {
        * thrown away.
        */
       retryOutcome = outcomeOf(better);
-      if (better.ok || isBetter(retryOutcome, firstOutcome)) {
+      const stillUnread = unreadRows(candidate).length;
+      const fewerHoles = stillUnread < unread.length && !isBetter(firstOutcome, retryOutcome);
+      if ((better.ok && stillUnread <= unread.length) || isBetter(retryOutcome, firstOutcome) || fewerHoles) {
         parsed = candidate;
         result = better;
         model = MODEL_CAREFUL;
@@ -1338,6 +1403,9 @@ Deno.serve(async (req) => {
       retryBadLines: retryOutcome?.badLines ?? null,
       retryError,
       ok: result.ok,
+      // Prices still unknown, and prices worked out rather than read.
+      unread: unreadRows(parsed).length,
+      derived: parsed.lines.filter((l) => l.amount === 'derived').length,
       codes: result.details.map((d) => d.code),
       /*
        * WHICH rows, with their numbers — not just how many.
@@ -1504,10 +1572,17 @@ Deno.serve(async (req) => {
      */
     fingerprint: fingerprint(parsed.store, result.paidCents, parsed.purchasedAt),
     model,
-    reconciled: result.ok,
+    // A receipt with a price missing has not been checked, whatever adds up.
+    reconciled: result.ok && unreadRows(parsed).length === 0,
+    // False when no printed total was legible, so there was nothing to check.
+    paidRead: parsed.paidCents != null,
     problems: result.details,
     badLines: result.badLines,
-    goodsCents: parsed.goodsCents ?? result.goodsCents,
+    /*
+     * The items added up, once everything agrees. A printed subtotal can sit
+     * below the item discounts, and shown beside them it took them off twice.
+     */
+    goodsCents: result.ok ? result.goodsCents : (parsed.goodsCents ?? result.goodsCents),
     depositCents: result.depositCents,
     discountCents: result.discountCents,
     paidCents: result.paidCents,

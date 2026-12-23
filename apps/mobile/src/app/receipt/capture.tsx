@@ -6,6 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { MeshBackground } from '@/components/mesh-background';
 import { goBack } from '@/lib/navigate';
 import {
+  fit,
   isReceiptSource,
   PDF_MEDIA,
   pickReceiptDocument,
@@ -203,8 +204,18 @@ export default function ReceiptCaptureScreen() {
         if (!photo || !base64) break;
         if (tooLarge(base64) && quality !== FALLBACK_QUALITY) continue;
         if (tooLarge(base64)) break;
+        /*
+         * TURNED THE RIGHT WAY UP before it is sent.
+         *
+         * An iPhone stores a photograph as the sensor saw it, lying on its side,
+         * with a note saying which way is up. The preview obeys the note and so
+         * looks right; the reader never sees it. Every receipt photographed here
+         * arrived sideways. Redrawing the picture puts the turn into the pixels.
+         * Without that module the original still goes, as it always did.
+         */
+        const upright = await fit(photo.uri, photo.width);
         // Held, not kept. `keep` below is what appends it.
-        setPending({ uri: photo.uri, base64 });
+        setPending({ uri: photo.uri, base64: upright ?? base64 });
         haptics.success();
         setBusy(false);
         return;

@@ -183,6 +183,43 @@ const MEASURED_ROW =
   /^\s*\d+(?:[.,]\d+)?\s*(?:kg|g|l|ml|cl)?\s*[x×*@]\s*[€$£]?\s*\d+(?:[.,]\d+)?\s*(?:€|eur)?\s*(?:\/\s*(?:kg|g|l|ml|cl|st|stuk))?\s*[€$£]?\s*$/i;
 
 /**
+ * Every word a till prints on a row that only measures the item beside it.
+ *
+ * MEASURED_ROW knows one spelling, "0,762 kg x 1,15 EUR/kg". Tills also print
+ * "2 Stk x 1,19", "4 szt. x 2,49", "Menge 2 x 1,19 EUR" and, in Spain and
+ * Italy, "1,082 kg 2,19 €/kg 2,37" with the money on the measuring row. Each of
+ * those was offered for import as a product of its own.
+ *
+ * So the test is the other way round: take the numbers and these words away,
+ * and if any word is left the row names something and is a product.
+ */
+const MEASURE_WORDS = new Set(
+  (
+    'kg g gr l lt ml cl x a à je per par al pro ' +
+    'st stk stck stück stuck stuk stuks pz pcs pc pce pza szt op ud uds un unid ' +
+    'pièce pièces piece pieces menge anzahl aantal qty qté quantité cant cantidad ilość ilosc qta quantità ' +
+    'eur euro pln zł zl chf gbp ' +
+    'gewicht gewogen poids peso waga netto handeingabe handwaage waage ebon e bon'
+  ).split(' '),
+);
+const TIMES = /\d\s*(?:\p{L}+\.?)?\s*[x×*@à]\s*[€$£]?\s*\d/iu;
+const PER_UNIT = /\/\s*(?:kg|g|l|lt|ml|cl|st|stk|stuk|pz|ud|szt)\b/i;
+
+function onlyMeasures(raw: string): boolean {
+  if (!/\d/.test(raw)) return false;
+  const words = raw.toLowerCase().normalize('NFC').match(/\p{L}+/gu) ?? [];
+  return words.every((w) => MEASURE_WORDS.has(w));
+}
+
+/** A quantity AND a price: worth folding whatever money ended up on it. */
+const isMeasuredRow = (raw: string): boolean =>
+  MEASURED_ROW.test(raw) || (onlyMeasures(raw) && (TIMES.test(raw) || PER_UNIT.test(raw)));
+
+/** A quantity alone, which only counts when the row costs nothing. */
+const isQuantityRow = (raw: string): boolean =>
+  QUANTITY_ONLY.test(raw) || (onlyMeasures(raw) && /\p{L}/u.test(raw));
+
+/**
  * Generic over the line, because it runs on the RICH one.
  *
  * The phantom rows have to leave the response, not just the arithmetic — the
@@ -199,8 +236,15 @@ interface Foldable {
   unit?: string | null;
   unitPriceCents: number | null;
   unitPriceDp: number | null;
-  totalCents: number;
+  /** Null when the price was not legible. Never guessed, and not the same as 0. */
+  totalCents: number | null;
 }
+
+/** Quantity times unit price, in whole cents, when the row prints both. */
+const productOf = (l: Foldable): number | null =>
+  l.multiplier != null && l.unitPriceCents != null
+    ? Math.round(l.multiplier * l.unitPriceCents)
+    : null;
 
 /*
  * What the measurement row was holding, moved onto the row that is the product.
@@ -228,9 +272,42 @@ interface Foldable {
  * it on others — so the comparison uses whichever row has one.
  */
 function absorb<T extends Foldable>(host: T, row: T): void {
+  /*
+   * The name on one row and the money on the next:
+   *
+   *     PLATANO
+   *       1,082 kg   2,19 €/kg      2,37
+   *
+   * The money moves with the measurement, or the bananas arrive costing nothing
+   * beside a product called "1,082 kg". An unreadable amount moves too: the
+   * item then has a price nobody could read, which is not a price of nothing.
+   */
+  if (!host.totalCents && (row.totalCents || row.totalCents == null)) {
+    host.totalCents = row.totalCents;
+  }
+
+  /*
+   * The row's own quantity and price make the money on the item. Taken whole,
+   * because a reader that writes "1 at 2,38" on the name row has a row that
+   * already multiplies out, and the 2 would lose to it below.
+   */
+  const product = productOf(row);
+  if (
+    product != null &&
+    (!host.totalCents || Math.abs(product - Math.abs(host.totalCents)) <= 1) &&
+    (host.multiplier ?? 1) === 1
+  ) {
+    host.multiplier = row.multiplier;
+    host.multiplierDp = row.multiplierDp;
+    if (row.unit != null) host.unit = row.unit;
+    host.unitPriceCents = row.unitPriceCents;
+    host.unitPriceDp = row.unitPriceDp;
+    return;
+  }
+
   const price = host.unitPriceCents ?? row.unitPriceCents;
   const fits = (m: number | null) =>
-    price == null || m == null ? Infinity : Math.abs(m * price - host.totalCents);
+    price == null || m == null ? Infinity : Math.abs(m * price - (host.totalCents ?? 0));
   const better =
     price != null && row.multiplier != null
       ? fits(row.multiplier) < fits(host.multiplier ?? 1)
@@ -267,24 +344,69 @@ function absorb<T extends Foldable>(host: T, row: T): void {
  * When it has neither, there is nothing to reason with and it folds upward,
  * which is the commoner layout and the behaviour this function already had.
  */
-function chooseHost<T extends Foldable>(row: T, prev: T | null, next: T | null): T | null {
-  if (!prev) return next;
-  if (!next) return prev;
+function chooseHost<T extends Foldable>(
+  row: T,
+  prev: T | null,
+  next: T | null,
+  measured: ReadonlySet<T>,
+  above: boolean,
+): T | null {
+  const expected = productOf(row) ?? (row.totalCents ? row.totalCents : null);
+  if (!prev || !next || expected == null) return prev ?? next;
 
-  const expected =
-    row.multiplier != null && row.unitPriceCents != null
-      ? row.multiplier * row.unitPriceCents
-      : row.totalCents !== 0
-        ? row.totalCents
-        : null;
-  if (expected == null) return prev;
-
-  const miss = (host: T) => Math.abs(expected - host.totalCents);
+  /*
+   * An item with no money of its own is waiting for this row, above all when
+   * the row carries some; one that already has its measurement is not. Otherwise
+   * the arithmetic says which. A neighbour that merely costs about the same is a
+   * coincidence, and there is one every few thousand rows.
+   */
+  const miss = (host: T): number =>
+    host.totalCents
+      ? Math.abs(Math.abs(expected) - Math.abs(host.totalCents)) + (measured.has(host) ? 0.5 : 0)
+      : measured.has(host)
+        ? Infinity
+        : row.totalCents
+          ? 0
+          : 1.5;
+  if (miss(next) === miss(prev)) return above ? next : prev;
   return miss(next) < miss(prev) ? next : prev;
 }
 
+/**
+ * Where this till prints a measurement: above its item when positive, below it
+ * when negative, and 0 when nothing on the receipt says.
+ *
+ * One till has one layout, so the rows whose arithmetic settles it answer for
+ * the ones it cannot: two smudged prices either side of a weight, or two items
+ * that happen to cost the same.
+ */
+function layoutOf(lines: readonly Foldable[]): number {
+  let votes = 0;
+  lines.forEach((row, i) => {
+    const product = isMeasuredRow(row.raw) ? productOf(row) : null;
+    if (product == null) return;
+    const fits = (l?: Foldable) =>
+      l != null && (l.totalCents ? Math.abs(l.totalCents - product) <= 1 : !!row.totalCents);
+    const [prev, next] = [lines[i - 1], lines[i + 1]];
+    votes += Number(fits(next)) - Number(fits(prev));
+    // A measurement with an item on one side only can belong to no other.
+    const item = (l?: Foldable) => l != null && (l.totalCents ?? 0) >= 0 && !isMeasuredRow(l.raw);
+    votes += Number(item(next) && !item(prev)) - Number(item(prev) && !item(next));
+  });
+  return votes;
+}
+
+const belongsTo = (host: Foldable, row: Foldable): boolean => {
+  if (!host.totalCents || !row.totalCents) return true;
+  const paid = Math.abs(host.totalCents);
+  const near = (n: number | null) => n != null && Math.abs(Math.abs(n) - paid) <= 2;
+  return near(productOf(row)) || near(row.totalCents);
+};
+
 export function foldContinuations<T extends Foldable>(lines: readonly T[]): T[] {
   const out: T[] = [];
+  const measured = new Set<T>();
+  const layout = layoutOf(lines);
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
 
@@ -309,14 +431,26 @@ export function foldContinuations<T extends Foldable>(lines: readonly T[]): T[] 
      * the narrower pattern, the one that can work out where the row BELONGS,
      * gets to answer before the one that can only guess upward.
      */
-    if (MEASURED_ROW.test(line.raw)) {
-      const host = chooseHost(
-        line,
-        out.length > 0 ? out[out.length - 1] : null,
-        i + 1 < lines.length ? lines[i + 1] : null,
-      );
-      if (host) {
+    if (isMeasuredRow(line.raw)) {
+      const prev = out.length > 0 ? out[out.length - 1] : null;
+      const next = lines[i + 1] && !isMeasuredRow(lines[i + 1].raw) ? lines[i + 1] : null;
+      /*
+       * Two unreadable prices with a weight between them, and no other row to
+       * show how this till prints. Either item could be the one weighed, so
+       * neither is given a price worked out from it.
+       */
+      const open = (l: T | null) => l != null && l.totalCents == null && !measured.has(l);
+      if (layout === 0 && !line.totalCents && open(prev) && open(next)) continue;
+
+      const host = chooseHost(line, prev, next, measured, layout > 0);
+      /*
+       * Money that belongs to neither neighbour stays on the receipt. The name
+       * it was printed under was missed, and folding it away would make the
+       * total the only trace that anything had been bought.
+       */
+      if (host && belongsTo(host, line)) {
         absorb(host, line);
+        measured.add(host);
         continue;
       }
     }
@@ -330,8 +464,9 @@ export function foldContinuations<T extends Foldable>(lines: readonly T[]): T[] 
      * genuine 1kg bag of something priced at 1,25 is never touched, whatever it
      * is called.
      */
-    if (line.totalCents === 0 && QUANTITY_ONLY.test(line.raw) && out.length > 0) {
+    if (!line.totalCents && isQuantityRow(line.raw) && out.length > 0) {
       absorb(out[out.length - 1], line);
+      measured.add(out[out.length - 1]);
       continue;
     }
 
@@ -583,6 +718,13 @@ function doubledDiscountsIn(
 ): number[] {
   const { goodsCents: printedGoods, paidCents: printedPaid } = totals;
   if (printedPaid == null) return [];
+  /*
+   * Nothing is doubled on a receipt that already comes to what was paid. A till
+   * that takes a reduction off an item and THEN prints its subtotal leaves the
+   * two printed totals closer together than its discounts, and that looked like
+   * a copy: a real 2,12 off was thrown away on a receipt that was read perfectly.
+   */
+  if (round(printedPaid) === round(computedPaid)) return [];
 
   /*
    * How much too much was taken off.
@@ -620,15 +762,26 @@ function doubledDiscountsIn(
 
   const at = (i: number) => round(lines[i]!.totalCents);
 
+  /*
+   * A copy is a copy OF something: the same amount again, or the others added
+   * up. Without either, the gap has another cause and the reduction is real.
+   */
+  const copies = (dropped: readonly number[]): boolean => {
+    const rest = discounts.filter((i) => !dropped.includes(i));
+    const sum = rest.reduce((n, i) => n + at(i), 0);
+    return dropped.every((i) => at(i) === sum || rest.some((r) => at(r) === at(i)));
+  };
+
   // A single line: a summary, or a line read twice. Last match — see above.
-  const singles = discounts.filter((i) => -at(i) === gap);
+  const singles = discounts.filter((i) => -at(i) === gap && copies([i]));
   if (singles.length > 0) return [singles[singles.length - 1]!];
 
   // A pair: two savings blocks, or two products each duplicated.
   for (let a = discounts.length - 1; a >= 1; a -= 1) {
     for (let b = a - 1; b >= 0; b -= 1) {
-      if (-(at(discounts[a]!) + at(discounts[b]!)) === gap) {
-        return [discounts[b]!, discounts[a]!];
+      const pair = [discounts[b]!, discounts[a]!];
+      if (-(at(pair[0]!) + at(pair[1]!)) === gap && copies(pair)) {
+        return pair;
       }
     }
   }
@@ -749,7 +902,29 @@ export function reconcile(lines: ReceiptLine[], totals: ReceiptTotals): Reconcil
   const roundingCents = sum('rounding');
 
 
-  if (!subtotalUnusable && totals.goodsCents != null && round(goodsCents) !== round(totals.goodsCents)) {
+  /*
+   * WHERE THE SUBTOTAL IS PRINTED decides what is in it.
+   *
+   *     KAFFEE              7,99
+   *       Rabatt           -2,00
+   *     PFAND               0,25
+   *     ZWISCHENSUMME       6,24
+   *     COUPON             -1,00
+   *
+   * A till prints the subtotal under the rows it has added so far, item
+   * discounts and deposits included. So it may equal the items alone, or the
+   * items with every adjustment above some point on the paper. Anything else is
+   * still a mismatch.
+   */
+  const subtotals = [round(goodsCents)];
+  let running = goodsCents;
+  for (const l of kept) {
+    if (l.kind !== 'deposit' && l.kind !== 'discount' && l.kind !== 'rounding') continue;
+    running += l.totalCents;
+    subtotals.push(round(running));
+  }
+
+  if (!subtotalUnusable && totals.goodsCents != null && !subtotals.includes(round(totals.goodsCents))) {
     problems.push(
       `items add up to ${goodsCents} but the receipt says ${totals.goodsCents}`,
     );
@@ -1043,7 +1218,7 @@ export function outcomeOf(result: ReconcileResult): Outcome {
  * the wrong brief on an ordinary misread digit.
  */
 export function unexplainedCents(
-  lines: readonly ReceiptLine[],
+  lines: readonly Pick<ReceiptLine, 'multiplier' | 'unitPriceCents' | 'totalCents'>[],
   result: ReconcileResult,
 ): number {
   const gap = outcomeOf(result).gapCents;

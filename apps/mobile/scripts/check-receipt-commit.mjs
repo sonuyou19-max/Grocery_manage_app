@@ -82,9 +82,14 @@ const lifted = [
     .replace(/\): string \{/g, ') {'),
 ];
 
+// Lifted for the same reason: which prices count as missing is decided once.
+const reviewLib = readFileSync(join(SRC, 'lib', 'receipt-review.ts'), 'utf8');
+const missingRule = reviewLib.match(/export function priceMissing[\s\S]*?\r?\n\}/)?.[0] ?? '';
+
 const source = [
   supermarkets,
   lifted[0],
+  missingRule,
   commit
     .replace(/^import\s[^;]*?;/gm, '')
     .replace(/export async function claimReceipt[\s\S]*?\n\}/, ''),
@@ -172,6 +177,22 @@ console.log('\na receipt from abroad');
   const silent = planCommit({ ...RECEIPT, currency: null }, PURCHASES, decide(), ROWS, NOW, 'import', 'PLN');
   eq('a paper that does not say is the shopper’s own money', silent.purchases[0].detail.priceCents, 299);
   eq('...and is filed as that', silent.receipt.currency, 'PLN');
+}
+
+/* ------------------------------------------------- a price nobody could read */
+
+console.log('\nan unreadable price');
+{
+  const blank = [buy('a', 'eieren', 0, { amount: 'unread' }), buy('b', 'gratis tas', 0)];
+  const asScanned = new Map([['a', seed(blank[0], { itemId: 'i1' })], ['b', seed(blank[1])]]);
+  const plan = planCommit(RECEIPT, blank, asScanned, ROWS, NOW, 'import', 'EUR');
+  eq('it is logged without a price, and a free item still costs nothing',
+    plan.purchases.map((p) => p.detail.priceCents), [null, 0]);
+  eq('...and leaves a price typed on the list alone', 'priceCents' in plan.patches[0].patch, false);
+  const typed = new Map(asScanned);
+  typed.set('a', { ...typed.get('a'), priceCents: 259 });
+  eq('...until somebody fills it in',
+    planCommit(RECEIPT, blank, typed, ROWS, NOW, 'import', 'EUR').purchases[0].detail.priceCents, 259);
 }
 
 /* --------------------------------------------------------- the instant -- */

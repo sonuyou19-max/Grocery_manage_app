@@ -98,7 +98,7 @@ export type PickedImages =
  * Two passes at most, matching the camera's. If a receipt is somehow still over
  * the ceiling at 0.6, that is a photograph of something other than a receipt.
  */
-async function fit(uri: string): Promise<string | null> {
+export async function fit(uri: string, width?: number): Promise<string | null> {
   const mod = imageManipulator();
   if (!mod) return null;
 
@@ -110,7 +110,8 @@ async function fit(uri: string): Promise<string | null> {
         // ratio from whichever edge is given, and a receipt is far taller than
         // it is wide — constraining the WIDTH is what bounds a portrait
         // photograph's pixels without cropping any of the print away.
-        [{ resize: { width: TARGET_LONG_EDGE } }],
+        // Never made LARGER: a long narrow screenshot has no detail to gain.
+        width != null && width <= TARGET_LONG_EDGE ? [] : [{ resize: { width: TARGET_LONG_EDGE } }],
         { compress, format: mod.SaveFormat.JPEG, base64: true },
       );
       if (out.base64 && !tooLarge(out.base64)) return out.base64;
@@ -264,7 +265,7 @@ export async function pickReceiptPhotos(): Promise<PickedImages> {
 
   const images: { uri: string; base64: string }[] = [];
   for (const asset of picked.assets) {
-    const base64 = await fit(asset.uri);
+    const base64 = await fit(asset.uri, asset.width);
     if (!base64) continue;
     // The shrunk image is what gets sent, so it is what the thumbnail shows —
     // one image, not an original kept alongside a copy of it.

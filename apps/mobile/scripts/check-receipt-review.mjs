@@ -625,7 +625,7 @@ assert(/const source = run \?\? saved;/.test(sheet), 'both ways in resolve to on
  * it is silent every time.
  */
 assert(
-  /const receipt = source \? \{ \.\.\.source\.receipt, \.\.\.edits \} : null;/.test(sheet),
+  /const receipt = source\s*\? withPaid\(\{ \.\.\.source\.receipt, \.\.\.edits \}, source\.purchases, decisions\)\s*: null;/.test(sheet),
   'the corrections are merged over the scan',
 );
 /*
@@ -907,8 +907,13 @@ assert(
 );
 
 assert(
-  /!receipt\.reconciled && \(/.test(sheet),
+  /problems \?\? \[\]\)\.length > 0\s*\? t\('receipt\.notReconciled'\)/.test(sheet) && /\{warning && \(/.test(sheet),
   'the reconciliation banner is shown when the scan did not reconcile',
+);
+assert(
+  /t\('receipt\.pricesMissing'/.test(sheet) && /paidRead === false\s*\? t\('receipt\.totalNotRead'\)/.test(sheet),
+  '...and when a price or the total could not be read at all',
+  'a receipt nothing could be checked on used to look exactly like one that added up',
 );
 
 /*
@@ -1041,7 +1046,7 @@ assert(
   'price, size and pack count are each their own chip',
 );
 assert(
-  /d\.quantity == null \? '···'/.test(sheet),
+  /d\.quantity == null \? '···'/.test(sheet) && /noPrice \? unknownPrice : money/.test(sheet),
   'a size the receipt never gave shows a placeholder',
   'an empty chip has to look different from a value, or a gap reads as a number',
 );
@@ -1060,7 +1065,7 @@ assert(
  * that the price chip already IS the total.
  */
 assert(
-  /\{d\.packs > 1 && \(\s*<View style=\{styles\.totalRow\}>/.test(sheet),
+  /\{d\.packs > 1 && \(!noPrice \|\| typedUnit != null\) && \(\s*<View style=\{styles\.totalRow\}>/.test(sheet),
   'the computed total appears only for more than one pack',
   'printing the total beside an identical price chip says nothing twice',
 );

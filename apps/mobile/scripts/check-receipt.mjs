@@ -829,7 +829,7 @@ check_(
 );
 check_(
   'a failed reconciliation is repaired on a stronger model',
-  /MODEL_CAREFUL/.test(fn) && /if \(better\.ok \|\| isBetter\(/.test(fn),
+  /MODEL_CAREFUL/.test(fn) && /\|\| isBetter\(retryOutcome, firstOutcome\)/.test(fn),
 );
 /*
  * TWO TRANSCRIPTIONS AT MOST, AND THE SECOND ONE HAS TO EARN IT.
@@ -915,7 +915,7 @@ check_(
  */
 check_(
   'the choice is made on how far off the money is',
-  /const misreadLine = gapCents > reReadThreshold;/.test(fn),
+  /const misreadLine = unread\.length === 0 && gapCents > reReadThreshold;/.test(fn),
 );
 check_(
   '...against a euro or one percent, whichever is larger',
@@ -978,7 +978,7 @@ check_(
 );
 check_(
   '...the reconciler’s own numbers reaching it',
-  /await repair\(parsed, result\.badLines, result\.details\)/.test(fn),
+  /await repair\(parsed, result\.badLines, result\.details, unread\)/.test(fn),
 );
 /*
  * And the prompt must not undo it. It used to read "your job is the rows in
@@ -1357,11 +1357,11 @@ check_('...and the prompt says a future date is a misreading', /A receipt cannot
 }
 
 {
-  const gate = /const worthRetrying = result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/;
-  check_('the function gates its retry on money', gate.test(fn));
+  const gate = /const worthRetrying =\s*unread\.length > 0 \|\| result\.details\.some\(\(d\) => MONEY_CODES\.includes\(d\.code\)\);/;
+  check_('the function gates its retry on money, or on a price nobody could read', gate.test(fn));
   check_(
     '...and only retries when the first read actually failed',
-    /if \(!result\.ok && worthRetrying\)/.test(fn),
+    /if \(worthRetrying\) \{/.test(fn) && fn.match(/await repair\(/g)?.length === 1,
   );
 }
 
@@ -1580,7 +1580,7 @@ is('outcomeOf measures the gap in cents', outcomeOf(paidOff).gapCents, 770);
 
 check_(
   'the retry keeps its answer through isBetter',
-  /if \(better\.ok \|\| isBetter\(retryOutcome, firstOutcome\)\)/.test(fn),
+  /if \(\(better\.ok && stillUnread <= unread\.length\) \|\| isBetter\(retryOutcome, firstOutcome\) \|\| fewerHoles\)/.test(fn),
 );
 /*
  * The log has to say what the retry DID. It recorded which branch was chosen
