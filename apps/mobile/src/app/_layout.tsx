@@ -22,6 +22,7 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { ToastProvider } from '@/components/toast';
 import { hydrateCategoryCache } from '@/lib/categorize';
 import { hydrateItemHomeLists } from '@/lib/item-home-list';
+import { loadFonts } from '@/lib/fonts';
 import { fold, setEmojiLexicon } from '@/lib/item-emoji';
 import { hydrateLexicon, lexiconLookup, syncLexicon } from '@/lib/item-lexicon';
 import { setGroupLexicon } from '@/lib/nutrition';
@@ -39,6 +40,10 @@ import { HouseholdProvider } from '@/store/household';
 import { LocaleProvider } from '@/store/locale';
 import { PantryIntelProvider } from '@/store/pantry-intel';
 import { palette } from '@/theme';
+
+// Before the first render, not in an effect, so the read is already under way when
+// the boot screen asks about it. See lib/fonts.
+void loadFonts();
 
 const navLight: NavTheme = {
   ...DefaultTheme,

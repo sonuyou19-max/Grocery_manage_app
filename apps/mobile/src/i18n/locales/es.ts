@@ -212,10 +212,6 @@ const es = {
       other: '%{count} artículos por revisar · 10 segundos',
     },
     vibeListedTitle: 'Ya está resuelto 🧺',
-    vibeListedBody: {
-      one: 'El único producto que se está acabando ya está en una lista — nada que revisar. Te aviso cuando algo nuevo empiece a escasear.',
-      other: 'Los %{count} productos que se están acabando ya están en una lista — nada que revisar. Te aviso cuando algo nuevo empiece a escasear.',
-    },
     vibeLearningTitle: 'Todavía estoy aprendiendo tu ritmo',
     vibeLearningBody: 'Compra como lo harías normalmente. Después de unas cuantas compras te avisaré antes de que se acaben las cosas.',
     vibeEmpty1Title: 'Todo bien en la despensa 🧺',
@@ -231,7 +227,10 @@ const es = {
     deleteConfirm: 'Eliminar',
     renameA11y: 'Cambiar el nombre de %{name}',
     yourLists: 'Tus listas',
-    holdToEdit: 'mantén pulsado para editar',
+    edit: 'Editar',
+    leftToBuy: '%{count} por comprar',
+    allBought: 'Todo comprado',
+    nothingOnIt: 'Aún está vacía',
     buildWeekly: 'Crear la lista de esta semana',
     emptyTitle: 'Aún no hay listas',
     emptyBody:
@@ -396,7 +395,6 @@ const es = {
   },
   staple: {
     badge: 'Básico',
-    openFor: 'Ajustes de reposición de %{item}',
     keepTitle: 'Tenerlo siempre en casa',
     keepHint: 'Aparece primero en el Repaso de despensa cuando toca, así nunca se acaba sin avisar.',
     cadenceTitle: 'Cada cuánto lo repones',
@@ -654,12 +652,10 @@ const es = {
   },
   pantry: {
     subtitleEmpty: 'Lo que Korb controla',
-    subtitleTracked: '%{count} controlados · %{low} agotándose',
     emptyTitle: 'Aún no hay nada controlado',
     emptyBody:
       'A medida que marcas artículos de tus listas, Korb aprende lo rápido que los gastas y los controla aquí. O toca «Seguir artículo» para añadir un básico que siempre tienes en casa.',
     search: 'Busca en tu despensa',
-    historyFor: 'Historial de compras de %{item}',
     noMatchesTitle: 'Sin resultados',
     noMatchesBody: 'Nada en tu despensa coincide con «%{query}».',
     runningLow: 'Agotándose',
@@ -753,6 +749,9 @@ const es = {
   },
   insights: {
     subtitle: 'Tu compra, entendida',
+    tabMoney: 'Gastos',
+    tabFood: 'Comida',
+    tabClimate: 'Clima',
     basketTitle: 'En tu cesta',
     basketHint: { one: '%{count} alimento', other: '%{count} alimentos' },
     basketNote: 'Una guía aproximada por artículo — no es un contador nutricional.',
@@ -801,9 +800,6 @@ const es = {
   },
   listDetail: {
     gone: 'Esta lista ya no existe.',
-    anyStore: 'Cualquier tienda',
-    inCartCount: '%{checked}/%{total} comprados',
-    toBuy: 'Por comprar',
     inCartLabel: 'En el carrito',
     priced: 'Con precio',
     pricedOf: '%{count} de %{total}',
@@ -817,6 +813,7 @@ const es = {
     addItemBtn: 'Artículo',
     addItem: 'Añadir un artículo…',
     delete: 'Eliminar',
+    removeItem: 'Quitar de la lista',
     dupTitle: 'Ya está en la lista',
     dupHere: '«%{name}» ya está aquí.',
     dupHereCart: '«%{name}» ya está aquí (en tu carrito).',
@@ -837,6 +834,7 @@ const es = {
     allDoneTitle: 'Todo en el carrito',
     allDoneBody: 'Todo marcado. Buena compra.',
     finish: 'Terminar la compra',
+    inBasket: '%{checked} de %{total} en la cesta',
   },
   itemSheet: {
     editItem: 'Editar artículo',
@@ -922,8 +920,6 @@ const es = {
   },
   vibeCheck: {
     left: 'quedan %{count}',
-    swipeHint: '← A la lista      Aún bien →',
-    toReview: '%{count} por revisar',
     allSet: 'Todo listo.',
     allSetSub: 'Genial — han sido diez segundos.',
     emptyTitle: 'Nada que revisar',

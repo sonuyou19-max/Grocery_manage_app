@@ -213,10 +213,6 @@ const de = {
       other: '%{count} Artikel prüfen · 10 Sekunden',
     },
     vibeListedTitle: 'Schon erledigt 🧺',
-    vibeListedBody: {
-      one: 'Das eine Produkt, das zur Neige geht, steht schon auf einer Liste — nichts zu prüfen. Ich melde mich, wenn etwas Neues knapp wird.',
-      other: 'Die %{count} Produkte, die zur Neige gehen, stehen alle schon auf einer Liste — nichts zu prüfen. Ich melde mich, wenn etwas Neues knapp wird.',
-    },
     vibeLearningTitle: 'Ich lerne noch deinen Rhythmus',
     vibeLearningBody: 'Kauf einfach wie gewohnt ein. Nach ein paar Einkäufen sage ich dir Bescheid, bevor etwas ausgeht.',
     vibeEmpty1Title: 'In der Speisekammer ist alles gut 🧺',
@@ -232,7 +228,10 @@ const de = {
     deleteConfirm: 'Löschen',
     renameA11y: '%{name} umbenennen',
     yourLists: 'Deine Listen',
-    holdToEdit: 'gedrückt halten zum Bearbeiten',
+    edit: 'Bearbeiten',
+    leftToBuy: 'Noch %{count} zu kaufen',
+    allBought: 'Alles gekauft',
+    nothingOnIt: 'Noch nichts drauf',
     buildWeekly: 'Wochenliste zusammenstellen',
     emptyTitle: 'Noch keine Listen',
     emptyBody:
@@ -397,7 +396,6 @@ const de = {
   },
   staple: {
     badge: 'Basis',
-    openFor: 'Nachkauf-Einstellungen für %{item}',
     keepTitle: 'Immer vorrätig halten',
     keepHint: 'Kommt im Vorrats-Check zuerst, wenn es fällig ist — damit es nie unbemerkt ausgeht.',
     cadenceTitle: 'Wie oft du nachkaufst',
@@ -655,12 +653,10 @@ const de = {
   },
   pantry: {
     subtitleEmpty: 'Was Korb im Blick hat',
-    subtitleTracked: '%{count} erfasst · %{low} gehen zur Neige',
     emptyTitle: 'Noch nichts erfasst',
     emptyBody:
       'Während du Artikel von deinen Listen abhakst, lernt Korb, wie schnell du sie verbrauchst, und erfasst sie hier. Oder tippe auf „Artikel verfolgen“, um einen Vorrat hinzuzufügen, den du immer zu Hause hast.',
     search: 'Vorrat durchsuchen',
-    historyFor: 'Kaufhistorie für %{item}',
     noMatchesTitle: 'Keine Treffer',
     noMatchesBody: 'Nichts in deinem Vorrat passt zu „%{query}“.',
     runningLow: 'Geht zur Neige',
@@ -754,6 +750,9 @@ const de = {
   },
   insights: {
     subtitle: 'Dein Einkauf, verstanden',
+    tabMoney: 'Ausgaben',
+    tabFood: 'Essen',
+    tabClimate: 'Klima',
     basketTitle: 'In deinem Korb',
     basketHint: { one: '%{count} Lebensmittel', other: '%{count} Lebensmittel' },
     basketNote: 'Nur ein grober Anhaltspunkt pro Artikel — kein Ernährungstracker.',
@@ -802,9 +801,6 @@ const de = {
   },
   listDetail: {
     gone: 'Diese Liste gibt es nicht mehr.',
-    anyStore: 'Beliebiges Geschäft',
-    inCartCount: '%{checked}/%{total} gekauft',
-    toBuy: 'Zu kaufen',
     inCartLabel: 'Im Wagen',
     priced: 'Mit Preis',
     pricedOf: '%{count} von %{total}',
@@ -818,6 +814,7 @@ const de = {
     addItemBtn: 'Artikel',
     addItem: 'Artikel hinzufügen…',
     delete: 'Löschen',
+    removeItem: 'Von der Liste entfernen',
     dupTitle: 'Steht schon auf der Liste',
     dupHere: '„%{name}“ steht schon hier.',
     dupHereCart: '„%{name}“ steht schon hier (in deinem Wagen).',
@@ -839,6 +836,7 @@ const de = {
     allDoneTitle: 'Alles im Wagen',
     allDoneBody: 'Alles abgehakt. Guter Einkauf.',
     finish: 'Einkauf beenden',
+    inBasket: '%{checked} von %{total} im Korb',
   },
   itemSheet: {
     editItem: 'Artikel bearbeiten',
@@ -925,8 +923,6 @@ const de = {
   },
   vibeCheck: {
     left: 'noch %{count}',
-    swipeHint: '← Auf Liste      Noch gut →',
-    toReview: '%{count} zu prüfen',
     allSet: 'Alles erledigt.',
     allSetSub: 'Schön — das hat zehn Sekunden gedauert.',
     emptyTitle: 'Nichts zu prüfen',

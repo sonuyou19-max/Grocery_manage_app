@@ -26,6 +26,7 @@ import { RangeCard } from "@/components/range-card";
 import { InsightsTeaser } from "@/components/insights-teaser";
 import { PlusBadge } from "@/components/plus-badge";
 import { Screen } from "@/components/screen";
+import { Segmented } from "@/components/segmented";
 import { SupermarketBadge } from "@/components/supermarket-badge";
 import { WeeklyRecapCard } from "@/components/weekly-recap-card";
 import { SpendTrendChart } from "@/components/spend-trend-chart";
@@ -139,6 +140,8 @@ interface StapleDatum {
  * The split also buys the stronger property: a guest's figures are never
  * computed at all, so no rendering slip can leak them through the blur.
  */
+type Topic = "money" | "food" | "climate";
+
 export default function InsightsScreen() {
   const { user } = useAuth();
   if (!user) return <InsightsTeaser />;
@@ -235,6 +238,7 @@ function SignedInInsights() {
   // One state, not one flag per card: only ever one sheet is up, and four
   // booleans would let a bug open two Modals at once — which on Android is the
   // stacked-window hazard lib/modal-nav.ts exists for.
+  const [topic, setTopic] = useState<Topic>("money");
   const [expanded, setExpanded] = useState<Expanded | null>(null);
   /*
    * Which card the sheet is SHOWING, which is not the same question once it is
@@ -508,442 +512,478 @@ function SignedInInsights() {
           price and paid status line up without argument. */}
       {!locked && <WeeklyRecapCard />}
 
-      {cart.total > 0 && (
-        <Card order={0}>
-          <CardHead
-            icon="nutrition-outline"
-            title={t("insights.basketTitle")}
-            hint={t("insights.basketHint", { count: cart.total })}
-          />
-          <BalanceBar slices={cart.slices} />
-          {/* A route rather than a sheet, unlike everything else that expands
-              on this tab — see app/basket.tsx for why. Whole footer is the
-              target, not just the chevron. */}
-          <Pressable
-            onPress={() => {
-              haptics.tick();
-              router.push("/basket");
-            }}
-            accessibilityRole="button"
-            style={styles.basketMore}
-          >
-            <Text style={[type.sub, styles.grow, { color: colors.muted }]}>
-              {t("insights.basketNote")}
-            </Text>
-            <Text style={[type.sub, { color: colors.accent }]}>
-              {t("basket.seeAll")}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.accent} />
-          </Pressable>
-        </Card>
-      )}
+      {/*
+        Three questions, one at a time.
 
-      {/* FREE, and the only new card that is.
-          The impact mix is what makes the dots on the list mean something —
-          without a place that adds them up, a coloured dot is decoration. It is
-          also the hook: somebody has to see the feature work before there is
-          any reason to pay for its history. See lib/eco.ts for why the number
-          is what it is. */}
-      <EcoCard
-        order={1}
-        eco={eco}
-        heaviest={heaviest}
-        now={now}
-        range={ecoRange}
-        onRange={setEcoRange}
-        /* Not `eco.score != null` — that is derived from the chosen window, so
-           it hid the card and its own range picker together. See range-card. */
-        ever={hasEcoEver}
+        This tab had grown to a dozen cards of the same weight in one scroll —
+        spending, then climate, then stock, then spending again — and finding any
+        of them was a matter of remembering how far down it was. What is money
+        going on, what are we eating, and what does it weigh on the climate are
+        separate visits, so they are separate shelves. No card was taken away.
+      */}
+      <Segmented
+        segments={[
+          { key: "money", label: t("insights.tabMoney") },
+          { key: "food", label: t("insights.tabFood") },
+          { key: "climate", label: t("insights.tabClimate") },
+        ]}
+        value={topic}
+        onChange={setTopic}
       />
 
-      {/* FREE, and ungated on data — it is a fact about the month rather than
-          about the reader, so it is the one card a day-one install can show.
-          Directly after the climate card on purpose: see EcoCard's header, which
-          now depends on something good following it. */}
-      <SeasonCard now={now} order={2} />
-
-      {/* Plus: HIDE, not prompt. A pantry mix is a ring and a legend — there is
-          no shell worth leaving behind, and a locked one would just be a
-          rectangle asking for money in the middle of the reader's own figures.
-          The Plus card at the foot of the tab makes the offer once.
-
-          No `hint` here, unlike the basket above: the total now sits in the
-          middle of the ring, and the same count in both places was the header
-          repeating what the chart already said. */}
-      {!locked && pantry.total > 0 && (
-        <Card order={3}>
-          <CardHead
-            icon="file-tray-full-outline"
-            title={t("insights.pantryMixTitle")}
-          />
-          <BalanceDonut slices={pantry.slices} total={pantry.total} />
-          {/* The same footer the basket card carries, to the same kind of
-              page — see app/pantry-mix.tsx. Whole footer is the target, not
-              just the chevron. */}
-          <Pressable
-            onPress={() => {
-              haptics.tick();
-              router.push("/pantry-mix");
-            }}
-            accessibilityRole="button"
-            style={styles.basketMore}
-          >
-            <Text style={[type.sub, styles.grow, { color: colors.muted }]}>
-              {t("insights.pantryMixNote")}
-            </Text>
-            <Text style={[type.sub, { color: colors.accent }]}>
-              {t("pantryMix.seeAll")}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.accent} />
-          </Pressable>
-        </Card>
-      )}
-
-      {/* Plus: HIDE, same reasoning. Staples is a list of names; without the
-          names there is nothing to show. */}
-      {/* `ever` is the unfiltered log, `empty` the chosen window. Mounted on
-          `staples.length > 0` this card vanished — with its own range picker —
-          the moment you asked it about a week you did not shop. */}
-      {!locked && (
-        <RangeCard
-          order={4}
-          icon="repeat-outline"
-          title={t("insights.staplesTitle")}
-          range={stapleRange}
-          onRange={setStapleRange}
-          ever={purchases.length > 0}
-          empty={staples.length === 0}
-          emptyMessage={t("insights.noneBoughtInRange")}
-        >
-          {/* Five, then a door. A household with sixty tracked items turned this
-            card into most of the tab, and the sixtieth staple is not what
-            anybody came for — but it should still be reachable. */}
-          {staples.slice(0, STAPLES_SHOWN).map((s) => (
-            <View key={s.key} style={styles.row}>
-              <StapleRow staple={s} />
-            </View>
-          ))}
-          {staples.length > STAPLES_SHOWN && (
-            <ViewAllRow
-              label={t("insights.viewAllStaples", { count: staples.length })}
-              onPress={() => setExpanded("staples")}
-            />
-          )}
-        </RangeCard>
-      )}
-
-      {/* No per-item purchase history here. The Pantry already gives every item
-          a history behind a tap, and a second copy on this tab was the same
-          data twice — one row per item-and-shop, which also grew without bound
-          and made Insights unreadable the more you shopped. Insights answers
-          "where is my money going"; the Pantry answers "what happened with this
-          one thing". See components/purchase-ledger.tsx for the surviving one. */}
-
-      {/* Spend across weeks, from the purchase log — this is the only card that
-          survives deleting the list the prices were logged on. */}
-      {hasTrend && (
-        <Card order={5}>
-          <CardHead
-            icon="stats-chart-outline"
-            title={t("insights.trendTitle")}
-            hint={t("insights.trendWeeks", { count: trend.weeks.length })}
-          />
-          <View style={styles.heroRow}>
-            <AnimatedMoney
-              value={trend.averageCents}
-              style={[type.h1, { color: colors.ink }]}
-            />
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("insights.trendPerWeek")}
-            </Text>
-          </View>
-          {trend.weekOverWeekCents != null && (
-            <View style={styles.deltaRow}>
-              <Ionicons
-                name={trend.weekOverWeekCents >= 0 ? "arrow-up" : "arrow-down"}
-                size={14}
-                // Neither direction is good or bad — spending more isn't a
-                // failure — so this stays ink, not a status colour.
-                color={colors.muted}
+      {topic === "money" && (
+        <>
+          {/* Spend across weeks, from the purchase log — this is the only card that
+              survives deleting the list the prices were logged on. */}
+          {hasTrend && (
+            <Card order={1}>
+              <CardHead
+                icon="stats-chart-outline"
+                title={t("insights.trendTitle")}
+                hint={t("insights.trendWeeks", { count: trend.weeks.length })}
               />
-              {/*
-                A PERCENTAGE ONLY WHILE IT IS STILL READ AS A PROPORTION.
+              <View style={styles.heroRow}>
+                <AnimatedMoney
+                  value={trend.averageCents}
+                  style={[type.h1, { color: colors.ink }]}
+                />
+                <Text style={[type.sub, { color: colors.muted }]}>
+                  {t("insights.trendPerWeek")}
+                </Text>
+              </View>
+              {trend.weekOverWeekCents != null && (
+                <View style={styles.deltaRow}>
+                  <Ionicons
+                    name={trend.weekOverWeekCents >= 0 ? "arrow-up" : "arrow-down"}
+                    size={14}
+                    // Neither direction is good or bad — spending more isn't a
+                    // failure — so this stays ink, not a status colour.
+                    color={colors.muted}
+                  />
+                  {/*
+                    A PERCENTAGE ONLY WHILE IT IS STILL READ AS A PROPORTION.
                 
-                This said "5797% more than the week before", which was
-                arithmetically correct: €117 against a week where a single
-                €1,98 item had been logged. Nobody reads 5797% as a
-                proportion — it is a number that has stopped meaning anything,
-                on a card whose whole job is to mean something.
+                    This said "5797% more than the week before", which was
+                    arithmetically correct: €117 against a week where a single
+                    €1,98 item had been logged. Nobody reads 5797% as a
+                    proportion — it is a number that has stopped meaning anything,
+                    on a card whose whole job is to mean something.
                 
-                A grocery week is often not a base worth dividing by. People
-                shop fortnightly, do one big shop and three top-ups, go away.
-                So past a quadrupling the card shows the MONEY, which cannot
-                explode because subtraction has no denominator, and which
-                answers the question a percentage was standing in for.
-              */}
-              <Text style={[type.sub, { color: colors.muted }]}>
-                {trend.weekOverWeek != null && Math.abs(trend.weekOverWeek) < 3
-                  ? t(
-                      trend.weekOverWeek >= 0
-                        ? "insights.trendUp"
-                        : "insights.trendDown",
-                      { percent: Math.abs(Math.round(trend.weekOverWeek * 100)) },
-                    )
-                  : t(
-                      trend.weekOverWeekCents >= 0
-                        ? "insights.trendUpMoney"
-                        : "insights.trendDownMoney",
-                      { amount: money(Math.abs(trend.weekOverWeekCents)) },
-                    )}
-              </Text>
-            </View>
-          )}
-          <SpendTrendChart
-            weeks={trend.weeks}
-            currentWeekStart={weekStartOf(now)}
-            peakWeekStart={trend.peak?.weekStart ?? null}
-            averageCents={trend.averageCents}
-          />
-          <Text style={[type.sub, { color: colors.muted }]}>
-            {t("insights.trendCaveat")}
-          </Text>
-          {/* The one sentence worth keeping from the Plus card that used to sit
-              at the foot of this tab. It belongs on the chart it is about: a
-              free reader looking at five weeks of bars needs to know the axis is
-              a tier boundary and not the whole of their history. Said plainly,
-              in the same breath as the caveat, and not as a sales pitch — the
-              badge in the header is where the selling happens. */}
-          {locked && (
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("plus.showingWeeks", { count: freeWeeks })}
-            </Text>
-          )}
-        </Card>
-      )}
-
-      {/* Items that cost more (or less) than they usually do. Plus: "usually"
-          is a claim about the past, and five weeks is not enough past to make
-          it. */}
-      {!locked && moves.length > 0 && (
-        <Card order={6}>
-          <CardHead
-            icon="swap-vertical-outline"
-            title={t("insights.movesTitle")}
-            hint={t("insights.movesHint")}
-          />
-          {moves.slice(0, MOVES_SHOWN).map((m) => (
-            <MoveRow key={m.key} move={m} />
-          ))}
-          {moves.length > MOVES_SHOWN && (
-            <ViewAllRow
-              label={t("insights.viewAllMoves", { count: moves.length })}
-              onPress={() => setExpanded("moves")}
-            />
-          )}
-        </Card>
-      )}
-
-      {/* pricedItems, the array — NOT the `priced` filter it came from.
-          `priced.length` is a function's arity: permanently 1, never 0, and a
-          perfectly valid number as far as TypeScript is concerned. So this card
-          rendered on every account that had never entered a price, the empty
-          state two branches down was unreachable, and the header read "1 priced"
-          above a total of €0.00. */}
-        {/*
-          THE RECEIPTS, above the spending they are the evidence for.
-
-          Placed here and not lower because of what it is for: everything below
-          this card is arithmetic over the purchase log, and this is the only
-          card on the tab from which a wrong number in that log can be fixed. A
-          shopper who looks at a spending figure and thinks "that is not right"
-          should find the way to check it in the same glance, not three screens
-          further down.
-
-          Hidden entirely when the household has never scanned one. An empty
-          state here would be advertising a feature on a tab about numbers, and
-          the place that offers scanning is the list screen where the receipt is
-          actually in somebody's hand.
-        */}
-        {recentReceipts.length > 0 && (
-          <Card order={7}>
-            <CardHead
-              icon="receipt-outline"
-              title={t("receipts.title")}
-              action={
-                <Pressable
-                  onPress={() => {
-                    haptics.tick();
-                    router.push("/receipts");
-                  }}
-                  accessibilityRole="button"
-                  hitSlop={8}
-                >
-                  <Text style={[type.sub, { color: colors.accent }]}>
-                    {t("receipts.seeAll")}
+                    A grocery week is often not a base worth dividing by. People
+                    shop fortnightly, do one big shop and three top-ups, go away.
+                    So past a quadrupling the card shows the MONEY, which cannot
+                    explode because subtraction has no denominator, and which
+                    answers the question a percentage was standing in for.
+                  */}
+                  <Text style={[type.sub, { color: colors.muted }]}>
+                    {trend.weekOverWeek != null && Math.abs(trend.weekOverWeek) < 3
+                      ? t(
+                          trend.weekOverWeek >= 0
+                            ? "insights.trendUp"
+                            : "insights.trendDown",
+                          { percent: Math.abs(Math.round(trend.weekOverWeek * 100)) },
+                        )
+                      : t(
+                          trend.weekOverWeekCents >= 0
+                            ? "insights.trendUpMoney"
+                            : "insights.trendDownMoney",
+                          { amount: money(Math.abs(trend.weekOverWeekCents)) },
+                        )}
                   </Text>
-                </Pressable>
-              }
-            />
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("receipts.cardHint")}
-            </Text>
-            {recentReceipts.map((r) => (
-              <ReceiptRow key={r.id} receipt={r} />
-            ))}
-          </Card>
-        )}
-
-
-      {/* Two different empty states, and only one of them means "there is
-          nothing to show here". No price has EVER been logged is the teaser
-          below. This range happens to be empty is NOT: the card stays, with its
-          picker, because unmounting it took away the only control that could
-          get back to a range with data in it. */}
-      {pricedItems.length > 0 ? (
-        <RangeCard
-          order={8}
-          icon="cash-outline"
-          title={t("insights.spendingTitle")}
-          range={spendRange}
-          onRange={setSpendRange}
-          ever={pricedItems.length > 0}
-          empty={spendScoped.length === 0}
-        >
-            <View style={styles.spendTotal}>
-              <Text style={[type.sub, { color: colors.muted }]}>
-                {t("insights.totalLogged")}
-              </Text>
-              <AnimatedMoney
-                value={spendTotal}
-                style={[type.h2, { color: colors.ink }]}
+                </View>
+              )}
+              <SpendTrendChart
+                weeks={trend.weeks}
+                currentWeekStart={weekStartOf(now)}
+                peakWeekStart={trend.peak?.weekStart ?? null}
+                averageCents={trend.averageCents}
               />
-            </View>
-            {spendByCat.map((x) => (
-              <View key={x.category} style={styles.row}>
-                {/*
-                  `glyph`, not a name lookup. These rows are AISLES rather than
-                  items — "Fruit & Veg" is not a thing anybody buys — so there is
-                  no name to resolve and asking emojiFor to match a translated
-                  category label would find nothing in six languages out of
-                  seven. CATEGORY_EMOJI is keyed on the category itself and is
-                  right in all of them.
-                */}
-                <ItemEmoji
-                  name={x.category}
-                  category={x.category}
-                  glyph={CATEGORY_EMOJI[x.category]}
-                />
-                <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
-                  {categoryLabel(x.category, t)}
-                </Text>
+              <Text style={[type.sub, { color: colors.muted }]}>
+                {t("insights.trendCaveat")}
+              </Text>
+              {/* The one sentence worth keeping from the Plus card that used to sit
+                  at the foot of this tab. It belongs on the chart it is about: a
+                  free reader looking at five weeks of bars needs to know the axis is
+                  a tier boundary and not the whole of their history. Said plainly,
+                  in the same breath as the caveat, and not as a sales pitch — the
+                  badge in the header is where the selling happens. */}
+              {locked && (
                 <Text style={[type.sub, { color: colors.muted }]}>
-                  {money(x.cents)}
+                  {t("plus.showingWeeks", { count: freeWeeks })}
                 </Text>
-              </View>
-            ))}
-        </RangeCard>
-      ) : (
-        <Card order={9}>
-          <CardHead
-            icon="pricetag-outline"
-            title={t("insights.spendingTitle")}
-            hint={t("insights.spendingOptional")}
-          />
-          <Text style={[type.sub, { color: colors.muted }]}>
-            {t("insights.spendingEmpty")}
-          </Text>
-        </Card>
-      )}
-
-      {/* Spend per store — whenever a store has ever been priced. Scoped to the
-          chosen range inside, so an empty range says so rather than vanishing. */}
-      <RangeCard
-        order={10}
-        icon="storefront-outline"
-        title={t("insights.whereTitle")}
-        range={storeRange}
-        onRange={setStoreRange}
-        ever={hasStoreSpendEver}
-        empty={storeSpend.length === 0}
-      >
-        {storeSpend.slice(0, STORES_SHOWN).map((s) => (
-          <StoreRow key={s.store ?? "none"} spend={s} />
-        ))}
-        {storeSpend.length > STORES_SHOWN && (
-          <ViewAllRow
-            label={t("insights.viewAllShops", { count: storeSpend.length })}
-            onPress={() => setExpanded("stores")}
-          />
-        )}
-      </RangeCard>
-
-      {/* Cheaper elsewhere — same item priced at 2+ stores. Plus: same reason.
-          Comparing shops needs enough trips to have visited more than one.
-
-          The figures are PER UNIT whenever the user gave a quantity, so they
-          are labelled as such — "€1.00 / L" is a different claim from "€1.00",
-          and somebody who logged a 2 L bottle has to be able to tell which one
-          they are reading. */}
-      {!locked && cheaper.length > 0 && (
-        <Card order={11}>
-          <CardHead
-            icon="trending-down-outline"
-            title={t("insights.cheaperTitle")}
-            hint={t("insights.cheaperHint")}
-          />
-          {cheaper.slice(0, CHEAPER_SHOWN).map((h) => (
-            <CheaperRow key={h.name} hint={h} />
-          ))}
-          {cheaper.length > CHEAPER_SHOWN && (
-            <ViewAllRow
-              label={t("insights.viewAllCheaper", { count: cheaper.length })}
-              onPress={() => setExpanded("cheaper")}
-            />
+              )}
+            </Card>
           )}
-        </Card>
+
+          {/* Two different empty states, and only one of them means "there is
+              nothing to show here". No price has EVER been logged is the teaser
+              below. This range happens to be empty is NOT: the card stays, with its
+              picker, because unmounting it took away the only control that could
+              get back to a range with data in it. */}
+          {pricedItems.length > 0 ? (
+            <RangeCard
+              order={2}
+              icon="cash-outline"
+              title={t("insights.spendingTitle")}
+              range={spendRange}
+              onRange={setSpendRange}
+              ever={pricedItems.length > 0}
+              empty={spendScoped.length === 0}
+            >
+                <View style={styles.spendTotal}>
+                  <Text style={[type.sub, { color: colors.muted }]}>
+                    {t("insights.totalLogged")}
+                  </Text>
+                  <AnimatedMoney
+                    value={spendTotal}
+                    style={[type.h2, { color: colors.ink }]}
+                  />
+                </View>
+                {spendByCat.map((x) => (
+                  <View key={x.category} style={styles.row}>
+                    {/*
+                      `glyph`, not a name lookup. These rows are AISLES rather than
+                      items — "Fruit & Veg" is not a thing anybody buys — so there is
+                      no name to resolve and asking emojiFor to match a translated
+                      category label would find nothing in six languages out of
+                      seven. CATEGORY_EMOJI is keyed on the category itself and is
+                      right in all of them.
+                    */}
+                    <ItemEmoji
+                      name={x.category}
+                      category={x.category}
+                      glyph={CATEGORY_EMOJI[x.category]}
+                    />
+                    <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
+                      {categoryLabel(x.category, t)}
+                    </Text>
+                    <Text style={[type.sub, { color: colors.muted }]}>
+                      {money(x.cents)}
+                    </Text>
+                  </View>
+                ))}
+            </RangeCard>
+          ) : (
+            <Card order={2}>
+              <CardHead
+                icon="pricetag-outline"
+                title={t("insights.spendingTitle")}
+                hint={t("insights.spendingOptional")}
+              />
+              <Text style={[type.sub, { color: colors.muted }]}>
+                {t("insights.spendingEmpty")}
+              </Text>
+            </Card>
+          )}
+
+          {/* Spend per store — whenever a store has ever been priced. Scoped to the
+              chosen range inside, so an empty range says so rather than vanishing. */}
+          <RangeCard
+            order={3}
+            icon="storefront-outline"
+            title={t("insights.whereTitle")}
+            range={storeRange}
+            onRange={setStoreRange}
+            ever={hasStoreSpendEver}
+            empty={storeSpend.length === 0}
+          >
+            {storeSpend.slice(0, STORES_SHOWN).map((s) => (
+              <StoreRow key={s.store ?? "none"} spend={s} />
+            ))}
+            {storeSpend.length > STORES_SHOWN && (
+              <ViewAllRow
+                label={t("insights.viewAllShops", { count: storeSpend.length })}
+                onPress={() => setExpanded("stores")}
+              />
+            )}
+          </RangeCard>
+
+          {/* pricedItems, the array — NOT the `priced` filter it came from.
+              `priced.length` is a function's arity: permanently 1, never 0, and a
+              perfectly valid number as far as TypeScript is concerned. So this card
+              rendered on every account that had never entered a price, the empty
+              state two branches down was unreachable, and the header read "1 priced"
+              above a total of €0.00. */}
+            {/*
+              THE RECEIPTS, above the spending they are the evidence for.
+
+              Placed here and not lower because of what it is for: everything below
+              this card is arithmetic over the purchase log, and this is the only
+              card on the tab from which a wrong number in that log can be fixed. A
+              shopper who looks at a spending figure and thinks "that is not right"
+              should find the way to check it in the same glance, not three screens
+              further down.
+
+              Hidden entirely when the household has never scanned one. An empty
+              state here would be advertising a feature on a tab about numbers, and
+              the place that offers scanning is the list screen where the receipt is
+              actually in somebody's hand.
+            */}
+            {recentReceipts.length > 0 && (
+              <Card order={4}>
+                <CardHead
+                  icon="receipt-outline"
+                  title={t("receipts.title")}
+                  action={
+                    <Pressable
+                      onPress={() => {
+                        haptics.tick();
+                        router.push("/receipts");
+                      }}
+                      accessibilityRole="button"
+                      hitSlop={8}
+                    >
+                      <Text style={[type.sub, { color: colors.accent }]}>
+                        {t("receipts.seeAll")}
+                      </Text>
+                    </Pressable>
+                  }
+                />
+                <Text style={[type.sub, { color: colors.muted }]}>
+                  {t("receipts.cardHint")}
+                </Text>
+                {recentReceipts.map((r) => (
+                  <ReceiptRow key={r.id} receipt={r} />
+                ))}
+              </Card>
+            )}
+
+          {/* Items that cost more (or less) than they usually do. Plus: "usually"
+              is a claim about the past, and five weeks is not enough past to make
+              it. */}
+          {!locked && moves.length > 0 && (
+            <Card order={5}>
+              <CardHead
+                icon="swap-vertical-outline"
+                title={t("insights.movesTitle")}
+                hint={t("insights.movesHint")}
+              />
+              {moves.slice(0, MOVES_SHOWN).map((m) => (
+                <MoveRow key={m.key} move={m} />
+              ))}
+              {moves.length > MOVES_SHOWN && (
+                <ViewAllRow
+                  label={t("insights.viewAllMoves", { count: moves.length })}
+                  onPress={() => setExpanded("moves")}
+                />
+              )}
+            </Card>
+          )}
+
+          {/* Cheaper elsewhere — same item priced at 2+ stores. Plus: same reason.
+              Comparing shops needs enough trips to have visited more than one.
+
+              The figures are PER UNIT whenever the user gave a quantity, so they
+              are labelled as such — "€1.00 / L" is a different claim from "€1.00",
+              and somebody who logged a 2 L bottle has to be able to tell which one
+              they are reading. */}
+          {!locked && cheaper.length > 0 && (
+            <Card order={6}>
+              <CardHead
+                icon="trending-down-outline"
+                title={t("insights.cheaperTitle")}
+                hint={t("insights.cheaperHint")}
+              />
+              {cheaper.slice(0, CHEAPER_SHOWN).map((h) => (
+                <CheaperRow key={h.name} hint={h} />
+              ))}
+              {cheaper.length > CHEAPER_SHOWN && (
+                <ViewAllRow
+                  label={t("insights.viewAllCheaper", { count: cheaper.length })}
+                  onPress={() => setExpanded("cheaper")}
+                />
+              )}
+            </Card>
+          )}
+        </>
       )}
 
-      {/* Plus: HIDE. A trend needs weeks, and the whole thing a free account is
-          missing here IS the weeks — a locked shell would be an empty chart
-          with a price on it. */}
-      {!locked && ecoScored.length >= 2 && (
-        <Card order={12}>
-          <CardHead
-            icon="trending-up-outline"
-            title={t("eco.trendTitle")}
-            hint={t("eco.trendHint", { count: ecoScored.length })}
-          />
-          <EcoTrend weeks={ecoWeeks} />
-          {(() => {
-            // First scored week against last. Not "this week vs last week":
-            // one quiet week would swamp it, and the card is about a direction
-            // over the window, which is what the bars behind it show.
-            const first = ecoScored[0].score as number;
-            const last = ecoScored[ecoScored.length - 1].score as number;
-            const delta = last - first;
-            if (Math.abs(delta) < 3) {
-              return (
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {t("eco.trendFlat")}
+      {topic === "food" && (
+        <>
+          {cart.total > 0 && (
+            <Card order={1}>
+              <CardHead
+                icon="nutrition-outline"
+                title={t("insights.basketTitle")}
+                hint={t("insights.basketHint", { count: cart.total })}
+              />
+              <BalanceBar slices={cart.slices} />
+              {/* A route rather than a sheet, unlike everything else that expands
+                  on this tab — see app/basket.tsx for why. Whole footer is the
+                  target, not just the chevron. */}
+              <Pressable
+                onPress={() => {
+                  haptics.tick();
+                  router.push("/basket");
+                }}
+                accessibilityRole="button"
+                style={styles.basketMore}
+              >
+                <Text style={[type.sub, styles.grow, { color: colors.muted }]}>
+                  {t("insights.basketNote")}
                 </Text>
-              );
-            }
-            return (
-              <View style={styles.row}>
-                <Ionicons
-                  name={delta > 0 ? "arrow-up" : "arrow-down"}
-                  size={14}
-                  color={delta > 0 ? colors.accent : colors.muted}
+                <Text style={[type.sub, { color: colors.accent }]}>
+                  {t("basket.seeAll")}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+              </Pressable>
+            </Card>
+          )}
+
+          {/* Plus: HIDE, same reasoning. Staples is a list of names; without the
+              names there is nothing to show. */}
+          {/* `ever` is the unfiltered log, `empty` the chosen window. Mounted on
+              `staples.length > 0` this card vanished — with its own range picker —
+              the moment you asked it about a week you did not shop. */}
+          {!locked && (
+            <RangeCard
+              order={2}
+              icon="repeat-outline"
+              title={t("insights.staplesTitle")}
+              range={stapleRange}
+              onRange={setStapleRange}
+              ever={purchases.length > 0}
+              empty={staples.length === 0}
+              emptyMessage={t("insights.noneBoughtInRange")}
+            >
+              {/* Five, then a door. A household with sixty tracked items turned this
+                card into most of the tab, and the sixtieth staple is not what
+                anybody came for — but it should still be reachable. */}
+              {staples.slice(0, STAPLES_SHOWN).map((s) => (
+                <View key={s.key} style={styles.row}>
+                  <StapleRow staple={s} />
+                </View>
+              ))}
+              {staples.length > STAPLES_SHOWN && (
+                <ViewAllRow
+                  label={t("insights.viewAllStaples", { count: staples.length })}
+                  onPress={() => setExpanded("staples")}
                 />
-                <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
-                  {t(delta > 0 ? "eco.trendUp" : "eco.trendDown", {
-                    points: Math.abs(delta),
-                  })}
+              )}
+            </RangeCard>
+          )}
+
+          {/* No per-item purchase history here. The Pantry already gives every item
+              a history behind a tap, and a second copy on this tab was the same
+              data twice — one row per item-and-shop, which also grew without bound
+              and made Insights unreadable the more you shopped. Insights answers
+              "where is my money going"; the Pantry answers "what happened with this
+              one thing". See components/purchase-ledger.tsx for the surviving one. */}
+
+          {/* Plus: HIDE, not prompt. A pantry mix is a ring and a legend — there is
+              no shell worth leaving behind, and a locked one would just be a
+              rectangle asking for money in the middle of the reader's own figures.
+              The Plus card at the foot of the tab makes the offer once.
+
+              No `hint` here, unlike the basket above: the total now sits in the
+              middle of the ring, and the same count in both places was the header
+              repeating what the chart already said. */}
+          {!locked && pantry.total > 0 && (
+            <Card order={3}>
+              <CardHead
+                icon="file-tray-full-outline"
+                title={t("insights.pantryMixTitle")}
+              />
+              <BalanceDonut slices={pantry.slices} total={pantry.total} />
+              {/* The same footer the basket card carries, to the same kind of
+                  page — see app/pantry-mix.tsx. Whole footer is the target, not
+                  just the chevron. */}
+              <Pressable
+                onPress={() => {
+                  haptics.tick();
+                  router.push("/pantry-mix");
+                }}
+                accessibilityRole="button"
+                style={styles.basketMore}
+              >
+                <Text style={[type.sub, styles.grow, { color: colors.muted }]}>
+                  {t("insights.pantryMixNote")}
                 </Text>
-              </View>
-            );
-          })()}
-        </Card>
+                <Text style={[type.sub, { color: colors.accent }]}>
+                  {t("pantryMix.seeAll")}
+                </Text>
+                <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+              </Pressable>
+            </Card>
+          )}
+
+          {/* Nothing bought and nothing tracked yet. What is in season is true
+              for everybody, so a first visit is not a blank shelf. */}
+          {cart.total === 0 && purchases.length === 0 && pantry.total === 0 && (
+            <SeasonCard now={now} order={1} />
+          )}
+        </>
+      )}
+
+      {topic === "climate" && (
+        <>
+          {/* FREE, and the only new card that is.
+              The impact mix is what makes the dots on the list mean something —
+              without a place that adds them up, a coloured dot is decoration. It is
+              also the hook: somebody has to see the feature work before there is
+              any reason to pay for its history. See lib/eco.ts for why the number
+              is what it is. */}
+          <EcoCard
+            order={1}
+            eco={eco}
+            heaviest={heaviest}
+            now={now}
+            range={ecoRange}
+            onRange={setEcoRange}
+            /* Not `eco.score != null` — that is derived from the chosen window, so
+               it hid the card and its own range picker together. See range-card. */
+            ever={hasEcoEver}
+          />
+
+          {/* FREE, and ungated on data — it is a fact about the month rather than
+              about the reader, so it is the one card a day-one install can show.
+              Directly after the climate card on purpose: see EcoCard's header, which
+              now depends on something good following it. */}
+          <SeasonCard now={now} order={2} />
+
+          {/* Plus: HIDE. A trend needs weeks, and the whole thing a free account is
+              missing here IS the weeks — a locked shell would be an empty chart
+              with a price on it. */}
+          {!locked && ecoScored.length >= 2 && (
+            <Card order={3}>
+              <CardHead
+                icon="trending-up-outline"
+                title={t("eco.trendTitle")}
+                hint={t("eco.trendHint", { count: ecoScored.length })}
+              />
+              <EcoTrend weeks={ecoWeeks} />
+              {(() => {
+                // First scored week against last. Not "this week vs last week":
+                // one quiet week would swamp it, and the card is about a direction
+                // over the window, which is what the bars behind it show.
+                const first = ecoScored[0].score as number;
+                const last = ecoScored[ecoScored.length - 1].score as number;
+                const delta = last - first;
+                if (Math.abs(delta) < 3) {
+                  return (
+                    <Text style={[type.sub, { color: colors.muted }]}>
+                      {t("eco.trendFlat")}
+                    </Text>
+                  );
+                }
+                return (
+                  <View style={styles.row}>
+                    <Ionicons
+                      name={delta > 0 ? "arrow-up" : "arrow-down"}
+                      size={14}
+                      color={delta > 0 ? colors.accent : colors.muted}
+                    />
+                    <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
+                      {t(delta > 0 ? "eco.trendUp" : "eco.trendDown", {
+                        points: Math.abs(delta),
+                      })}
+                    </Text>
+                  </View>
+                );
+              })()}
+            </Card>
+          )}
+        </>
       )}
 
       {/* Last, where the three cards it stands in for would have been — so it
@@ -1174,7 +1214,10 @@ function CardHead({
   return (
     <View style={styles.cardHead}>
       <Ionicons name={icon} size={20} color={colors.accent} />
-      <Text style={[type.body, styles.grow, { color: colors.ink }]}>
+      <Text
+        accessibilityRole="header"
+        style={[type.h3, styles.grow, { color: colors.ink }]}
+      >
         {title}
       </Text>
       {action ??
@@ -1320,9 +1363,8 @@ function EcoCard({
 
   /*
    * Its own card rather than a <RangeCard>, because this header is not the
-   * shared one: it carries an (i) that opens the methodology, and the title
-   * sits at `type.label` rather than `type.body`. What it does share is the
-   * RULE — `ever` decides whether the card exists, the window only decides
+   * shared one: it carries an (i) that opens the methodology. What it does
+   * share is the RULE — `ever` decides whether the card exists, the window only decides
    * what it says — and that is the part that was wrong.
    */
   if (!ever) return null;
@@ -1332,7 +1374,10 @@ function EcoCard({
     <Card order={order}>
       <View style={styles.cardHead}>
         <Ionicons name="leaf-outline" size={18} color={colors.accent} />
-        <Text style={[type.label, styles.grow, { color: colors.ink }]}>
+        <Text
+          accessibilityRole="header"
+          style={[type.h3, styles.grow, { color: colors.ink }]}
+        >
           {t("eco.cardTitle")}
         </Text>
         <RangePicker value={range} onChange={onRange} />
@@ -1588,7 +1633,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
-    marginBottom: spacing.xs,
+    // Clears the peak's figure, which the chart prints above its own box.
+    marginBottom: spacing.lg,
   },
   hintRow: { gap: spacing.xs, paddingVertical: spacing.xs },
   hintDetail: {

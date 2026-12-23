@@ -57,6 +57,43 @@ const TINTS: Record<ColorScheme, ListTint[]> = {
   ],
 };
 
+/**
+ * The same hue at full strength: a list as a basket.
+ *
+ * Index for index the same six families as TINTS, so the basket on the home
+ * screen, the header you land on when you open it, and the little chip in the
+ * pantry's item sheet are recognisably one list. White text clears 5.4:1 on
+ * every `front`; the slots are the front darkened, and carry no information.
+ */
+export interface BasketTint {
+  /** The body of the basket, and the header of the list it opens. */
+  front: string;
+  /** The rim it is held by: one step lighter. */
+  rim: string;
+  /** The slots cut under the rim: one step darker. */
+  slot: string;
+}
+
+/** The first is Korb green, for a basket that belongs to no list. */
+export const BASKETS: Record<ColorScheme, BasketTint[]> = {
+  light: [
+    { front: '#1F6B3A', rim: '#2F8650', slot: '#174F2B' },
+    { front: '#2456A6', rim: '#3B6FC2', slot: '#1A407D' },
+    { front: '#5A3A93', rim: '#7452B0', slot: '#432B6E' },
+    { front: '#B04A0C', rim: '#CB6322', slot: '#853808' },
+    { front: '#0E6A67', rim: '#1E8783', slot: '#0A4E4C' },
+    { front: '#B0284B', rim: '#CB4366', slot: '#851D38' },
+  ],
+  dark: [
+    { front: '#1D5E35', rim: '#2C7A48', slot: '#143F24' },
+    { front: '#234C8E', rim: '#3663AE', slot: '#183463' },
+    { front: '#503680', rim: '#694C9E', slot: '#382659' },
+    { front: '#97410F', rim: '#B25821', slot: '#6B2E0A' },
+    { front: '#0F5B59', rim: '#1C7875', slot: '#0A3F3D' },
+    { front: '#972443', rim: '#B33E5D', slot: '#6B192F' },
+  ],
+};
+
 export const LIST_TINT_COUNT = TINTS.light.length;
 
 /** FNV-1a, 32-bit. Cheap, and it scatters strings that share long prefixes —
@@ -73,4 +110,9 @@ const hash = (text: string): number => {
 export function listTint(listId: string, scheme: ColorScheme): ListTint {
   const palette = TINTS[scheme];
   return palette[hash(listId) % palette.length];
+}
+
+export function basketTint(listId: string, scheme: ColorScheme): BasketTint {
+  const baskets = BASKETS[scheme];
+  return baskets[hash(listId) % baskets.length];
 }

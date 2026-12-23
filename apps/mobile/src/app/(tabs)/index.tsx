@@ -1,13 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
-import { AnimatedMoney } from "@/components/animated-money";
+import { Basket } from "@/components/basket";
 import { InviteButton } from "@/components/invite-button";
-import { Card } from "@/components/card";
 import { EditList } from "@/components/edit-list";
 import { EmptyState } from "@/components/empty-state";
+import { ItemEmoji } from "@/components/item-emoji";
+import { ListBasket } from "@/components/list-basket";
 import { ListPickerSheet } from "@/components/list-picker-sheet";
 import { Screen } from "@/components/screen";
 import { useToast } from "@/components/toast";
@@ -23,6 +30,7 @@ import { TrialNudge } from "@/components/trial-nudge";
 import { WeeklyListSheet } from "@/components/weekly-list-sheet";
 import { dedupeByName } from "@/lib/item-dup";
 import { recallItemList } from "@/lib/item-home-list";
+import { BASKETS } from "@/lib/list-tint";
 import { onboardingSeen } from "@/lib/onboarding";
 import { normalizeKey } from "@/lib/pantry-intel";
 import {
@@ -32,7 +40,7 @@ import {
 import { useAuth } from "@/store/auth";
 import { useGroceries, type List } from "@/store/groceries";
 import { useHousehold } from "@/store/household";
-import { useLocale, useT } from "@/store/locale";
+import { useT } from "@/store/locale";
 import {
   usePantryIntel,
   usePantryStatus,
@@ -58,7 +66,7 @@ const vibeEmptyVariant = () => (Math.floor(Date.now() / 86_400_000) % 3) + 1;
 let tourRouted = false;
 
 export default function ListsScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const t = useT();
   const { lists, addOrReviveItem, deleteList, renameList, reorderLists } =
     useGroceries();
@@ -130,9 +138,10 @@ export default function ListsScreen() {
     if (!seen) router.push("/onboarding");
   }, [seen]);
 
-  // Who can see these lists. Household-wide for now, so every card shows the
-  // same faces; once lists carry their own membership (see
-  // docs/PER_LIST_ACCESS_DESIGN.md) this becomes per-list.
+  // Who can see these lists. Said once, beside the household's name, because it
+  // is a fact about the household: every card used to repeat the same faces,
+  // which told you nothing about any of them. If lists ever carry their own
+  // membership (docs/PER_LIST_ACCESS_DESIGN.md) they earn a place on the card.
   const listMembers = useMemo<AvatarMember[]>(
     () => members.map((m) => ({ id: m.user_id, displayName: m.display_name })),
     [members],
@@ -246,6 +255,114 @@ export default function ListsScreen() {
     if (empty && editing) setEditing(false);
   }, [empty, editing]);
 
+  /*
+   * What the pantry has to say, in at most two lines.
+   *
+   * This was two outlined cards ABOVE the lists, each as loud as a list and
+   * between them pushing the first one halfway down the screen. It is one quiet
+   * panel under the first basket now: the thing you came for, then the thing
+   * Korb noticed.
+   *
+   * ---------------------------------------------------------------------------
+   * Who sees it
+   * ---------------------------------------------------------------------------
+   *
+   * Signed out there is no pantry to report on, and a cheerful "nothing running
+   * low" about one that does not exist would be a lie.
+   *
+   * Plus gates BOTH rows by HIDING, not prompting — a deliberate reversal of
+   * the read the vibe card used to get. The reasoning was that the subtitle
+   * already says how many items are low, so removing it would read as a lost
+   * feature. In practice that legible subtitle IS pantry prediction, the very
+   * thing behind the paywall, delivered free. A locked shell reads worse than
+   * absence for something this specific. See lib/plus-gate.ts for where the
+   * "hide vs prompt" call is made for every other Plus surface.
+   */
+  const showVibe = Boolean(user) && !locked;
+  const showBuild = !locked && suggestions.length > 0;
+  const pantryRows =
+    !editing && (showVibe || showBuild) ? (
+      <View style={[styles.panel, { backgroundColor: colors.surface }]}>
+        {showVibe &&
+          (vibeCount > 0 ? (
+            <Pressable
+              onPress={() => router.push("/vibe-check")}
+              accessibilityRole="button"
+              style={styles.panelRow}
+            >
+              <Ionicons name="cafe" size={22} color={colors.accent} />
+              <View style={styles.grow}>
+                <Text style={[type.body, { color: colors.ink }]}>
+                  {t("lists.vibeTitle")}
+                </Text>
+                <Text style={[type.sub, { color: colors.muted }]}>
+                  {t("lists.vibeReview", { count: vibeCount })}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+            </Pressable>
+          ) : (
+            <View style={styles.panelRow}>
+              <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
+              <View style={styles.grow}>
+                <Text style={[type.body, { color: colors.ink }]}>
+                  {emptyState === "idle"
+                    ? t(`lists.vibeEmpty${vibeVariant}Title`)
+                    : t(`lists.vibe${emptyState === "listed" ? "Listed" : "Learning"}Title`)}
+                </Text>
+                {/* The paragraph under it only while Korb is still learning,
+                    which is the one state somebody new needs explained. "All
+                    good" does not need a second sentence every single day. */}
+                {emptyState === "learning" && (
+                  <Text style={[type.sub, { color: colors.muted }]}>
+                    {t("lists.vibeLearningBody")}
+                  </Text>
+                )}
+              </View>
+            </View>
+          ))}
+
+        {showVibe && showBuild && (
+          <View style={[styles.rule, { backgroundColor: colors.line }]} />
+        )}
+
+        {/* Built from the identical pantry prediction the row above reports on,
+            so the two agree in whether they show at all. The pictures are the
+            items it would add: a number in a badge says how many, and these say
+            whether it is worth opening. */}
+        {showBuild && (
+          <Pressable
+            onPress={() => setBuilderOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("lists.buildWeekly")}, ${suggestions.length}`}
+            style={styles.panelRow}
+          >
+            <Ionicons name="sparkles" size={22} color={colors.accent} />
+            <Text style={[type.body, styles.grow, { color: colors.ink }]}>
+              {t("lists.buildWeekly")}
+            </Text>
+            <View style={styles.peek}>
+              {suggestions.slice(0, 3).map((s) => (
+                <ItemEmoji key={s.key} name={s.display} category={s.category} size={18} />
+              ))}
+            </View>
+            {suggestions.length > 3 && (
+              <Text style={[type.sub, { color: colors.muted }]}>
+                +{suggestions.length - 3}
+              </Text>
+            )}
+            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+          </Pressable>
+        )}
+      </View>
+    ) : null;
+
+  // Two baskets to a shelf — unless the text is set large, when half a phone is
+  // not enough for a list's name and each gets the full width.
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const content = windowWidth - spacing.lg * 2;
+  const tile = fontScale > 1.25 ? content : (content - spacing.md) / 2;
+
   return (
     <>
       <Screen
@@ -254,6 +371,7 @@ export default function ListsScreen() {
         subtitle={
           <View style={styles.statusRow}>
             <HouseholdSwitcher fallback={t("greeting.subtitle")} />
+            <MemberAvatars members={listMembers} size={24} />
             <PlusBadge />
           </View>
         }
@@ -282,142 +400,47 @@ export default function ListsScreen() {
             ending on an account that could act on it. See the component. */}
         <TrialNudge />
 
-        {/* Signed out there is no pantry to report on, and the empty branch below
-            would cheerfully claim "nothing running low" about one that does not
-            exist.
-
-            Plus gates BOTH of these by HIDING, not prompting — a deliberate
-            reversal of the read this card used to get. The reasoning was that
-            the subtitle already says how many items are low, so the value was
-            "legible from the outside" and removing it would read as a lost
-            feature. In practice that legible subtitle IS pantry prediction —
-            the very thing behind the paywall — delivered for free to an
-            account that has not paid for it, prompt or no prompt beneath it.
-            A free account simply does not see either card now, which is the
-            same shape as the pantry mix and staples cards on Insights: a
-            locked shell reads worse than absence for something this specific.
-            See lib/plus-gate.ts for where the "hide vs prompt" call is made
-            for every other Plus surface. */}
-        {!editing &&
-          user &&
-          !locked &&
-          (vibeCount > 0 ? (
-            <Pressable onPress={() => router.push("/vibe-check")}>
-              <Card accented>
-                <View style={styles.vibeRow}>
-                  <Text style={styles.vibeEmoji}>☕️</Text>
-                  <View style={styles.grow}>
-                    <Text style={[type.body, { color: colors.ink }]}>
-                      {t("lists.vibeTitle")}
-                    </Text>
-                    <Text style={[type.sub, { color: colors.muted }]}>
-                      {t("lists.vibeReview", { count: vibeCount })}
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={20}
-                    color={colors.accent}
-                  />
-                </View>
-              </Card>
-            </Pressable>
-          ) : (
-            <Card>
-              <View style={[styles.vibeRow, { alignItems: "flex-start" }]}>
-                <Ionicons
-                  name="checkmark-circle"
-                  size={26}
-                  color={colors.accent}
-                />
-                <View style={styles.grow}>
-                  <Text
-                    style={[
-                      type.label,
-                      { color: colors.muted, marginBottom: 3 },
-                    ]}
-                  >
-                    {t("lists.vibeTitle")}
-                  </Text>
-                  <Text style={[type.body, { color: colors.ink }]}>
-                    {emptyState === "idle"
-                      ? t(`lists.vibeEmpty${vibeVariant}Title`)
-                      : t(`lists.vibe${emptyState === "listed" ? "Listed" : "Learning"}Title`)}
-                  </Text>
-                  <Text
-                    style={[type.sub, { color: colors.muted, marginTop: 2 }]}
-                  >
-                    {emptyState === "idle"
-                      ? t(`lists.vibeEmpty${vibeVariant}Body`)
-                      : emptyState === "listed"
-                        ? t("lists.vibeListedBody", { count: lowCount })
-                        : t("lists.vibeLearningBody")}
-                  </Text>
-                </View>
-              </View>
-            </Card>
-          ))}
-
-        {/* Same reasoning, and the gap this one was missing entirely: it had
-            no gate of any kind before this. Built from the identical pantry
-            prediction the Vibe Check card reports on, so the two now agree —
-            not just in what they show, but in whether they show at all. */}
-        {!editing && !locked && suggestions.length > 0 && (
-          <Pressable
-            onPress={() => setBuilderOpen(true)}
-            style={[
-              styles.buildRow,
-              {
-                borderColor: colors.accent,
-                backgroundColor: colors.accentSoft,
-              },
-            ]}
-          >
-            <Ionicons name="sparkles" size={18} color={colors.accent} />
-            <Text style={[type.body, { color: colors.accent, flex: 1 }]}>
-              {t("lists.buildWeekly")}
-            </Text>
-            <View
-              style={[styles.buildPill, { backgroundColor: colors.accent }]}
-            >
-              <Text
-                style={[
-                  type.sub,
-                  { color: colors.accentInk, fontWeight: "700" },
-                ]}
-              >
-                {suggestions.length}
-              </Text>
-            </View>
-          </Pressable>
-        )}
-
         {empty ? (
-          <EmptyState
-            icon="basket-outline"
-            title={t("lists.emptyTitle")}
-            body={t("lists.emptyBody")}
-          />
+          <>
+            {/* An empty basket, rather than an icon of one. It is the same
+                object the first list will turn into, so the screen before
+                there is anything on it already shows what goes here. */}
+            <View style={styles.emptyBasket}>
+              <Basket
+                items={[]}
+                tint={BASKETS[scheme][0]}
+                width={Math.min(content, 220)}
+                size={34}
+              >
+                <View style={styles.emptyFront} />
+              </Basket>
+            </View>
+            <EmptyState title={t("lists.emptyTitle")} body={t("lists.emptyBody")} />
+          </>
         ) : (
           <>
             <View style={styles.listsHead}>
-              <Text style={[type.label, { color: colors.muted }]}>
+              <Text
+                style={[type.h2, styles.grow, { color: colors.ink }]}
+                accessibilityRole="header"
+              >
                 {t("lists.yourLists")}
               </Text>
-              {editing ? (
-                <Pressable onPress={() => setEditing(false)} hitSlop={8}>
-                  <Text style={[type.body, { color: colors.accent }]}>
-                    {t("common.done")}
-                  </Text>
-                </Pressable>
-              ) : (
-                <Text
-                  style={[type.sub, styles.holdHint, { color: colors.muted }]}
-                  numberOfLines={1}
-                >
-                  {t("lists.holdToEdit")}
+              {/* A button that says so. Reordering, renaming and deleting used
+                  to be behind a long press with a grey "hold to edit" beside
+                  the heading — a gesture nobody finds and, for anyone using a
+                  switch or a screen reader, one nobody can make. Holding a
+                  basket still works. */}
+              <Pressable
+                onPress={() => setEditing((v) => !v)}
+                hitSlop={8}
+                accessibilityRole="button"
+                style={styles.editBtn}
+              >
+                <Text style={[type.body, { color: colors.accent }]}>
+                  {editing ? t("common.done") : t("lists.edit")}
                 </Text>
-              )}
+              </Pressable>
             </View>
 
             {editing ? (
@@ -428,17 +451,31 @@ export default function ListsScreen() {
                 onRename={setRenaming}
               />
             ) : (
-              lists.map((l) => (
-                <ListCard
-                  key={l.id}
-                  list={l}
-                  members={listMembers}
+              <>
+                <ListBasket
+                  list={lists[0]}
+                  width={content}
+                  hero
+                  order={0}
                   onLongPress={() => setEditing(true)}
                 />
-              ))
+                {pantryRows}
+                <View style={styles.shelf}>
+                  {lists.slice(1).map((l, i) => (
+                    <ListBasket
+                      key={l.id}
+                      list={l}
+                      width={tile}
+                      order={i + 2}
+                      onLongPress={() => setEditing(true)}
+                    />
+                  ))}
+                </View>
+              </>
             )}
           </>
         )}
+        {empty && pantryRows}
       </Screen>
 
       {/* The green "+ New list" Fab used to live here. Creating a list now
@@ -500,73 +537,6 @@ function WalletButton() {
   );
 }
 
-function ListCard({
-  list,
-  members,
-  onLongPress,
-}: {
-  list: List;
-  members: AvatarMember[];
-  onLongPress: () => void;
-}) {
-  const { colors } = useTheme();
-  const { t, money } = useLocale();
-  // Signed out there is no pantry to add to, so the subtitle says "bought"
-  // instead — the same distinction the list screen's footer makes.
-  const { user } = useAuth();
-  const checked = list.items.filter((it) => it.checked).length;
-  const priced = list.items.filter((it) => it.priceCents != null);
-  const total = priced.reduce((sum, it) => sum + (it.priceCents ?? 0), 0);
-  const progress = list.items.length ? checked / list.items.length : 0;
-
-  return (
-    <Pressable
-      onPress={() =>
-        router.push({ pathname: "/list/[id]", params: { id: list.id } })
-      }
-      onLongPress={onLongPress}
-      delayLongPress={350}
-    >
-      <Card>
-        <View style={styles.listHead}>
-          <View style={styles.grow}>
-            <Text style={[type.body, { color: colors.ink }]}>{list.name}</Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {list.store ? `${list.store} · ` : ""}
-              {t("lists.itemsCount", { count: list.items.length })} ·{" "}
-              {/* The same key the list screen's own footer uses — see there. */}
-              {t(user ? "common.addedToPantry" : "common.boughtCount", {
-                count: checked,
-              })}
-            </Text>
-          </View>
-          {priced.length > 0 ? (
-            <AnimatedMoney
-              value={total}
-              style={[type.price, { color: colors.ink }]}
-            />
-          ) : (
-            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-          )}
-        </View>
-        {list.items.length > 0 && (
-          <View style={[styles.track, { backgroundColor: colors.line }]}>
-            <View
-              style={[
-                styles.fill,
-                { width: `${progress * 100}%`, backgroundColor: colors.accent },
-              ]}
-            />
-          </View>
-        )}
-        {/* Who this list is shared with. Renders nothing when you're on your
-            own, so solo users see no change. */}
-        <MemberAvatars members={members} />
-      </Card>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   headerActions: {
     flexDirection: "row",
@@ -583,16 +553,9 @@ const styles = StyleSheet.create({
     // Nudge down so it optically centres against the tall display title.
     marginTop: spacing.xs,
   },
-  listsHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  // Translations run much longer than the English "hold to edit" (German is
-  // ~2.5×), so let the hint give way instead of pushing the row out of bounds.
-  holdHint: { flexShrink: 1, textAlign: "right" },
+  listsHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  editBtn: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.xs },
+  shelf: { flexDirection: "row", flexWrap: "wrap", gap: spacing.md },
   grow: { flex: 1, minWidth: 0 },
   // Household name and Plus badge share the line under the name. Wrapping is
   // allowed because a long household name plus a long translated badge can
@@ -603,26 +566,16 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
     gap: spacing.sm,
   },
-  vibeRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  vibeEmoji: { fontSize: 26 },
-  listHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  track: { height: 5, borderRadius: 3, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 3 },
-  buildRow: {
+  panel: { borderRadius: radii.lg, paddingHorizontal: spacing.lg },
+  panelRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
   },
-  buildPill: {
-    minWidth: 22,
-    height: 20,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.xs,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  rule: { height: StyleSheet.hairlineWidth, marginLeft: 22 + spacing.md },
+  peek: { flexDirection: "row" },
+  emptyBasket: { alignItems: "center", marginTop: spacing.xl },
+  emptyFront: { height: 56 },
 });

@@ -81,17 +81,16 @@ export interface ThemeColors {
   /**
    * Korb Plus.
    *
-   * A violet-to-teal ramp, deliberately outside the app's green-and-amber
-   * family. Everything else in Korb is a shade of "your groceries"; Plus is a
+   * Aubergine into beetroot — still a colour from the shop, but one nothing
+   * else in the app wears on its own. (It was violet into teal, which is every
+   * AI feature on every phone and said nothing about groceries.) Everything else in Korb is a shade of "your groceries"; Plus is a
    * different KIND of thing — something you buy — and it should be recognisable
    * as that across the three surfaces it appears on (the card, the badge, the
    * paywall) without a label.
    *
-   * Reserved, with one deliberate exception: the tab bar's create button. That
-   * button opens a sheet whose second option is the Plus recipe importer, and
-   * the colour was specified for it. It is worth knowing the cost — a free
-   * user taps a purple button to make a free list, which spends a little of
-   * what the gradient means everywhere else. Nothing else may use these.
+   * Reserved, with no exceptions. The tab bar's create button used to borrow
+   * it, which had free users tapping a Plus-coloured button to make a free
+   * list; that button is `yolk` now and the gradient means one thing again.
    */
   plusFrom: string;
   plusTo: string;
@@ -99,14 +98,25 @@ export interface ThemeColors {
   plusSoft: string;
   /** Text and glyphs ON plusSoft. */
   plusInk: string;
+  /**
+   * The shelf-label yellow: price tags, and the one button that makes things.
+   *
+   * German supermarkets print prices on yellow, and that is all this colour is
+   * for — "here is a price" and "here is where you add". It is never a status:
+   * running low is `warn`, which is a brown you can read as text. This is far
+   * too light to be text on a page (1.4:1) and must only ever be a fill with
+   * `yolkInk` on it, which measures 11.4:1.
+   */
+  yolk: string;
+  yolkInk: string;
 }
 
 export const palette: Record<'light' | 'dark', ThemeColors> = {
   light: {
-    bg: '#F6F7F0',
+    bg: '#F4F6EC',
     surface: '#FFFFFF',
     ink: '#141A10',
-    muted: '#5E6857',
+    muted: '#565F50',
     line: '#CBD0BF',
     accent: '#2E7442',
     accentInk: '#FFFFFF',
@@ -117,26 +127,30 @@ export const palette: Record<'light' | 'dark', ThemeColors> = {
     critSoft: '#F9E6E0',
     lime: '#8CC63F',
     // Soft, bright daytime mesh — a pale field the frosted glass sits over.
-    meshBase: '#EEF1E6',
-    meshA: '#BBD8C0',
-    meshB: '#D8E6B8',
-    meshC: '#CFE0DE',
-    meshScrim: 'rgba(246,247,240,0.5)',
+    // Held well back since the baskets arrived: they carry the colour now, and a
+    // busy field behind six saturated ones is two things asking to be looked at.
+    meshBase: '#F1F4E8',
+    meshA: '#CFE3CF',
+    meshB: '#E6EDC9',
+    meshC: '#DCE8E3',
+    meshScrim: 'rgba(244,246,236,0.55)',
     glassFill: 'rgba(255,255,255,0.55)',
     glassSolid: 'rgba(252,253,248,0.9)',
     overlaySolid: '#FBFCF7',
     glassBorder: 'rgba(20,26,16,0.22)',
     blurTint: 'light',
-    plusFrom: '#6D5AE6',
-    plusTo: '#2FA5A0',
-    plusSoft: '#EFEDFC',
-    plusInk: '#4A3BC4',
+    plusFrom: '#5A3A93',
+    plusTo: '#8E2F6B',
+    plusSoft: '#EDE6F7',
+    plusInk: '#5A3A93',
+    yolk: '#FFC93C',
+    yolkInk: '#1B1A0E',
   },
   dark: {
-    bg: '#0E120C',
-    surface: '#1E241B',
+    bg: '#10150E',
+    surface: '#1D241A',
     ink: '#F1F4EA',
-    muted: '#96A28B',
+    muted: '#A3AF97',
     line: '#414A3B',
     accent: '#5FB878',
     accentInk: '#0E1A10',
@@ -160,12 +174,13 @@ export const palette: Record<'light' | 'dark', ThemeColors> = {
     overlaySolid: '#1A2017',
     glassBorder: 'rgba(255,255,255,0.16)',
     blurTint: 'dark',
-    // Lifted and desaturated for the dark surface: the light-mode violet goes
-    // muddy on #1E241B, and the teal has to stay legible as a 12px glyph.
-    plusFrom: '#8B7BF0',
-    plusTo: '#45C3BC',
-    plusSoft: '#241F3D',
-    plusInk: '#A99BF5',
+    // Lifted for the dark surface, and still 5.4:1 or better under white text.
+    plusFrom: '#7A55C0',
+    plusTo: '#A8447F',
+    plusSoft: '#322848',
+    plusInk: '#C9B6F0',
+    yolk: '#F7C341',
+    yolkInk: '#1B1A0E',
   },
 };
 
@@ -181,31 +196,50 @@ export const spacing = {
 export const radii = {
   sm: 10,
   md: 14,
-  lg: 16,
+  lg: 20,
   pill: 999,
 } as const;
 
 /**
- * Weight- and scale-driven hierarchy on the platform system font. Headers go
- * big and boldly weighted with tight (negative) tracking so structure comes
- * from type and space, not from boxes and borders. Body stays clean and
- * high-contrast for effortless legibility while shopping.
+ * The display face: Sofia Sans Condensed, Black. One file, headings only.
+ *
+ * Supermarket leaflets are set in heavy condensed type because they have to fit
+ * a long word next to a price, and so does this app — "Einstellungen" and
+ * "Lista zakupów" are headings here. A condensed face buys roughly a third more
+ * letters per line than the system one, so titles can be bigger AND stop
+ * wrapping. Covers every accent our seven languages use.
+ *
+ * Loaded by lib/fonts. Until it lands — or if it never does — the platform
+ * falls back to the system font for the unknown family, which is merely plainer.
+ *
+ * `fontWeight: 'normal'` alongside it is load-bearing: the file IS the black
+ * weight, and asking Android for 800 on top makes it draw a smeared fake bold.
+ */
+export const DISPLAY_FONT = 'KorbDisplay';
+
+const display = { fontFamily: DISPLAY_FONT, fontWeight: 'normal' } as const;
+
+/**
+ * Two voices. Headings are the leaflet: big, condensed, black. Everything you
+ * read rather than spot is the platform's own font, which is the one people's
+ * phones are already tuned to.
+ *
+ * The floor is 13, and it is only for labels — body text is 17, the size iOS
+ * itself uses, because this gets read at arm's length in a shop. Labels lost
+ * their capitals: all-caps with wide tracking is slower to read, longer in
+ * every language, and was being used forty times over at 11px.
  */
 export const type: Record<
-  'display' | 'h1' | 'h2' | 'body' | 'bodyRegular' | 'sub' | 'label' | 'price',
+  'display' | 'h1' | 'h2' | 'h3' | 'body' | 'bodyRegular' | 'sub' | 'label' | 'price',
   TextStyle
 > = {
-  display: { fontSize: 40, fontWeight: '800', letterSpacing: -1.4, lineHeight: 44 },
-  h1: { fontSize: 32, fontWeight: '800', letterSpacing: -1 },
-  h2: { fontSize: 21, fontWeight: '800', letterSpacing: -0.5 },
-  body: { fontSize: 16, fontWeight: '600' },
-  bodyRegular: { fontSize: 16, fontWeight: '400' },
-  sub: { fontSize: 13, fontWeight: '400' },
-  label: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-    textTransform: 'uppercase',
-  },
-  price: { fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  display: { ...display, fontSize: 44, lineHeight: 47, letterSpacing: -0.4 },
+  h1: { ...display, fontSize: 36, lineHeight: 39, letterSpacing: -0.3 },
+  h2: { ...display, fontSize: 25, lineHeight: 29 },
+  h3: { ...display, fontSize: 20, lineHeight: 24 },
+  body: { fontSize: 17, fontWeight: '600' },
+  bodyRegular: { fontSize: 17, fontWeight: '400' },
+  sub: { fontSize: 14, fontWeight: '400' },
+  label: { fontSize: 13, fontWeight: '700' },
+  price: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
 };

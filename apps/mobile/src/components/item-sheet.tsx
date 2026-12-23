@@ -75,7 +75,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
   const { t, currency, money, region } = useLocale();
-  const { updateItem, renameItem } = useGroceries();
+  const { updateItem, renameItem, deleteItem } = useGroceries();
   const liveItem = useItem(listId, itemId ?? undefined);
   const storePrefs = useStorePrefs();
 
@@ -552,8 +552,27 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
               { borderTopColor: colors.line, paddingBottom: Math.max(insets.bottom, spacing.md) },
             ]}
           >
+            {/* Deleting used to be a swipe on the row and nothing else, which
+                nobody is told about and not everybody can do. The item is gone
+                before the sheet has finished leaving, so what is behind it is
+                already the list without it; the sheet itself draws from
+                useLastPresent and so does not blank on the way out. */}
+            <Pressable
+              onPress={() => {
+                if (!itemObj) return;
+                haptics.tick();
+                requestClose();
+                deleteItem(listId, itemObj.id);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('listDetail.removeItem')}
+              style={[styles.remove, { borderColor: colors.line }]}
+            >
+              <Ionicons name="trash-outline" size={21} color={colors.crit} />
+            </Pressable>
             <Pressable
               onPress={() => requestClose()}
+              accessibilityRole="button"
               style={[styles.done, { backgroundColor: colors.accent }]}
             >
               <Text style={[type.body, { color: colors.accentInk }]}>{t('common.done')}</Text>
@@ -737,6 +756,8 @@ const styles = StyleSheet.create({
   scrollArea: { flexShrink: 1 },
   scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.lg },
   footer: {
+    flexDirection: 'row',
+    gap: spacing.sm,
     borderTopWidth: 1,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
@@ -849,5 +870,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  done: { height: 50, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
+  remove: {
+    width: 52,
+    height: 52,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  done: {
+    flex: 1,
+    height: 52,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

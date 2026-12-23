@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-nativ
 
 import { KorbWordmark } from '@/components/korb-wordmark';
 import { MeshBackground } from '@/components/mesh-background';
+import { loadFonts } from '@/lib/fonts';
 import { hydrateFirstRunFlags } from '@/lib/onboarding';
 import { useAuth } from '@/store/auth';
 import { useGroceries } from '@/store/groceries';
@@ -117,7 +118,23 @@ export function BootGate({ children }: PropsWithChildren) {
     return () => clearTimeout(id);
   }, []);
 
-  const ready = !initializing && restored && hydrated && flagsRead;
+  /*
+   * The display face, or the timer it is raced against. Rule 2 above holds: what
+   * is being waited on is a setTimeout, and the font can only shorten it. See
+   * lib/fonts for why text drawn before it lands is a problem.
+   */
+  const [fontsSettled, setFontsSettled] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void loadFonts().then(() => {
+      if (alive) setFontsSettled(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ready = !initializing && restored && hydrated && flagsRead && fontsSettled;
 
   if (ready || capReached) return <>{children}</>;
 

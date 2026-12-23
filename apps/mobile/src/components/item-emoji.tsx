@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { ItemCategory } from '@korb/shared';
 
+import { aisleTint } from '@/lib/aisle';
 import { emojiFor } from '@/lib/item-emoji';
 import { lexiconVersion, subscribeLexicon } from '@/lib/item-lexicon';
 import { radii, useTheme } from '@/theme';
@@ -47,15 +48,18 @@ export function ItemEmoji({
    * Draw it on a soft tile instead of bare — the leading column of a row.
    *
    * ---------------------------------------------------------------------------
-   * Why the tile is a NEUTRAL wash and not the accent
+   * Why the tile is the AISLE's colour
    * ---------------------------------------------------------------------------
    *
-   * Every coloured thing on a pantry or list row already means something: green
-   * is on track or ticked off, amber is due soon or already on a list, red is
-   * overdue. A tinted tile behind the glyph either repeats one of those facts or
-   * borrows a hue that had a job. So the tile is the muted ink at low opacity —
-   * a wash with no meaning, which is exactly what is wanted underneath a picture
-   * whose whole purpose is to say WHICH item this is.
+   * It was a neutral wash, on the argument that every colour on a row already
+   * had a job and a tinted tile would borrow one. That stopped being true when
+   * the aisles got colours of their own (lib/aisle): the tile under a tomato is
+   * now the colour of the sign over the fruit and veg, so it says which section
+   * a row belongs to after the sign has scrolled away.
+   *
+   * What the old argument was protecting still holds, and is worth keeping: the
+   * tile must never take a STATUS colour — not the accent, not the browns and
+   * reds of running low and overdue.
    *
    * It also gives a column of rows a straight rail to follow. Bare glyphs vary
    * in advance width and in how much ink they carry, so a list of them reads as
@@ -74,7 +78,7 @@ export function ItemEmoji({
   tile?: boolean;
 }) {
   useSyncExternalStore(subscribeLexicon, lexiconVersion, lexiconVersion);
-  const { colors } = useTheme();
+  const { scheme } = useTheme();
 
   const mark = (
     <Text
@@ -102,10 +106,7 @@ export function ItemEmoji({
           width: size * 1.8,
           height: size * 1.8,
           borderRadius: radii.md,
-          // The muted ink at a low alpha rather than a token of its own: it has
-          // to sit on `surface` in light and dark, and a fixed pale green works
-          // on one of those only.
-          backgroundColor: colors.muted + '1F',
+          backgroundColor: aisleTint(category, scheme).bg,
         },
         dim && styles.dim,
       ]}

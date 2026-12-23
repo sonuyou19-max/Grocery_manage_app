@@ -221,10 +221,6 @@ const en = {
       other: '%{count} items to review · 10 seconds',
     },
     vibeListedTitle: 'Already sorted 🧺',
-    vibeListedBody: {
-      one: "The one thing running low is already on a list — nothing for you to review. I'll nudge you when something new starts running down.",
-      other: "The %{count} things running low are all on a list — nothing for you to review. I'll nudge you when something new starts running down.",
-    },
     vibeLearningTitle: 'Still learning your rhythm',
     vibeLearningBody: "Shop like you normally would. After a few trips I'll give you a heads-up before things run out.",
     vibeEmpty1Title: 'All good in the pantry 🧺',
@@ -240,7 +236,10 @@ const en = {
     deleteConfirm: 'Delete',
     renameA11y: 'Rename %{name}',
     yourLists: 'Your lists',
-    holdToEdit: 'hold to edit',
+    edit: 'Edit',
+    leftToBuy: '%{count} to buy',
+    allBought: 'All bought',
+    nothingOnIt: 'Nothing on it yet',
     buildWeekly: "Build this week's list",
     emptyTitle: 'No lists yet',
     emptyBody:
@@ -408,7 +407,6 @@ const en = {
   },
   staple: {
     badge: 'Staple',
-    openFor: 'Restock settings for %{item}',
     keepTitle: 'Always keep in stock',
     keepHint: 'Comes first in the Vibe Check when it’s due, so it never quietly runs out.',
     cadenceTitle: 'How often you restock',
@@ -666,12 +664,10 @@ const en = {
   },
   pantry: {
     subtitleEmpty: 'What Korb is tracking',
-    subtitleTracked: '%{count} tracked · %{low} running low',
     emptyTitle: 'Nothing tracked yet',
     emptyBody:
       'As you tick items off your lists, Korb learns how fast you get through them and tracks them here. Or tap “Track item” to add a staple you always keep at home.',
     search: 'Search your pantry',
-    historyFor: 'Purchase history for %{item}',
     noMatchesTitle: 'No matches',
     noMatchesBody: 'Nothing in your pantry matches “%{query}”.',
     runningLow: 'Running low',
@@ -764,6 +760,9 @@ const en = {
   },
   insights: {
     subtitle: 'Your shopping, understood',
+    tabMoney: 'Spending',
+    tabFood: 'Food',
+    tabClimate: 'Climate',
     basketTitle: 'In your basket',
     basketHint: { one: '%{count} food item', other: '%{count} food items' },
     basketNote: 'A rough guide by item — not a nutrition tracker.',
@@ -812,9 +811,6 @@ const en = {
   },
   listDetail: {
     gone: 'This list no longer exists.',
-    anyStore: 'Any store',
-    inCartCount: '%{checked}/%{total} bought',
-    toBuy: 'To buy',
     inCartLabel: 'In cart',
     priced: 'Priced',
     pricedOf: '%{count} of %{total}',
@@ -828,6 +824,7 @@ const en = {
     addItemBtn: 'Add item',
     addItem: 'Add an item…',
     delete: 'Delete',
+    removeItem: 'Remove from list',
     dupTitle: 'Already on the list',
     dupHere: '“%{name}” is already here.',
     dupHereCart: '“%{name}” is already here (in your cart).',
@@ -848,6 +845,7 @@ const en = {
     allDoneTitle: 'All in the cart',
     allDoneBody: "Everything's ticked off. Nice shop.",
     finish: 'Finish shopping',
+    inBasket: '%{checked} of %{total} in the basket',
   },
   itemSheet: {
     editItem: 'Edit item',
@@ -931,8 +929,6 @@ const en = {
   },
   vibeCheck: {
     left: '%{count} left',
-    swipeHint: '← Add to list      Still good →',
-    toReview: '%{count} to review',
     allSet: 'All Set.',
     allSetSub: 'Nice — that took ten seconds.',
     emptyTitle: 'Nothing to review',

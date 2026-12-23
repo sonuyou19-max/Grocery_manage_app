@@ -11,16 +11,19 @@ export function EmptyState({
   title,
   body,
 }: {
-  icon: IoniconName;
+  /** Omitted when the screen draws something better above it. */
+  icon?: IoniconName;
   title: string;
   body: string;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.wrap}>
-      <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-        <Ionicons name={icon} size={30} color={colors.accent} />
-      </View>
+    <View style={[styles.wrap, !icon && styles.close]}>
+      {icon && (
+        <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
+          <Ionicons name={icon} size={30} color={colors.accent} />
+        </View>
+      )}
       <Text style={[type.h2, { color: colors.ink, textAlign: 'center' }]}>{title}</Text>
       <Text style={[type.bodyRegular, { color: colors.muted, textAlign: 'center' }]}>{body}</Text>
     </View>
@@ -39,6 +42,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xxl,
     paddingHorizontal: spacing.xl,
   },
+  // Under a picture of its own, which already brought the space.
+  close: { marginTop: spacing.sm },
   badge: {
     width: 64,
     height: 64,

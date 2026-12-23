@@ -7,7 +7,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -28,11 +27,13 @@ import { CoachMark } from '@/components/coach-mark';
 import { PurchaseLedger } from '@/components/purchase-ledger';
 import { Screen } from '@/components/screen';
 import { PurchaseSheet } from '@/components/purchase-sheet';
+import { SearchReveal } from '@/components/search-reveal';
+import { Segmented, type Segment } from '@/components/segmented';
 import { StapleSheet } from '@/components/staple-sheet';
-import { StockBar } from '@/components/stock-bar';
+import { StockJar } from '@/components/stock-jar';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { useToast } from '@/components/toast';
-import { categorizeSync, categoryLabel } from '@/lib/categorize';
+import { categorizeSync } from '@/lib/categorize';
 import { coachMarkDue, useCoachMark } from '@/lib/coach-marks';
 import { haptics } from '@/lib/haptics';
 import { cascade, depart } from '@/lib/cascade';
@@ -40,7 +41,6 @@ import { rubberBand, springTo } from '@/lib/motion';
 import { usePlusGate } from '@/lib/plus-gate';
 import {
   dueAt,
-  hasUserCadence,
   isLowStat,
   hasStopped,
   lastBoughtLabel,
@@ -70,13 +70,20 @@ import { radii, spacing, type, useTheme } from '@/theme';
 
 type Colors = ReturnType<typeof useTheme>['colors'];
 
+type Shelf = 'low' | 'stock' | 'rest';
+
 /**
  * Pantry: the honest view of what Korb is tracking. Every item you check off a
- * list is learned here with a real burn-rate — the bar shows how much of its
- * usual lifespan is left. Swipe a row to snooze a prediction ("Still good", no
- * hard delete) or send it to a shopping list. A search bar keeps it usable as
- * the list grows, and items split into "Running low" (open by default) and "In
- * stock" (collapsed). "Track item" seeds a staple manually (bought now).
+ * list is learned here with a real burn-rate, and drawn as a jar with that much
+ * left in it (see components/stock-jar).
+ *
+ * One shelf at a time, chosen from the row at the top. These were three
+ * collapsible sections stacked in one scroll, two of them shut, so "what have we
+ * got" was behind a chevron somewhere below everything that was running out.
+ *
+ * Swipe a row to snooze a prediction ("Still good", no hard delete) or send it to
+ * a shopping list; the add button on the row does the second without needing to
+ * know about the swipe. Search looks across all three shelves at once.
  */
 /**
  * The gate. Signed out, the whole tab is a teaser.
@@ -112,14 +119,13 @@ function SignedInPantry() {
   const { showToast } = useToast();
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState('');
-  const [lowOpen, setLowOpen] = useState(true);
-  const [stockOpen, setStockOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [shelf, setShelf] = useState<Shelf>('low');
   // The item awaiting a list-picker choice (null when the picker is closed).
   const [pendingAdd, setPendingAdd] = useState<ItemStat | null>(null);
   // The item whose restock settings are open. Held by key, not by value, so the
   // sheet re-reads from `stats` and reflects each change as it's made.
   const [stapleKey, setStapleKey] = useState<string | null>(null);
-  const [restOpen, setRestOpen] = useState(false);
   const [ledgerFor, setLedgerFor] = useState<{ name: string; category: ItemCategory } | null>(null);
   // The item whose purchase form is open. By value rather than by key: the form
   // is about a shop that already happened, so nothing it shows should change
@@ -127,16 +133,6 @@ function SignedInPantry() {
   const [recording, setRecording] = useState<
     { key: string; display: string; category: ItemCategory } | null
   >(null);
-  /*
-   * Which items have a ledger worth opening, built once for the whole screen.
-   *
-   * The per-row question is "does historyFor return anything", and asking it
-   * that way is a filter over every purchase ever logged, once per row, on
-   * every render — quadratic against the two things that grow together. Both
-   * sides are already normalized keys (see ItemStat.key and Purchase.key), so a
-   * Set answers the same question by lookup.
-   */
-  const logged = useMemo(() => new Set(purchases.map((p) => p.key)), [purchases]);
   /** The staple sheet is mounted exactly while `stapleKey` is set. */
 
   const now = Date.now();
@@ -192,20 +188,16 @@ function SignedInPantry() {
     [stopped, q],
   );
 
-  // While searching, force every section open so a match is never hidden —
-  // including Resting, which is exactly where you look for "where did that go?".
-  const lowExpanded = searching ? true : lowOpen;
-  const stockExpanded = searching ? true : stockOpen;
-  const restExpanded = searching ? true : restOpen;
-
-  const toggle = (which: 'low' | 'stock' | 'rest') => {
-    if (searching) return;
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    haptics.tick();
-    if (which === 'low') setLowOpen((v) => !v);
-    else if (which === 'stock') setStockOpen((v) => !v);
-    else setRestOpen((v) => !v);
-  };
+  // The stopped shelf only exists while something is on it, so resuming the last
+  // item there has to land somewhere.
+  const showing: Shelf = shelf === 'rest' && stopped.length === 0 ? 'low' : shelf;
+  const segments: Segment<Shelf>[] = [
+    { key: 'low', label: t('pantry.runningLow'), count: low.length },
+    { key: 'stock', label: t('pantry.inStock'), count: stocked.length },
+  ];
+  if (stopped.length > 0) {
+    segments.push({ key: 'rest', label: t('stopped.badge'), count: stopped.length });
+  }
 
   // "I've stopped buying this": out of every forward-looking reading, history
   // kept. Reversible in one tap from the toast, and in one tap from the section
@@ -390,56 +382,41 @@ function SignedInPantry() {
             haptics.tick();
             setStapleKey(item.key);
           }}
-          hasHistory={logged.has(item.key)}
-          /* Gated exactly as the settings sheet's row is — same feature, same
-             price. Nothing to defer here: no sheet is open, so the ledger's
-             Modal has no other Modal to collide with. See HistoryRow for the
-             case that does. */
-          onOpenHistory={() => {
-            haptics.tick();
-            if (locked) requirePlus();
-            else setLedgerFor({ name: item.display, category: item.category });
-          }}
         />
         </Animated.View>
       ))}
     </View>
   );
 
-  const SectionHeader = ({
-    title,
-    tone,
-    count,
-    expanded,
-    onPress,
-  }: {
-    title: string;
-    tone: string;
-    count: number;
-    expanded: boolean;
-    onPress: () => void;
-  }) => (
-    <Pressable onPress={onPress} style={styles.sectionHead} hitSlop={6}>
-      <Text style={[type.label, { color: tone }]}>{title}</Text>
-      <View style={[styles.countPill, { backgroundColor: colors.line }]}>
-        <Text style={[type.sub, { color: colors.muted, fontWeight: '700' }]}>{count}</Text>
-      </View>
-      <View style={styles.grow} />
-      <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
-    </Pressable>
+  const stoppedShelf = (
+    <View style={styles.rowStack}>
+      <Text style={[type.sub, { color: colors.muted }]}>{t('stopped.sectionHint')}</Text>
+      {stoppedMatches.map((item) => (
+        <RestingRow
+          key={item.key}
+          item={item}
+          now={now}
+          colors={colors}
+          onWake={() => onWake(item)}
+        />
+      ))}
+    </View>
   );
 
-  const lowCount = items.filter(isLow).length;
+  // Only for search results, which mix all three shelves and so need saying which
+  // is which. Browsing one shelf, the pill above it is the heading.
+  const heading = (text: string) => (
+    <Text accessibilityRole="header" style={[type.h3, { color: colors.ink }]}>
+      {text}
+    </Text>
+  );
 
   return (
     <>
       <Screen
         title={t('tabs.pantry')}
-        subtitle={
-          items.length === 0
-            ? t('pantry.subtitleEmpty')
-            : t('pantry.subtitleTracked', { count: items.length, low: lowCount })
-        }
+        // Nothing once there is a pantry: the counts are on the shelves below.
+        subtitle={items.length === 0 ? t('pantry.subtitleEmpty') : undefined}
         /*
          * The one thing you come here to add, in the corner opposite the
          * title.
@@ -456,7 +433,24 @@ function SignedInPantry() {
          * over anything, and it reads as part of the header rather than as
          * something laid over the content.
          */
-        headerAction={<TrackButton onPress={() => setAdding(true)} />}
+        headerAction={
+          <View style={styles.headerActions}>
+            {items.length > 0 && !searchOpen && (
+              <Pressable
+                onPress={() => {
+                  haptics.tick();
+                  setSearchOpen(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t('pantry.search')}
+                style={styles.headerBtn}
+              >
+                <Ionicons name="search" size={25} color={colors.accent} />
+              </Pressable>
+            )}
+            <TrackButton onPress={() => setAdding(true)} />
+          </View>
+        }
       >
         {items.length === 0 && stopped.length === 0 ? (
           <EmptyState
@@ -466,116 +460,67 @@ function SignedInPantry() {
           />
         ) : (
           <>
-            {/* Search — keeps the pantry usable as it grows. */}
-            <View style={[styles.search, { backgroundColor: colors.surface, borderColor: colors.line }]}>
-              <Ionicons name="search" size={18} color={colors.muted} />
-              <TextInput
+            {searchOpen ? (
+              <SearchReveal
                 value={query}
-                onChangeText={setQuery}
                 placeholder={t('pantry.search')}
-                placeholderTextColor={colors.muted}
-                autoCorrect={false}
-                returnKeyType="search"
-                style={[styles.searchInput, { color: colors.ink }]}
-              />
-              {query.length > 0 && (
-                <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={18} color={colors.muted} />
-                </Pressable>
-              )}
-            </View>
-
-
-            {searching && low.length === 0 && stocked.length === 0 && stoppedMatches.length === 0 ? (
-              <EmptyState
-                icon="search-outline"
-                title={t('pantry.noMatchesTitle')}
-                body={t('pantry.noMatchesBody', { query: query.trim() })}
+                onChangeText={setQuery}
+                onClose={() => {
+                  setQuery('');
+                  setSearchOpen(false);
+                }}
               />
             ) : (
-              <>
-                {/* Everything is resting: say so rather than showing two empty
-                    sections above a shelf the user can actually act on. */}
-                {items.length === 0 && !searching && (
-                  <EmptyState
-                    icon="bag-remove-outline"
-                    title={t('stopped.allStoppedTitle')}
-                    body={t('stopped.allStoppedBody')}
-                  />
-                )}
+              <Segmented segments={segments} value={showing} onChange={setShelf} />
+            )}
 
-                {/* Running low — expanded by default. Hidden while searching if empty. */}
-                {items.length > 0 && (!searching || low.length > 0) && (
-                  <View style={styles.section}>
-                    <SectionHeader
-                      title={t('pantry.runningLow')}
-                      tone={colors.warn}
-                      count={low.length}
-                      expanded={lowExpanded}
-                      onPress={() => toggle('low')}
-                    />
-                    {lowExpanded &&
-                      (low.length > 0 ? (
-                        renderRows(low)
-                      ) : (
-                        <Text style={[type.sub, { color: colors.muted, paddingVertical: spacing.sm }]}>
-                          {t('pantry.nothingLow')}
-                        </Text>
-                      ))}
-                  </View>
-                )}
-
-                {/* In stock — collapsed by default. */}
-                {items.length > 0 && (!searching || stocked.length > 0) && (
-                  <View style={styles.section}>
-                    <SectionHeader
-                      title={t('pantry.inStock')}
-                      tone={colors.muted}
-                      count={stocked.length}
-                      expanded={stockExpanded}
-                      onPress={() => toggle('stock')}
-                    />
-                    {stockExpanded &&
-                      (stocked.length > 0 ? (
-                        renderRows(stocked)
-                      ) : (
-                        <Text style={[type.sub, { color: colors.muted, paddingVertical: spacing.sm }]}>
-                          {t('pantry.nothingHere')}
-                        </Text>
-                      ))}
-                  </View>
-                )}
-
-                {/* Resting — the quiet shelf. Only appears once something is on
-                    it, so it never adds noise for people who don't use it. */}
-                {stoppedMatches.length > 0 && (
-                  <View style={styles.section}>
-                    <SectionHeader
-                      title={t('stopped.section')}
-                      tone={colors.muted}
-                      count={stoppedMatches.length}
-                      expanded={restExpanded}
-                      onPress={() => toggle('rest')}
-                    />
-                    {restExpanded && (
-                      <View style={styles.rowStack}>
-                        <Text style={[type.sub, { color: colors.muted }]}>
-                          {t('stopped.sectionHint')}
-                        </Text>
-                        {stoppedMatches.map((item) => (
-                          <RestingRow
-                            key={item.key}
-                            item={item}
-                            now={now}
-                            colors={colors}
-                            onWake={() => onWake(item)}
-                          />
-                        ))}
-                      </View>
-                    )}
-                  </View>
-                )}
-              </>
+            {searching ? (
+              low.length + stocked.length + stoppedMatches.length === 0 ? (
+                <EmptyState
+                  icon="search-outline"
+                  title={t('pantry.noMatchesTitle')}
+                  body={t('pantry.noMatchesBody', { query: query.trim() })}
+                />
+              ) : (
+                <>
+                  {low.length > 0 && (
+                    <View style={styles.section}>
+                      {heading(t('pantry.runningLow'))}
+                      {renderRows(low)}
+                    </View>
+                  )}
+                  {stocked.length > 0 && (
+                    <View style={styles.section}>
+                      {heading(t('pantry.inStock'))}
+                      {renderRows(stocked)}
+                    </View>
+                  )}
+                  {stoppedMatches.length > 0 && (
+                    <View style={styles.section}>
+                      {heading(t('stopped.section'))}
+                      {stoppedShelf}
+                    </View>
+                  )}
+                </>
+              )
+            ) : showing === 'rest' ? (
+              stoppedShelf
+            ) : items.length === 0 ? (
+              /* Everything is resting: say so rather than showing an empty shelf
+                 next to one the user can actually act on. */
+              <EmptyState
+                icon="bag-remove-outline"
+                title={t('stopped.allStoppedTitle')}
+                body={t('stopped.allStoppedBody')}
+              />
+            ) : (showing === 'low' ? low : stocked).length > 0 ? (
+              // Keyed by shelf, so changing over puts a fresh set of rows on it
+              // instead of morphing one shelf's into the other's.
+              <View key={showing}>{renderRows(showing === 'low' ? low : stocked)}</View>
+            ) : (
+              <Text style={[type.bodyRegular, styles.nothing, { color: colors.muted }]}>
+                {showing === 'low' ? t('pantry.nothingLow') : t('pantry.nothingHere')}
+              </Text>
             )}
           </>
         )}
@@ -773,20 +718,9 @@ function SignedInPantry() {
 /**
  * The "+" opposite the title.
  *
- * Drawn as text in `type.display` rather than as an icon, because the thing it
- * has to match is the word beside it: same family, same 40dp, same weight, so
- * the two read as one line of header rather than as a heading with a button
- * stuck next to it. An Ionicons glyph at 40 would be a different shape at a
- * different optical weight, sitting on a different baseline.
- *
- * Accent rather than ink for exactly the reason the size is shared: at the
- * title's own size and colour it would read as punctuation after "Pantry"
- * instead of as something to press. Colour is the only thing separating them,
- * so it is the only thing that differs.
- *
- * The name is not written anywhere — a bare "+" beside a screen title is about
- * as conventional as controls get — but it is the accessible label, which is
- * why the string that titled the old pill is kept rather than replaced.
+ * The name is not written anywhere — a bare "+" beside a screen title is about as
+ * conventional as controls get — but it is the accessible label, which is why
+ * the string that titled the old floating pill is kept rather than replaced.
  */
 function TrackButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
@@ -794,14 +728,11 @@ function TrackButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      // Generous, because the glyph is far narrower than its line box and the
-      // corner of the screen is a hard place to hit precisely.
-      hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
       accessibilityRole="button"
       accessibilityLabel={t('pantry.track')}
-      style={styles.track}
+      style={styles.headerBtn}
     >
-      <Text style={[type.display, { color: colors.accent }]}>+</Text>
+      <Ionicons name="add" size={34} color={colors.accent} />
     </Pressable>
   );
 }
@@ -829,14 +760,13 @@ function RestingRow({
   const t = useT();
   return (
     <View style={[styles.restRow, { backgroundColor: colors.surface }]}>
-      <Ionicons name="bag-remove-outline" size={18} color={colors.muted} />
-      <ItemEmoji name={item.display} category={item.category} size={15} dim />
+      <ItemEmoji name={item.display} category={item.category} size={22} tile dim />
       <View style={styles.grow}>
         <Text style={[type.body, { color: colors.muted }]} numberOfLines={1}>
           {item.display}
         </Text>
         <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-          {categoryLabel(item.category, t)} · {lastBoughtLabel(item.lastPurchasedAt, now, t)}
+          {lastBoughtLabel(item.lastPurchasedAt, now, t)}
         </Text>
       </View>
       <Pressable
@@ -873,8 +803,6 @@ function PantrySwipeRow({
   onStillGood,
   onAddToList,
   onOpen,
-  hasHistory,
-  onOpenHistory,
   coachRef,
 }: {
   item: ItemStat;
@@ -885,14 +813,6 @@ function PantrySwipeRow({
   onStillGood: () => void;
   onAddToList: () => void;
   onOpen: () => void;
-  /**
-   * Whether there is a ledger to open. The button is hidden rather than
-   * disabled when there is not: a control that opens an empty sheet teaches
-   * that the control is broken, and an item with no logged purchase is the
-   * normal state of a freshly tracked staple, not an error.
-   */
-  hasHistory: boolean;
-  onOpenHistory: () => void;
   /** Set on the first row only, so a coach mark can measure where it sits. */
   coachRef?: RefObject<ComponentRef<typeof View> | null>;
 }) {
@@ -988,22 +908,23 @@ function PantrySwipeRow({
   }));
 
   const geo = stockGeometry(item, now);
+  /*
+   * Two colours, not three, and neither of them red.
+   *
+   * A pantry nobody has shopped for lately is mostly overdue, and overdue in red
+   * was a screen of red — reported as "the red colour is bothering me". The jar
+   * beside it is empty and the words say by how long; a third way of saying it
+   * was the one people minded. A healthy item is captioned quietly, because a
+   * caption that shouts on every row leaves nothing louder for the ones that
+   * need it.
+   */
   const toneColor: Record<StockTone, string> = {
     learning: colors.muted,
     ok: colors.muted,
     low: colors.warn,
-    crit: colors.crit,
+    crit: colors.warn,
   };
-  /*
-   * `ok` reads MUTED here while the bar draws it in the accent. Not an
-   * oversight and not a disagreement: the bar is a reading and shows where a
-   * comfortable item sits on the scale, whereas this line is a caption, and a
-   * caption that shouts on every healthy row leaves nothing louder for the ones
-   * that need it. Colour is the scarce thing on this screen — thirty rows of
-   * green "9 days left" is thirty rows of noise with the two urgent ones buried
-   * in it.
-   */
-  const statusColor = toneColor[geo.tone];
+  const status = statusLabel(item, now, t);
 
   return (
     /* collapsable={false} so Android keeps this view in the hierarchy — a
@@ -1028,89 +949,76 @@ function PantrySwipeRow({
             onPress={onOpen}
             style={styles.body}
             accessibilityRole="button"
-            accessibilityLabel={t('staple.openFor', { item: item.display })}
+            accessibilityLabel={[
+              item.display,
+              status,
+              item.keepStocked ? t('staple.badge') : null,
+              queued ? t('pantry.onList') : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            /* Both swipes, for anyone who cannot make one. */
+            accessibilityActions={[
+              { name: 'stillGood', label: t('pantry.stillGood') },
+              { name: 'addToList', label: t('pantry.addToList') },
+            ]}
+            onAccessibilityAction={(e) =>
+              e.nativeEvent.actionName === 'stillGood' ? onStillGood() : onAddToList()
+            }
           >
             {/*
-              THE ROW'S LEADING COLUMN, not a character in the name.
-
-              A 36pt tile does not belong inside a 14pt sentence, so it steps
-              out of the name row and leads the whole thing — which also gives a
-              scrolled column a straight rail to follow, where bare glyphs of
-              varying ink and width read as a ragged left edge.
-
-              The tile is a neutral wash on purpose. Everything else coloured on
-              this row already means something — green on track, amber on a
-              list, red overdue — and a tinted tile would either repeat one of
-              those or borrow a hue that had a job.
+              THE ROW'S LEADING COLUMN, not a character in the name: it gives a
+              scrolled column a straight rail to follow. And it is the gauge —
+              the picture of the item, in a jar with that much left in it.
             */}
-            <ItemEmoji name={item.display} category={item.category} size={20} tile />
+            <StockJar geo={geo} name={item.display} category={item.category} />
             <View style={styles.bodyText}>
-            <View style={styles.nameRow}>
-              {/* Staples carry a mark, and the accessible name says so too —
-                  never colour or icon alone. */}
-              {item.keepStocked && (
-                <Ionicons
-                  name="bookmark"
-                  size={13}
-                  color={colors.accent}
-                  accessibilityLabel={t('staple.badge')}
-                />
-              )}
-              {queued && (
-                <Ionicons
-                  name="cart"
-                  size={13}
-                  color={colors.warn}
-                  accessibilityLabel={t('pantry.onList')}
-                />
-              )}
-              <Text style={[type.body, styles.grow, { color: colors.ink }]} numberOfLines={1}>
-                {item.display}
+              <View style={styles.nameRow}>
+                <Text style={[type.body, styles.name, { color: colors.ink }]} numberOfLines={1}>
+                  {item.display}
+                </Text>
+                {/* Staples carry a mark, and the row's label says so too —
+                    never colour or icon alone. */}
+                {item.keepStocked && (
+                  <Ionicons name="bookmark" size={14} color={colors.accent} />
+                )}
+              </View>
+              {/* One fact. Its category, its last shop and its usual interval
+                  were all on this line too, ellipsised, and every one of them is
+                  a tap away on the sheet with room to be read. */}
+              <Text
+                style={[type.sub, styles.status, { color: toneColor[geo.tone] }]}
+                numberOfLines={1}
+              >
+                {status}
               </Text>
-            </View>
-            {/*
-             * Facts on the left, verdict on the right. The status used to sit
-             * under the bar in a 104px column, where the longer languages wrap
-             * it to two lines ("Noch 12 Tage") against an ellipsised name; on
-             * its own end of a full-width line it has the room, and it lands in
-             * the same place on every row so the column can be scanned down.
-             */}
-            <View style={styles.metaRow}>
-              <Text style={[type.sub, styles.grow, { color: colors.muted }]} numberOfLines={1}>
-                {queued ? t('pantry.onList') : categoryLabel(item.category, t)} ·{' '}
-                {lastBoughtLabel(item.lastPurchasedAt, now, t)}
-                {hasUserCadence(item) ? ` · ${t('staple.everyDays', { count: item.cadenceDays ?? 0 })}` : ''}
-              </Text>
-              <Text style={[type.sub, styles.status, { color: statusColor }]} numberOfLines={1}>
-                {statusLabel(item, now, t)}
-              </Text>
-            </View>
-            <StockBar geo={geo} />
             </View>
           </Pressable>
 
           {/*
-           * Straight to the ledger, without the settings sheet in between.
-           *
-           * It was already reachable — open the item, find the row, tap it —
-           * and it is the thing people come to a pantry row to see, so it was
-           * two taps and a sheet behind a place nobody would think to look.
-           * Being a second target on the row it also has to be genuinely small
-           * and genuinely at the edge, so a thumb aiming at the row does not
-           * land on it: hitSlop gives it the touch area it needs without
-           * lending it any visual weight.
-           */}
-          {hasHistory && (
-            <Pressable
-              onPress={onOpenHistory}
-              hitSlop={10}
-              style={styles.historyBtn}
-              accessibilityRole="button"
-              accessibilityLabel={t('pantry.historyFor', { item: item.display })}
-            >
-              <Ionicons name="receipt-outline" size={18} color={colors.muted} />
-            </Pressable>
-          )}
+            The left swipe, as a button.
+
+            The swipe is quicker once you know it and there is nothing on screen
+            to tell you it is there. Once the item is on a list this says so and
+            stops being pressable, which is also how the row used to say it.
+          */}
+          <Pressable
+            onPress={onAddToList}
+            disabled={queued}
+            accessibilityRole="button"
+            accessibilityLabel={`${queued ? t('pantry.onList') : t('pantry.addToList')}, ${item.display}`}
+            accessibilityState={{ disabled: queued }}
+            style={[
+              styles.addBtn,
+              { backgroundColor: queued ? 'transparent' : colors.accentSoft },
+            ]}
+          >
+            <Ionicons
+              name={queued ? 'cart' : 'add'}
+              size={queued ? 22 : 26}
+              color={queued ? colors.muted : colors.accent}
+            />
+          </Pressable>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -1118,55 +1026,27 @@ function PantrySwipeRow({
 }
 
 const styles = StyleSheet.create({
-  search: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    height: 46,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-  },
-  searchInput: { flex: 1, fontSize: 16, padding: 0 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', marginRight: -5 },
+  headerBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  nothing: { textAlign: 'center', paddingVertical: spacing.xxl },
   section: { gap: spacing.sm },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingTop: spacing.xs,
-  },
-  countPill: {
-    minWidth: 22,
-    height: 20,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rowStack: { gap: spacing.sm },
-  /*
-   * Pulls the glyph back to the margin. `type.display` carries -1.4 of
-   * letter-spacing, which a text node applies AFTER its last character too, so
-   * a single "+" renders with a sliver of empty box on its right and sits that
-   * far off the edge the title is aligned to.
-   */
-  track: { marginRight: -2 },
   restRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    opacity: 0.72,
+    borderRadius: radii.lg,
   },
   wakeBtn: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: radii.pill,
-    paddingVertical: spacing.xs,
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
   },
-  swipeWrap: { borderRadius: radii.md, overflow: 'hidden' },
+  swipeWrap: { borderRadius: radii.lg, overflow: 'hidden' },
   actionPanel: {
     ...StyleSheet.absoluteFill,
     flexDirection: 'row',
@@ -1177,32 +1057,25 @@ const styles = StyleSheet.create({
   actionLeft: { justifyContent: 'flex-start' },
   actionRight: { justifyContent: 'flex-end' },
   actionText: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
-  // flex-start, not centre: the card is three stacked lines now and the history
-  // button belongs beside the NAME, not floating at the vertical middle of a
-  // block whose height changes with the text.
   rowContent: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: spacing.md,
   },
   grow: { flex: 1, minWidth: 0 },
-  /*
-   * A row now, because the glyph tile leads it. `alignItems: center` rather than
-   * flex-start: the tile is taller than one line and shorter than the three the
-   * text column holds, so centring is what keeps it level with the block rather
-   * than hanging off its first line.
-   */
-  body: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // The text column, which owns the vertical rhythm the row used to own.
-  bodyText: { flex: 1, minWidth: 0, gap: spacing.xs },
+  body: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bodyText: { flex: 1, minWidth: 0, gap: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  metaRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  // Never squeezed to nothing by a long category or a long item name: it is the
-  // shortest string on the row and the one worth reading.
-  status: { flexShrink: 0, fontWeight: '600' },
-  // Nudged down onto the name's baseline, and given its own top padding so the
-  // touch target reaches the card's edge.
-  historyBtn: { paddingTop: 3 },
+  // Shrinks for the bookmark rather than pushing it to the far edge.
+  name: { flexShrink: 1 },
+  status: { fontWeight: '600' },
+  addBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

@@ -1,7 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { type ComponentProps, type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -14,29 +13,101 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { GlassView } from '@/components/glass';
+import { AisleSign } from '@/components/aisle-sign';
+import { Basket, type BasketItem } from '@/components/basket';
+import { ItemEmoji } from '@/components/item-emoji';
+import { MemberAvatars } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
+import { PriceTag } from '@/components/price-tag';
+import { StockJar } from '@/components/stock-jar';
 import { haptics } from '@/lib/haptics';
+import { BASKETS } from '@/lib/list-tint';
+import type { StockGeometry } from '@/lib/pantry-intel';
 import { getStartedSeen, markOnboardingSeen } from '@/lib/onboarding';
 import { useT } from '@/store/locale';
 import { radii, spacing, type, useTheme } from '@/theme';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+/** Stable ids, and the translation-key prefix (onboarding.<id>Title / <id>Body). */
+const SLIDES = ['welcome', 'add', 'sync', 'vibe', 'insights'] as const;
+type SlideId = (typeof SLIDES)[number];
 
-interface Slide {
-  /** Stable id + translation-key prefix (onboarding.<id>Title / <id>Body). */
-  id: string;
-  icon: IconName;
+const FIRST_SHOP: BasketItem[] = [
+  { key: 'a', name: 'tomato', category: 'fruit_veg' },
+  { key: 'b', name: 'bread', category: 'bakery' },
+  { key: 'c', name: 'banana', category: 'fruit_veg' },
+  { key: 'd', name: 'milk', category: 'dairy_eggs' },
+  { key: 'e', name: 'cheese', category: 'dairy_eggs' },
+  { key: 'f', name: 'avocado', category: 'fruit_veg' },
+  { key: 'g', name: 'egg', category: 'dairy_eggs' },
+  { key: 'h', name: 'carrot', category: 'fruit_veg' },
+];
+
+/**
+ * What each slide is about, shown with the thing itself.
+ *
+ * These were five outline icons in five identical circles, which is a tour of an
+ * icon set. Each is now the object the app uses for that idea — the basket a
+ * list is, the signs it sorts by, the jar that drains, the tag on a total — so
+ * the first time somebody meets one in the app they have met it before.
+ *
+ * Pictures only: the title and body beside them carry the meaning.
+ */
+function Scene({ id }: { id: SlideId }): ReactNode {
+  const { scheme } = useTheme();
+  switch (id) {
+    case 'welcome':
+      return (
+        <Basket items={FIRST_SHOP} tint={BASKETS[scheme][0]} width={250} size={42}>
+          <View style={styles.basketFront} />
+        </Basket>
+      );
+    case 'add':
+      return (
+        <View style={styles.sorted}>
+          <View style={styles.sortedRow}>
+            <View>
+              <AisleSign category="dairy_eggs" />
+            </View>
+            <ItemEmoji name="milk" category="dairy_eggs" size={26} tile />
+            <ItemEmoji name="egg" category="dairy_eggs" size={26} tile />
+          </View>
+          <View style={styles.sortedRow}>
+            <View>
+              <AisleSign category="fruit_veg" />
+            </View>
+            <ItemEmoji name="avocado" category="fruit_veg" size={26} tile />
+          </View>
+        </View>
+      );
+    case 'sync':
+      return (
+        <MemberAvatars
+          size={92}
+          members={[
+            { id: 'one', displayName: 'Kim' },
+            { id: 'three', displayName: 'Lou' },
+          ]}
+        />
+      );
+    case 'vibe':
+      return (
+        <View style={[styles.jars, { transform: [{ scale: 1.7 }] }]}>
+          <StockJar geo={jar(0.05, 'ok')} name="coffee" category="drinks" />
+          <StockJar geo={jar(0.35, 'ok')} name="cheese" category="dairy_eggs" />
+          <StockJar geo={jar(0.55, 'low')} name="honey" category="pantry" />
+        </View>
+      );
+    case 'insights':
+      return <PriceTag cents={4720} size={64} />;
+  }
 }
 
-/** The feature tour — one card per thing that makes Korb worth opening. */
-const SLIDES: Slide[] = [
-  { id: 'welcome', icon: 'basket-outline' },
-  { id: 'add', icon: 'sparkles-outline' },
-  { id: 'sync', icon: 'people-outline' },
-  { id: 'vibe', icon: 'pulse-outline' },
-  { id: 'insights', icon: 'stats-chart-outline' },
-];
+const jar = (position: number, tone: StockGeometry['tone']): StockGeometry => ({
+  position,
+  tone,
+  progress: position,
+  overdue: false,
+});
 
 export default function OnboardingScreen() {
   const { colors } = useTheme();
@@ -105,16 +176,23 @@ export default function OnboardingScreen() {
         onMomentumScrollEnd={onScrollEnd}
         style={styles.pager}
       >
-        {SLIDES.map((slide) => (
-          <View key={slide.id} style={[styles.slide, { width }]}>
-            <GlassView accented radius={radii.pill} style={styles.iconWrap}>
-              <Ionicons name={slide.icon} size={52} color={colors.accent} />
-            </GlassView>
-            <Text style={[type.display, styles.title, { color: colors.ink }]}>
-              {t(`onboarding.${slide.id}Title`)}
+        {SLIDES.map((id) => (
+          <View key={id} style={[styles.slide, { width }]}>
+            <View
+              style={styles.scene}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Scene id={id} />
+            </View>
+            <Text
+              accessibilityRole="header"
+              style={[type.display, styles.title, { color: colors.ink }]}
+            >
+              {t(`onboarding.${id}Title`)}
             </Text>
             <Text style={[type.bodyRegular, styles.body, { color: colors.muted }]}>
-              {t(`onboarding.${slide.id}Body`)}
+              {t(`onboarding.${id}Body`)}
             </Text>
           </View>
         ))}
@@ -124,7 +202,7 @@ export default function OnboardingScreen() {
         <View style={styles.dots}>
           {SLIDES.map((s, i) => (
             <View
-              key={s.id}
+              key={s}
               style={[
                 styles.dot,
                 i === index
@@ -162,13 +240,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     gap: spacing.lg,
   },
-  iconWrap: {
-    width: 108,
-    height: 108,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
+  // One height for all five, so the title does not hop between slides.
+  scene: { height: 210, alignItems: 'center', justifyContent: 'center' },
+  basketFront: { height: 74 },
+  sorted: { gap: spacing.lg },
+  sortedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  jars: { flexDirection: 'row', gap: spacing.md },
   title: { textAlign: 'center' },
   body: { textAlign: 'center', lineHeight: 24, maxWidth: 320 },
   footer: { paddingHorizontal: spacing.xl, gap: spacing.xl },

@@ -85,7 +85,7 @@ export function RangeCard({
     <Card order={order}>
       <View style={styles.head}>
         <Ionicons name={icon} size={20} color={colors.accent} />
-        <Text style={[type.body, styles.grow, { color: colors.ink }]}>{title}</Text>
+        <Text accessibilityRole="header" style={[type.h3, styles.grow, { color: colors.ink }]}>{title}</Text>
         <RangePicker value={range} onChange={onRange} />
         {headExtra}
       </View>

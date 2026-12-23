@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { goBack } from '@/lib/navigate';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -20,6 +21,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassView } from '@/components/glass';
 import { ListPickerSheet } from '@/components/list-picker-sheet';
 import { MeshBackground } from '@/components/mesh-background';
+import { PressScale } from '@/components/press-scale';
 import { haptics } from '@/lib/haptics';
 import { emojiFor } from '@/lib/item-emoji';
 import { SPRING, springTo } from '@/lib/motion';
@@ -48,7 +50,7 @@ import { useT } from '@/store/locale';
 import { useAuth } from '@/store/auth';
 import { useGroceries } from '@/store/groceries';
 import { useVibeDeck, usePantryIntel, type DeckCard } from '@/store/pantry-intel';
-import { radii, spacing, type, useTheme } from '@/theme';
+import { DISPLAY_FONT, radii, spacing, type, useTheme } from '@/theme';
 
 /**
  * Pantry Vibe Check — a 10-second swipe ritual over the items the app thinks
@@ -241,6 +243,26 @@ function SignedInVibeCheck() {
       }
     });
 
+  /*
+   * The same throw, from a button.
+   *
+   * Swiping was the only way to answer, which left the deck unusable with a
+   * screen reader or a switch and gave everybody else a line of grey text to
+   * decode. The card still leaves in the direction it would have been thrown, so
+   * the buttons teach the swipe instead of replacing it.
+   */
+  const throwCard = (dir: 'left' | 'right') => {
+    // Already on its way: a second press would answer for the card behind it.
+    if (Math.abs(tx.value) > 1) return;
+    haptics.snap();
+    tx.value = withSpring(dir === 'left' ? -width * 1.5 : width * 1.5, SPRING.fling, (fin) => {
+      if (fin) {
+        tx.value = 0;
+        runOnJS(commit)(dir);
+      }
+    });
+  };
+
   const topStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: tx.value },
@@ -266,6 +288,8 @@ function SignedInVibeCheck() {
 
   return (
     <View style={styles.root}>
+      {/* Dark in both themes, so the clock is white in both. */}
+      <StatusBar style="light" />
       <MeshBackground dim />
 
       {/* Soft directional wash behind the card — fades to transparent, no hard edge */}
@@ -293,18 +317,23 @@ function SignedInVibeCheck() {
       <View style={styles.safe}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: insets.top + spacing.xs }]}>
-          <Pressable onPress={() => goBack()} hitSlop={12}>
-            <Ionicons name="close" size={26} color="rgba(255,255,255,0.7)" />
+          <Pressable
+            onPress={() => goBack()}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+          >
+            <Ionicons name="close" size={28} color="#FFFFFF" />
           </Pressable>
           <View style={styles.headerMid}>
-            <Text style={[type.label, styles.headerTitle]}>{t('lists.vibeTitle')}</Text>
+            <Text style={[type.h3, styles.headerTitle]}>{t('lists.vibeTitle')}</Text>
             {!done && remaining.length > 0 && (
               <Text style={styles.headerCount}>
                 {t('vibeCheck.left', { count: remaining.length })}
               </Text>
             )}
           </View>
-          <View style={{ width: 26 }} />
+          <View style={{ width: 28 }} />
         </View>
 
         {done ? (
@@ -343,12 +372,28 @@ function SignedInVibeCheck() {
               )}
             </View>
 
-            {/* Swipe hint + progress */}
-            <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.sm }]}>
-              <Text style={styles.hint}>{t('vibeCheck.swipeHint')}</Text>
-              <Text style={styles.remaining}>
-                {t('vibeCheck.toReview', { count: remaining.length })}
-              </Text>
+            {/* Each on the side the card goes when you press it. */}
+            <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+              <PressScale
+                onPress={() => throwCard('left')}
+                accessibilityRole="button"
+                style={[styles.answer, { backgroundColor: colors.yolk }]}
+              >
+                <Ionicons name="cart" size={22} color={colors.yolkInk} />
+                <Text style={[type.body, styles.answerText, { color: colors.yolkInk }]} numberOfLines={2}>
+                  {t('pantry.addToList')}
+                </Text>
+              </PressScale>
+              <PressScale
+                onPress={() => throwCard('right')}
+                accessibilityRole="button"
+                style={[styles.answer, { backgroundColor: colors.accent }]}
+              >
+                <Ionicons name="checkmark-circle" size={22} color={colors.accentInk} />
+                <Text style={[type.body, styles.answerText, { color: colors.accentInk }]} numberOfLines={2}>
+                  {t('pantry.stillGood')}
+                </Text>
+              </PressScale>
             </View>
           </>
         )}
@@ -508,8 +553,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   headerMid: { alignItems: 'center', gap: 2 },
-  headerTitle: { color: 'rgba(255,255,255,0.9)' },
-  headerCount: { color: 'rgba(255,255,255,0.5)', fontSize: 12, fontWeight: '600' },
+  headerTitle: { color: '#FFFFFF' },
+  headerCount: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontWeight: '600' },
 
   deck: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   cardWrap: {
@@ -528,22 +573,30 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.18)',
   },
   cardEmoji: { fontSize: 64, textAlign: 'center', lineHeight: 74 },
-  itemName: { fontSize: 46, fontWeight: '800', letterSpacing: -1.4, textAlign: 'center' },
-  itemSub: { fontSize: 14, fontWeight: '500', textAlign: 'center' },
+  itemName: { fontFamily: DISPLAY_FONT, fontSize: 52, textAlign: 'center' },
+  itemSub: { fontSize: 16, fontWeight: '500', textAlign: 'center' },
   stapleTag: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
 
   revealIcon: { position: 'absolute', alignItems: 'center', gap: spacing.xs },
-  revealLabel: { fontSize: 13, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+  revealLabel: { fontSize: 15, fontWeight: '700' },
 
-  footer: { paddingHorizontal: spacing.lg, alignItems: 'center', gap: spacing.sm },
-  hint: { color: 'rgba(255,255,255,0.45)', fontSize: 13, fontWeight: '600' },
-  remaining: { color: 'rgba(255,255,255,0.35)', fontSize: 12, fontWeight: '600' },
+  footer: { flexDirection: 'row', paddingHorizontal: spacing.lg, gap: spacing.md },
+  answer: {
+    flex: 1,
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+  },
+  answerText: { flexShrink: 1 },
 
   celebrate: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   bloomWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ring: { alignItems: 'center', justifyContent: 'center' },
-  allSet: { fontSize: 44, fontWeight: '800', letterSpacing: -1.6 },
-  allSetSub: { color: 'rgba(255,255,255,0.6)', fontSize: 15, fontWeight: '500' },
+  allSet: { fontFamily: DISPLAY_FONT, fontSize: 50, textAlign: 'center' },
+  allSetSub: { color: 'rgba(255,255,255,0.85)', fontSize: 17, textAlign: 'center', fontWeight: '500' },
   particle: { position: 'absolute', width: 8, height: 8, borderRadius: 2 },
-
 });

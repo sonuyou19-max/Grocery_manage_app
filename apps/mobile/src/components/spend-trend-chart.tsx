@@ -131,7 +131,7 @@ export function SpendTrendChart({
               {/* The peak's value sits above its bar — the one number worth
                   reading without tapping anything. */}
               {isPeak && (
-                <Text style={[type.sub, styles.peakLabel, { color: colors.muted }]} numberOfLines={1}>
+                <Text style={[type.sub, styles.peakLabel, { color: colors.muted }]}>
                   {money(w.cents)}
                 </Text>
               )}
@@ -180,7 +180,15 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   column: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  peakLabel: { marginBottom: 2, fontVariant: ['tabular-nums'] },
+  // Wider than its column on purpose. A column is an eighth of the plot, which
+  // is not room for "€ 41,20" — it came out as "€ 4…".
+  peakLabel: {
+    width: 100,
+    marginHorizontal: -50,
+    marginBottom: 2,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
   // Rounded data-end anchored to the baseline: square where it meets the axis.
   bar: {
     borderTopLeftRadius: 4,

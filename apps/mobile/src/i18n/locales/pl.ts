@@ -232,12 +232,6 @@ const pl = {
       other: '%{count} produktów do sprawdzenia · 10 sekund',
     },
     vibeListedTitle: 'Już ogarnięte 🧺',
-    vibeListedBody: {
-      one: 'Jedyny kończący się produkt jest już na liście — nie ma czego sprawdzać. Dam znać, gdy zacznie brakować czegoś nowego.',
-      few: '%{count} kończące się produkty są już na liście — nie ma czego sprawdzać. Dam znać, gdy zacznie brakować czegoś nowego.',
-      many: '%{count} kończących się produktów jest już na liście — nie ma czego sprawdzać. Dam znać, gdy zacznie brakować czegoś nowego.',
-      other: '%{count} kończących się produktów jest już na liście — nie ma czego sprawdzać. Dam znać, gdy zacznie brakować czegoś nowego.',
-    },
     vibeLearningTitle: 'Wciąż poznaję twój rytm',
     vibeLearningBody: 'Rób zakupy tak jak zwykle. Po kilku wizytach uprzedzę cię, zanim coś się skończy.',
     vibeEmpty1Title: 'W spiżarni wszystko gra 🧺',
@@ -253,7 +247,10 @@ const pl = {
     deleteConfirm: 'Usuń',
     renameA11y: 'Zmień nazwę %{name}',
     yourLists: 'Twoje listy',
-    holdToEdit: 'przytrzymaj, aby edytować',
+    edit: 'Edytuj',
+    leftToBuy: 'Do kupienia: %{count}',
+    allBought: 'Wszystko kupione',
+    nothingOnIt: 'Jeszcze pusta',
     buildWeekly: 'Ułóż listę na ten tydzień',
     emptyTitle: 'Nie masz jeszcze list',
     emptyBody:
@@ -426,7 +423,6 @@ const pl = {
   },
   staple: {
     badge: 'Podstawa',
-    openFor: 'Ustawienia uzupełniania dla %{item}',
     keepTitle: 'Zawsze miej w domu',
     keepHint: 'Trafia na początek Przeglądu spiżarni, gdy przyjdzie czas — żeby nigdy nie skończyło się niepostrzeżenie.',
     cadenceTitle: 'Jak często to uzupełniasz',
@@ -723,12 +719,10 @@ const pl = {
   },
   pantry: {
     subtitleEmpty: 'Co śledzi Korb',
-    subtitleTracked: '%{count} śledzonych · %{low} się kończy',
     emptyTitle: 'Nic jeszcze nie jest śledzone',
     emptyBody:
       'Gdy odhaczasz produkty ze swoich list, Korb uczy się, jak szybko je zużywasz, i śledzi je tutaj. Albo dotknij „Śledź produkt”, aby dodać zapas, który zawsze masz w domu.',
     search: 'Szukaj w spiżarni',
-    historyFor: 'Historia zakupów: %{item}',
     noMatchesTitle: 'Brak wyników',
     noMatchesBody: 'Nic w Twojej spiżarni nie pasuje do „%{query}”.',
     runningLow: 'Kończy się',
@@ -848,6 +842,9 @@ const pl = {
   },
   insights: {
     subtitle: 'Twoje zakupy, zrozumiane',
+    tabMoney: 'Wydatki',
+    tabFood: 'Jedzenie',
+    tabClimate: 'Klimat',
     basketTitle: 'W Twoim koszyku',
     basketHint: {
       one: '%{count} produkt spożywczy',
@@ -906,9 +903,6 @@ const pl = {
   },
   listDetail: {
     gone: 'Ta lista już nie istnieje.',
-    anyStore: 'Dowolny sklep',
-    inCartCount: '%{checked}/%{total} kupionych',
-    toBuy: 'Do kupienia',
     inCartLabel: 'W koszyku',
     priced: 'Z ceną',
     pricedOf: '%{count} z %{total}',
@@ -922,6 +916,7 @@ const pl = {
     addItemBtn: 'Produkt',
     addItem: 'Dodaj produkt…',
     delete: 'Usuń',
+    removeItem: 'Usuń z listy',
     dupTitle: 'Już jest na liście',
     dupHere: '„%{name}” już tu jest.',
     dupHereCart: '„%{name}” już tu jest (w Twoim koszyku).',
@@ -942,6 +937,7 @@ const pl = {
     allDoneTitle: 'Wszystko w koszyku',
     allDoneBody: 'Wszystko odhaczone. Udanych zakupów.',
     finish: 'Zakończ zakupy',
+    inBasket: '%{checked} z %{total} w koszyku',
   },
   itemSheet: {
     editItem: 'Edytuj produkt',
@@ -1032,8 +1028,6 @@ const pl = {
   },
   vibeCheck: {
     left: 'zostało %{count}',
-    swipeHint: '← Na listę      Wciąż dobre →',
-    toReview: '%{count} do sprawdzenia',
     allSet: 'Gotowe.',
     allSetSub: 'Nieźle — zajęło to dziesięć sekund.',
     emptyTitle: 'Nie ma czego sprawdzać',

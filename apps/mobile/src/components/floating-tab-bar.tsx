@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { Tabs } from 'expo-router';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -65,7 +64,7 @@ const FAB_LIFT = 16;
  *
  * Four is the number that reads as a cutout rather than as a border: thin
  * enough that nobody registers it as a stroke, thick enough to separate the
- * gradient from the pill's own edge so the two do not appear welded together.
+ * button from the pill's own edge so the two do not appear welded together.
  */
 const FAB_RING = 4;
 const RING_SIZE = FAB_SIZE + FAB_RING * 2;
@@ -244,19 +243,14 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: T
           accessibilityState={{ expanded: creating }}
           accessibilityLabel={t('create.title')}
         >
-          <LinearGradient
-            colors={[colors.plusFrom, colors.plusTo]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.fab}
-          >
+          <View style={[styles.fab, { backgroundColor: colors.yolk }]}>
             {/* One glyph, rotated — not two glyphs swapped. A cross IS a plus
                 turned an eighth of a turn, so rotating is the honest animation
                 and it cannot flicker mid-transition the way a swap does. */}
             <Animated.View style={plusStyle}>
-              <Ionicons name="add" size={28} color="#FFFFFF" />
+              <Ionicons name="add" size={30} color={colors.yolkInk} />
             </Animated.View>
-          </LinearGradient>
+          </View>
         </Pressable>
       </View>
 
@@ -366,8 +360,10 @@ function TabButton({
     <Pressable
       onPress={onPress}
       style={styles.tab}
-      accessibilityRole="button"
-      accessibilityState={focused ? { selected: true } : {}}
+      // `tab`, so a screen reader says which of how many it is and that this one
+      // is where you are, rather than announcing four unrelated buttons.
+      accessibilityRole="tab"
+      accessibilityState={{ selected: focused }}
       accessibilityLabel={label}
     >
       <Animated.View style={[styles.iconZone, iconStyle]}>
@@ -429,8 +425,8 @@ const styles = StyleSheet.create({
     // iOS reads the four shadow* properties; Android reads only elevation, and
     // only for a view that has a background. The ring supplies that background,
     // which is why the two effects are deliberately on the same element.
-    shadowColor: '#2A1B5E',
-    shadowOpacity: 0.38,
+    shadowColor: '#3A2A00',
+    shadowOpacity: 0.28,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 8 },
     // Above the pill's own elevation (12), or Android would paint the bar over
@@ -445,5 +441,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconZone: { height: BUBBLE_H, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 11, fontWeight: '600', letterSpacing: 0.1, marginTop: 4 },
+  label: { fontSize: 12, fontWeight: '600', marginTop: 3 },
 });

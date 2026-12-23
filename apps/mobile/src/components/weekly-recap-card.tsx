@@ -230,7 +230,7 @@ export function WeeklyRecapCard() {
     <Card accented>
       <View style={styles.head}>
         <Ionicons name="sparkles" size={20} color={colors.accent} />
-        <Text style={[type.body, styles.grow, { color: colors.ink }]}>
+        <Text style={[type.h3, styles.grow, { color: colors.ink }]}>
           {t('weekly.recapThisWeek')}
         </Text>
         {phase === 'ready' || phase === 'error' ? (

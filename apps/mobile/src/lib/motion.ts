@@ -109,6 +109,16 @@ export const SPRING: Record<string, WithSpringConfig> = {
    * way.
    */
   press: { damping: 25, stiffness: 400, mass: 1 },
+
+  /**
+   * Something falling and landing — groceries dropping into a basket.
+   *
+   * The loosest spring in the file, because a thing with weight that lands and
+   * does not bounce reads as having been placed there by a computer. One clear
+   * bounce and a small one after it; any looser and a full basket never stops
+   * jiggling. Used by components/basket and nothing else.
+   */
+  drop: { damping: 14, stiffness: 180, mass: 0.9 },
 };
 
 /**

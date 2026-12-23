@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useIsFocused, useLocalSearchParams } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { goBack } from '@/lib/navigate';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
@@ -29,16 +30,16 @@ import Animated, {
   useSharedValue,
   withSequence,
   withSpring,
+  useAnimatedScrollHandler,
 } from "react-native-reanimated";
 import { Safe } from "@/components/safe";
 
-import { AnimatedMoney } from "@/components/animated-money";
-import { Frosted } from "@/components/frosted";
+import { AisleSign } from "@/components/aisle-sign";
 import { PressScale } from "@/components/press-scale";
+import { PriceTag } from "@/components/price-tag";
 import { ClaimChip, ShoppersBadge } from "@/components/claim-chip";
 import { CoachMark } from "@/components/coach-mark";
 import { FlyToCart, type FlyToCartHandle } from "@/components/fly-to-cart";
-import { GlassView } from "@/components/glass";
 import { EcoBar } from "@/components/eco-bar";
 import { amountLabel } from "@/lib/purchase-log";
 import { usePlusRoute } from "@/lib/plus-route";
@@ -49,11 +50,12 @@ import { ListPantryStrip } from "@/components/list-pantry-strip";
 import { MeshBackground } from "@/components/mesh-background";
 import { QuickAddSheet } from "@/components/quick-add-sheet";
 import { ReceiptSourceSheet } from "@/components/receipt-source-sheet";
-import { categoryLabel, CATEGORY_ORDER } from "@/lib/categorize";
+import { CATEGORY_ORDER } from "@/lib/categorize";
 import { useCoachMark } from "@/lib/coach-marks";
 import { findEquivalent } from "@/lib/item-dup";
 import { emojiFor } from "@/lib/item-emoji";
 import { haptics } from "@/lib/haptics";
+import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { useAuth } from "@/store/auth";
 import { useGroceries, useList, type Item } from "@/store/groceries";
@@ -99,6 +101,7 @@ const dismissKeyboardAndWait = async () => {
 export default function ListDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, scheme } = useTheme();
+  const focused = useIsFocused();
   const scrollIndicator = useScrollIndicator();
   const { t, money } = useLocale();
   const { openOrRedirect } = usePlusRoute();
@@ -151,6 +154,19 @@ export default function ListDetailScreen() {
   // which is fatal.
   const bagStyle = useAnimatedStyle(() => ({
     transform: [{ scale: bagScale.value }],
+  }));
+
+  /*
+   * The name, again, in the pinned bar once the big one has gone under it.
+   *
+   * Up here with the other hooks for the same reason bagStyle is.
+   */
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const barTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [24, 52], [0, 1], Extrapolation.CLAMP),
   }));
 
   const purchaseTimers = useRef<
@@ -262,7 +278,10 @@ export default function ListDetailScreen() {
   }
 
   const checkedCount = list.items.filter((it) => it.checked).length;
-  const progress = list.items.length ? checkedCount / list.items.length : 0;
+  const leftCount = list.items.length - checkedCount;
+  // The list's own colour, the one its basket has on the home screen — so
+  // opening a blue basket lands somewhere blue.
+  const tint = basketTint(list.id, scheme);
 
   // Light tick on every check; a success chime the moment the last item goes
   // in the cart — the shopping trip is done.
@@ -505,8 +524,14 @@ export default function ListDetailScreen() {
   };
 
   return (
-    <View style={styles.root}>
-      <MeshBackground />
+    <View style={[styles.root, { backgroundColor: tint.front }]}>
+      {/* White on the list's colour. The bar behind the clock stays that colour
+          the whole way down the page, so scrolling never has to change it.
+
+          Only while this screen is the one in front: it stays mounted under
+          Shopping Mode, which is pale at the top and would inherit a white clock
+          on it. */}
+      {focused && <StatusBar style="light" />}
       <KeyboardAvoidingView style={styles.fillTransparent} behavior="padding">
         <Safe style={styles.fillTransparent} edges={["top"]}>
           {/* Header. Back stays pinned while everything below it scrolls
@@ -519,49 +544,125 @@ export default function ListDetailScreen() {
               hitSlop={12}
               accessibilityRole="button"
               accessibilityLabel={t("common.back")}
+              style={styles.back}
             >
-              <Ionicons name="chevron-back" size={26} color={colors.ink} />
+              <Ionicons name="chevron-back" size={26} color="#FFFFFF" />
             </Pressable>
+            <Animated.View
+              style={[styles.grow, barTitleStyle]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={[type.h3, styles.onTint]} numberOfLines={1}>
+                {list.name}
+              </Text>
+            </Animated.View>
+            {/* The receipt lives up here because it is what you do AFTER the
+                shop. Beside "Start shopping" it was an equal half of a pair, and
+                the two are never both the next thing. */}
+            {list.items.length > 0 && (
+              <PressScale
+                onPress={() => {
+                  haptics.tick();
+                  /*
+                   * PLUS, and the gate is HERE rather than on the archive.
+                   *
+                   * Scanning is the expensive half — two vision calls on a
+                   * bad receipt — and it is the half that produces
+                   * something the household keeps. Reading back what you
+                   * already imported is not what costs money, and charging
+                   * for the room after charging for the door is what makes
+                   * a paywall feel like a hostage.
+                   *
+                   * usePlusRoute rather than usePlusGate: signed out is a
+                   * different problem from unentitled and needs a different
+                   * screen, and `locked` is deliberately false when signed
+                   * out — where there is also nowhere to write a receipt to,
+                   * since receipts.household_id is not null. Asking for the
+                   * camera first and refusing at the end would waste four
+                   * photographs and a vision call.
+                   */
+                  openOrRedirect(() => setPickingSource(true));
+                }}
+                accessibilityRole="button"
+                style={[styles.receiptBtn, { backgroundColor: tint.slot }]}
+              >
+                <Ionicons name="camera" size={18} color="#FFFFFF" />
+                <Text style={[type.sub, styles.onTint, styles.receiptText]} numberOfLines={1}>
+                  {t("listDetail.scanReceipt")}
+                </Text>
+              </PressScale>
+            )}
           </View>
 
           <Animated.ScrollView
             {...scrollIndicator}
-            style={styles.scroll}
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            style={[styles.scroll, { backgroundColor: colors.bg }]}
             contentContainerStyle={styles.list}
-            /* The search bar is child index 1 and pins itself to the top; the
-               title, actions and summary above it scroll away. stickyHeaderIndices
-               keeps the pinned row inside the same scroll context, so it cannot
-               drift out of step with the content the way a separately positioned
-               bar does. */
             keyboardShouldPersistTaps="handled"
           >
             <View>
-              <View style={styles.titleBlock}>
-                <Text style={[type.h1, { color: colors.ink }]} numberOfLines={2}>
-                  {list.name}
-                </Text>
-                {/* "Any store" is not information — it is the absence of it,
-                    dressed as a value and given the most prominent line under the
-                    title. A named store is worth saying; the default is worth
-                    nothing, so it says nothing. */}
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {list.store ? `${list.store} · ` : ""}
-                  {t("listDetail.inCartCount", {
-                    checked: checkedCount,
-                    total: list.items.length,
-                  })}
-                </Text>
-                {/* Renders nothing when you're the only one here. */}
-                <ShoppersBadge names={shopperNames} />
-              </View>
+              <View style={[styles.hero, { backgroundColor: tint.front }]}>
+                {/* Pulling down past the top would otherwise show a strip of
+                    page between the bar and this. */}
+                <View style={[styles.overscroll, { backgroundColor: tint.front }]} />
+                <View style={styles.heroRow}>
+                  <View style={styles.grow}>
+                    <Text
+                      style={[type.display, styles.onTint]}
+                      numberOfLines={2}
+                      accessibilityRole="header"
+                    >
+                      {list.name}
+                    </Text>
+                    {/* "Any store" is not information — it is the absence of
+                        it. A named store is worth saying; the default is worth
+                        nothing, so it says nothing. */}
+                    <Text style={[type.body, styles.onTint, styles.heroMeta]}>
+                      {list.items.length === 0
+                        ? t("lists.nothingOnIt")
+                        : leftCount > 0
+                          ? t("lists.leftToBuy", { count: leftCount })
+                          : t("lists.allBought")}
+                      {list.store ? `, ${list.store}` : ""}
+                    </Text>
+                  </View>
+                  {budget.hasPrices && (
+                    <PriceTag cents={budget.toBuy + budget.inCart} size={27} />
+                  )}
+                </View>
 
-              {/* The two primary actions, sharing the row.
-                  Solid green carries the one you came here to do; the receipt is
-                  a ghost/outline so it reads as the second option rather than
-                  competing with it. Both flexGrow with a zero basis, so they are
-                  exactly half each whatever the labels say in German. */}
-              {list.items.length > 0 && (
-                <View style={styles.actionRow}>
+                {/* What the tag is a total OF, and only when it needs saying.
+                    This was a card of three figures — to buy, in cart, priced —
+                    on every list with one price in it. The tag is the answer;
+                    this line is the footnote for when part of the shop is
+                    already done or part of it has no price. */}
+                {budget.hasPrices &&
+                  (budget.inCart > 0 || budget.pricedCount < budget.totalCount) && (
+                    <View style={styles.footnotes}>
+                      {budget.inCart > 0 && (
+                        <Text style={[type.sub, styles.onTint]}>
+                          {t("listDetail.inCartLabel")} {money(budget.inCart)}
+                        </Text>
+                      )}
+                      {budget.pricedCount < budget.totalCount && (
+                        <Text style={[type.sub, styles.onTint]}>
+                          {t("listDetail.priced")}{" "}
+                          {t("listDetail.pricedOf", {
+                            count: budget.pricedCount,
+                            total: budget.totalCount,
+                          })}
+                        </Text>
+                      )}
+                    </View>
+                  )}
+
+                {/* Renders nothing when you're the only one here. */}
+                <ShoppersBadge names={shopperNames} onTint />
+
+                {leftCount > 0 && (
                   <PressScale
                     onPress={() => {
                       haptics.tick();
@@ -571,95 +672,14 @@ export default function ListDetailScreen() {
                       });
                     }}
                     accessibilityRole="button"
-                    style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+                    style={styles.primaryBtn}
                   >
-                    <Ionicons name="cart-outline" size={18} color={colors.accentInk} />
-                    <Text style={[type.body, styles.btnLabel, { color: colors.accentInk }]}>
+                    <Ionicons name="basket" size={20} color={tint.front} />
+                    <Text style={[type.body, styles.btnLabel, { color: tint.front }]}>
                       {t("listDetail.startShopping")}
                     </Text>
                   </PressScale>
-
-                  {/* Signed out there is nowhere to write a receipt to:
-                      receipts.household_id is not null and RLS answers to
-                      membership. Asking for the camera first and refusing at
-                      the end would waste four photographs and a vision call. */}
-                  <PressScale
-                    onPress={() => {
-                      haptics.tick();
-                      /*
-                       * PLUS, and the gate is HERE rather than on the archive.
-                       *
-                       * Scanning is the expensive half — two vision calls on a
-                       * bad receipt — and it is the half that produces
-                       * something the household keeps. Reading back what you
-                       * already imported is not what costs money, and charging
-                       * for the room after charging for the door is what makes
-                       * a paywall feel like a hostage.
-                       *
-                       * usePlusRoute rather than usePlusGate: signed out is a
-                       * different problem from unentitled and needs a different
-                       * screen, and `locked` is deliberately false when signed
-                       * out. This is the same two-step the recipe importer
-                       * needed, and the `!user` check it replaces was only half
-                       * of it.
-                       */
-                      openOrRedirect(() => setPickingSource(true));
-                    }}
-                    accessibilityRole="button"
-                    style={[styles.ghostBtn, { borderColor: colors.accent }]}
-                  >
-                    <Ionicons name="camera-outline" size={18} color={colors.accent} />
-                    <Text style={[type.body, styles.btnLabel, { color: colors.accent }]}>
-                      {t("listDetail.scanReceipt")}
-                    </Text>
-                  </PressScale>
-                </View>
-              )}
-
-              {/* Budget strip — and NOTHING when there is no money to show.
-                  The empty state used to be a full-width card reading "add a
-                  price to any item to track spend", which is instructions
-                  wearing the costume of data: it occupied a card's worth of the
-                  most valuable space on the screen to tell you about a feature
-                  you had not asked for, on every list you had not priced. The
-                  hint is gone rather than restyled — the price field is one tap
-                  into any row, and a screen does not need to advertise it. */}
-              {budget.hasPrices && (
-                <GlassView radius={radii.md} style={styles.budget}>
-                  <Stat
-                    label={t("listDetail.toBuy")}
-                    cents={budget.toBuy}
-                    colors={colors}
-                  />
-                  <Stat
-                    label={t("listDetail.inCartLabel")}
-                    cents={budget.inCart}
-                    colors={colors}
-                  />
-                  <Stat
-                    label={t("listDetail.priced")}
-                    value={t("listDetail.pricedOf", {
-                      count: budget.pricedCount,
-                      total: budget.totalCount,
-                    })}
-                    colors={colors}
-                  />
-                </GlassView>
-              )}
-
-              {/* The gap is on THIS wrapper, not on the budget strip above it.
-                  It was on the strip, so when there were no prices to show and
-                  the strip did not render, the eco card jumped up flush against
-                  the buttons — the same list looked like two different layouts
-                  depending on whether one item had a price. Spacing that belongs
-                  to "what follows the actions" has to live on the thing that
-                  always follows them. */}
-              <View style={styles.ecoStrip}>
-              {/* How light this basket is, while it is still a basket.
-              Free, and deliberately so: the feedback is only worth anything before
-              you have bought the thing, and a paywall on the one screen where it
-              could change a decision would make the whole feature decorative. */}
-              <BasketEcoStrip items={list.items} />
+                )}
               </View>
 
               {/* Pantry, surfaced where you'd act on it: things you usually buy on this
@@ -691,7 +711,7 @@ export default function ListDetailScreen() {
             actually went is the pantry — except for a signed-out user, who has
             no pantry to go to, so they are told the true and smaller thing. */}
             {inCartItems.length > 0 && (
-              <View style={styles.cartSection}>
+              <View>
                 <Pressable
                   onPress={() => {
                     LayoutAnimation.configureNext(
@@ -701,14 +721,15 @@ export default function ListDetailScreen() {
                     setCartOpen((v) => !v);
                   }}
                   style={styles.catRow}
-                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: cartOpen }}
                 >
                   <Ionicons
                     name={user ? "file-tray-full" : "bag-check"}
-                    size={15}
+                    size={18}
                     color={colors.muted}
                   />
-                  <Text style={[type.label, { color: colors.muted }]}>
+                  <Text style={[type.sub, styles.cartLabel, { color: colors.muted }]}>
                     {/* common.*, not a string of this screen's own: the
                         list card on the home tab says the same sentence, and
                         when only one of them was renamed the two screens
@@ -746,15 +767,8 @@ export default function ListDetailScreen() {
             )}
 
             {grouped.map((group) => (
-              <View key={group.category}>
-                <View style={styles.catRow}>
-                  <Text style={[type.label, { color: colors.accent }]}>
-                    {categoryLabel(group.category, t)}
-                  </Text>
-                  <View
-                    style={[styles.catLine, { backgroundColor: colors.line }]}
-                  />
-                </View>
+              <View key={group.category} style={styles.aisle}>
+                <AisleSign category={group.category} />
                 {group.items.map((it) => (
                   <SwipeableItemRow
                     key={it.id}
@@ -803,6 +817,16 @@ export default function ListDetailScreen() {
               </Text>
             )}
 
+            {/* How light this basket is, while it is still a basket.
+                Free, and deliberately so: the feedback is only worth anything
+                before you have bought the thing, and a paywall on the one
+                screen where it could change a decision would make the whole
+                feature decorative.
+
+                After the list rather than before it. It is a remark about what
+                you have written, and above the first item it was a remark about
+                something you had not read yet. */}
+            <BasketEcoStrip items={list.items} />
 
           </Animated.ScrollView>
 
@@ -827,7 +851,7 @@ export default function ListDetailScreen() {
           <View
             style={[
               styles.addBarGlass,
-              { backgroundColor: colors.bg, borderTopColor: colors.glassBorder },
+              { backgroundColor: colors.bg, borderTopColor: colors.line },
             ]}
           >
             <Safe edges={["bottom"]}>
@@ -892,63 +916,68 @@ export default function ListDetailScreen() {
 
               {/* The three ways in, hidden while one of them is open. Leaving
                   them under the field made the bar two rows of controls for a
-                  single act of typing, and "Add item" sat there highlighted as
-                  though it were still something to press. */}
+                  single act of typing.
+
+                  Typing is by far the most used, so it is the wide one and it
+                  is drawn as the field it turns into. The other two keep their
+                  names under their icons: a bare sparkle and a bare book are
+                  guesses, and these are the two people do not know exist. */}
               {!adding && (
                 <View style={styles.actionsBar}>
-                <PressScale
-                  onPress={() => {
-                    haptics.tick();
-                    setQuickAdd(true);
-                  }}
-                  accessibilityRole="button"
-                  style={[styles.actionBtn, { borderColor: colors.glassBorder }]}
-                >
-                  <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
-                  <Text
-                    style={[type.sub, styles.actionText, { color: colors.ink }]}
-                    numberOfLines={1}
+                  <PressScale
+                    onPress={() => {
+                      haptics.tick();
+                      setAdding(true);
+                    }}
+                    accessibilityRole="button"
+                    style={[
+                      styles.addField,
+                      { backgroundColor: colors.surface, borderColor: colors.accent },
+                    ]}
                   >
-                    {t("listDetail.quickAdd")}
-                  </Text>
-                </PressScale>
+                    <Ionicons name="add" size={24} color={colors.accent} />
+                    <Text
+                      style={[type.body, styles.actionText, { color: colors.ink }]}
+                      numberOfLines={1}
+                    >
+                      {t("listDetail.addItemBtn")}
+                    </Text>
+                  </PressScale>
 
-                <PressScale
-                  onPress={onImport}
-                  accessibilityRole="button"
-                  style={[styles.actionBtn, { borderColor: colors.glassBorder }]}
-                >
-                  <Ionicons name="book-outline" size={18} color={colors.plusInk} />
-                  <Text
-                    style={[type.sub, styles.actionText, { color: colors.ink }]}
-                    numberOfLines={1}
+                  <PressScale
+                    onPress={() => {
+                      haptics.tick();
+                      setQuickAdd(true);
+                    }}
+                    accessibilityRole="button"
+                    style={styles.actionBtn}
                   >
-                    {t("listDetail.importRecipe")}
-                  </Text>
-                </PressScale>
+                    <Ionicons name="sparkles" size={22} color={colors.accent} />
+                    <Text
+                      style={[styles.actionCaption, { color: colors.ink }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      {t("listDetail.quickAdd")}
+                    </Text>
+                  </PressScale>
 
-                <PressScale
-                  onPress={() => {
-                    haptics.tick();
-                    if (adding) setDraft("");
-                    setAdding((v) => !v);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: adding }}
-                  style={[
-                    styles.actionBtn,
-                    { borderColor: adding ? colors.accent : colors.glassBorder },
-                    adding && { backgroundColor: colors.accentSoft },
-                  ]}
-                >
-                  <Ionicons name="add" size={18} color={colors.accent} />
-                  <Text
-                    style={[type.sub, styles.actionText, { color: colors.ink }]}
-                    numberOfLines={1}
+                  <PressScale
+                    onPress={onImport}
+                    accessibilityRole="button"
+                    style={styles.actionBtn}
                   >
-                    {t("listDetail.addItemBtn")}
-                  </Text>
-                </PressScale>
+                    <Ionicons name="book" size={22} color={colors.plusInk} />
+                    <Text
+                      style={[styles.actionCaption, { color: colors.ink }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
+                    >
+                      {t("listDetail.importRecipe")}
+                    </Text>
+                  </PressScale>
                 </View>
               )}
             </Safe>
@@ -1167,7 +1196,23 @@ function SwipeableItemRow({
               `checked` still dims the row. A ticked item is not invisible on
               this screen, it is just visibly already handled, and hiding that
               entirely would make the count in the header unexplainable. */}
-          <Pressable style={styles.grow} onPress={guard(onEdit)}>
+          <Pressable
+            style={styles.grow}
+            onPress={guard(onEdit)}
+            accessibilityRole="button"
+            accessibilityLabel={[
+              it.name,
+              amountLabel(it),
+              it.priceCents != null ? money(it.priceCents) : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            /* Deleting is a swipe, and a swipe is something neither VoiceOver
+               nor a switch can do. This puts it in the actions menu instead;
+               the item sheet has a button for it as well. */
+            accessibilityActions={[{ name: "delete", label: t("listDetail.removeItem") }]}
+            onAccessibilityAction={onDelete}
+          >
             <View style={styles.nameRow}>
               {/*
                 A SMALLER TILE THAN THE PANTRY'S, and the difference is the row.
@@ -1257,15 +1302,20 @@ function SwipeableItemRow({
             </Text>
           )}
 
-          <Pressable onPress={guard(onEdit)} hitSlop={8}>
+          {/* Same destination as the row, so one stop for a screen reader and
+              not two — the price is already in the row's label. */}
+          <Pressable
+            onPress={guard(onEdit)}
+            hitSlop={12}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             {it.priceCents != null ? (
               <Text style={[type.price, { color: colors.ink }]}>
                 {money(it.priceCents)}
               </Text>
             ) : (
-              <Text style={[type.price, { color: colors.muted, opacity: 0.5 }]}>
-                ＋ €
-              </Text>
+              <Text style={[type.price, { color: colors.muted }]}>＋ €</Text>
             )}
           </Pressable>
         </Animated.View>
@@ -1289,36 +1339,6 @@ function SwipeableItemRow({
         </Pressable>
       </Animated.View>
     </Animated.View>
-  );
-}
-
-/**
- * One figure in the basket-balance card.
- *
- * Money arrives as `cents` rather than a formatted string, so the figure can
- * count to its new value as items are checked off — which is exactly when this
- * card is being read. The third stat ("3 of 7 priced") is a sentence, not an
- * amount, so it takes `value` and stays static; the union makes passing both
- * a type error rather than a silent precedence rule.
- */
-type StatProps = {
-  label: string;
-  colors: ReturnType<typeof useTheme>["colors"];
-} & ({ cents: number; value?: never } | { value: string; cents?: never });
-
-function Stat({ label, cents, value, colors }: StatProps) {
-  return (
-    <View style={styles.stat}>
-      <Text style={[type.label, { color: colors.muted }]}>{label}</Text>
-      {cents != null ? (
-        <AnimatedMoney
-          value={cents}
-          style={[type.body, { color: colors.ink }]}
-        />
-      ) : (
-        <Text style={[type.body, { color: colors.ink }]}>{value}</Text>
-      )}
-    </View>
   );
 }
 
@@ -1348,9 +1368,9 @@ function BasketEcoStrip({ items }: { items: Item[] }) {
   if (eco.total < 4 || eco.score == null) return null;
 
   return (
-    <GlassView radius={radii.md} style={styles.eco}>
+    <View style={[styles.eco, { backgroundColor: colors.surface }]}>
       <View style={styles.ecoHead}>
-        <Ionicons name="leaf-outline" size={16} color={colors.accent} />
+        <Ionicons name="leaf" size={16} color={colors.accent} />
         <Text style={[type.label, styles.grow, { color: colors.ink }]}>
           {t("eco.basketTitle")}
         </Text>
@@ -1388,7 +1408,7 @@ function BasketEcoStrip({ items }: { items: Item[] }) {
           {t("eco.basketExplainer")}
         </Text>
       )}
-    </GlassView>
+    </View>
   );
 }
 
@@ -1397,118 +1417,103 @@ const styles = StyleSheet.create({
   fillTransparent: { flex: 1, backgroundColor: "transparent" },
   grow: { flex: 1, minWidth: 0 },
   scroll: { flex: 1 },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-  },
+  onTint: { color: "#FFFFFF" },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.xs,
-  },
-  titleBlock: { paddingHorizontal: spacing.lg, gap: spacing.xs },
-  actionRow: {
-    flexDirection: "row",
     gap: spacing.sm,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
   },
-  btnLabel: { flexShrink: 1, minWidth: 0 },
-  // The ghost half of the pair: same box, no fill, so it reads as the second
-  // option rather than a rival to the green one.
-  ghostBtn: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 0,
+  back: { width: 32, height: 44, justifyContent: "center" },
+  receiptBtn: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.sm,
-    height: 44,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
-    backgroundColor: "transparent",
+    gap: spacing.xs + 2,
+    minHeight: 40,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    flexShrink: 1,
   },
-  // Dimmed while the scanner does not exist. Opacity rather than a grey palette
-  // so the shape stays judgeable — the point of shipping it early is to see the
-  // row, not to see a placeholder.
-  // flexGrow with a zero basis, not `flex`: the two halves share the width
-  // rather than one claiming it all.
+  receiptText: { fontWeight: "600", flexShrink: 1 },
+  // Bleeds out of the scroll content's own side padding, so the colour runs to
+  // both edges and continues the bar above it.
+  hero: {
+    marginHorizontal: -spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  overscroll: { position: "absolute", left: 0, right: 0, bottom: "100%", height: 600 },
+  heroRow: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  heroMeta: { fontWeight: "500" },
+  footnotes: { flexDirection: "row", flexWrap: "wrap", columnGap: spacing.lg },
   primaryBtn: {
-    flexGrow: 1,
-    flexBasis: 0,
-    minWidth: 0,
+    minHeight: 52,
+    borderRadius: radii.pill,
+    backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.sm,
-    height: 44,
-    borderRadius: radii.md,
+    paddingHorizontal: spacing.lg,
   },
   actionsBar: {
     flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
+    paddingTop: spacing.sm,
     // Extra beneath, for the home indicator and the Android gesture bar. The
     // <Safe> around this already adds the measured inset — additively, exactly
     // as SafeAreaView did — so this is the breathing room on top of it and the
     // row never sits ON the bar.
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
   },
-  actionBtn: {
-    flexGrow: 1,
-    flexBasis: 0,
+  addField: {
+    flex: 1,
     minWidth: 0,
     flexDirection: "row",
     alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 52,
+    borderWidth: 1.5,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+  },
+  actionBtn: {
+    width: 68,
+    minHeight: 52,
+    alignItems: "center",
     justifyContent: "center",
-    gap: spacing.xs,
-    height: 44,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.xs,
+    gap: 2,
   },
-  // Shrinkable: three labels across a 360pt phone is tight in German, and the
-  // text must give way rather than push the buttons to unequal widths.
+  // Shrinkable: the text must give way in German rather than push the bar wide.
   actionText: { flexShrink: 1, minWidth: 0 },
-  progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    marginHorizontal: spacing.lg,
-    overflow: "hidden",
-  },
-  progressFill: { height: "100%", borderRadius: 3 },
-  budget: {
-    flexDirection: "row",
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  // The one gap that must not depend on what is above it. Equal to the budget
-  // strip's own marginTop, so the spacing under the action row is identical
-  // whether or not that strip rendered.
-  ecoStrip: { marginTop: spacing.md },
-  stat: { flex: 1, alignItems: "center", gap: 2 },
+  actionCaption: { fontSize: 13, fontWeight: "600" },
   list: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
-    gap: spacing.xs,
+    gap: spacing.md,
   },
+  aisle: { marginTop: spacing.sm },
   catRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
-    marginTop: spacing.sm,
-    marginBottom: spacing.xs,
+    minHeight: 44,
   },
+  cartLabel: { fontWeight: "600" },
+  eco: {
+    marginTop: spacing.md,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  btnLabel: { flexShrink: 1, minWidth: 0 },
   catLine: { flex: 1, height: 1 },
   itemRow: {
     flexDirection: "row",
@@ -1517,29 +1522,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
   },
-  bagBadge: {
-    position: "absolute",
-    top: -6,
-    right: -8,
-    minWidth: 16,
-    height: 16,
-    borderRadius: 8,
-    paddingHorizontal: 3,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bagBadgeText: { fontSize: 10, fontWeight: "800" },
-  // Was marginTop alone, when this hung off the end of the groups. At the top it
-  // needs to separate itself from the summary above AND from the first category
-  // heading below, which used to have the whole list between them.
-  cartSection: { marginTop: spacing.sm, marginBottom: spacing.md },
   nameRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  eco: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.sm,
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
   ecoHead: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   swipeWrap: { overflow: "hidden" },
   deleteLayer: {
@@ -1576,12 +1559,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     fontSize: 16,
-  },
-  mic: {
-    width: 40,
-    height: 40,
-    alignItems: "center",
-    justifyContent: "center",
   },
   addBtn: {
     width: 44,

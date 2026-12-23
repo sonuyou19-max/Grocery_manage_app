@@ -89,7 +89,7 @@ export function Teaser({
             <Text style={[type.h2, styles.centred, { color: colors.ink }]}>{title}</Text>
             <Text style={[type.sub, styles.centred, { color: colors.muted }]}>{body}</Text>
             <View style={[styles.button, { backgroundColor: colors.accent }]}>
-              <Text style={[type.body, { color: colors.accentInk }]}>{t('teaser.cta')}</Text>
+              <Text style={[type.body, styles.centred, { color: colors.accentInk }]}>{t('teaser.cta')}</Text>
             </View>
           </View>
         </View>

@@ -1,34 +1,71 @@
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+import {
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
+import { AisleSign } from '@/components/aisle-sign';
+import { Handle, Pile, pileCapacity, pileHeight, RIM_H, Slots } from '@/components/basket';
 import { ClaimChip, ShoppersBadge } from '@/components/claim-chip';
 import { ItemEmoji } from '@/components/item-emoji';
 import { MeshBackground } from '@/components/mesh-background';
 import { Safe } from '@/components/safe';
 import { SupermarketBadge } from '@/components/supermarket-badge';
-import { categoryLabel, CATEGORY_ORDER } from '@/lib/categorize';
+import { TickBox } from '@/components/tick-box';
+import { CATEGORY_ORDER } from '@/lib/categorize';
 import { haptics } from '@/lib/haptics';
+import { basketTint } from '@/lib/list-tint';
+import { DURATION, SPRING } from '@/lib/motion';
 import { useAuth } from '@/store/auth';
 import { useGroceries, useList, type Item } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
 import { useT } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
-import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+
+/** Glyph size in the basket at the bottom. */
+const PILE = 27;
 
 /**
  * Shopping Mode: a focused, in-store view of one list. Big tap targets, items
- * grouped in aisle order, a progress bar, and the screen kept awake so it
- * doesn't sleep mid-shop. Checking an item here logs the purchase, exactly like
- * ticking it off the list — so the pantry keeps learning either way.
+ * grouped in aisle order, and the screen kept awake so it doesn't sleep
+ * mid-shop. Checking an item here logs the purchase, exactly like ticking it off
+ * the list — so the pantry keeps learning either way.
+ *
+ * ---------------------------------------------------------------------------
+ * The basket at the bottom IS the progress bar
+ * ---------------------------------------------------------------------------
+ *
+ * Tick the milk and a milk drops into it. That is the whole feedback this screen
+ * needs — it says the tap took, which thing it took, and how the shop is going —
+ * and it says it at the bottom of the phone, where the thumb already is, rather
+ * than as a 6pt line at the top of a screen being read at arm's length.
+ *
+ * The count is written on the front of it for anyone who wants the number, and
+ * for anyone who cannot see the picture.
  */
 export default function ShoppingModeScreen() {
   useKeepAwake();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
   const scrollIndicator = useScrollIndicator();
   const t = useT();
   const list = useList(id);
@@ -55,6 +92,30 @@ export default function ShoppingModeScreen() {
     })).filter((g) => g.items.length > 0);
   }, [list]);
 
+  /*
+   * The order things went into the basket, so the latest one lands at the end of
+   * the pile rather than wherever its aisle puts it. Only this screen's own
+   * ticks have an order; anything already in, or ticked by somebody else, is
+   * simply already there.
+   */
+  const [order, setOrder] = useState<string[]>([]);
+
+  const total = list?.items.length ?? 0;
+  const checked = list?.items.filter((it) => it.checked).length ?? 0;
+  const allDone = total > 0 && checked === total;
+
+  // One jump from the whole basket when the last thing goes in. Not when the
+  // screen opens on a list that was finished yesterday.
+  const hop = useSharedValue(0);
+  useEffect(() => {
+    if (!allDone || reduced || order.length === 0) return;
+    hop.value = withSequence(
+      withTiming(2.4, { duration: DURATION.exit }),
+      withSpring(0, SPRING.drop),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allDone]);
+
   if (!list) {
     return (
       <View style={styles.root}>
@@ -63,7 +124,7 @@ export default function ShoppingModeScreen() {
           <Text style={[type.body, { color: colors.ink, padding: spacing.xl }]}>
             {t('listDetail.gone')}
           </Text>
-          <Pressable onPress={() => goBack()} style={styles.exitBtn}>
+          <Pressable onPress={() => goBack()} accessibilityRole="button" style={styles.exitBtn}>
             <Text style={[type.body, { color: colors.accent }]}>{t('common.close')}</Text>
           </Pressable>
         </Safe>
@@ -71,10 +132,14 @@ export default function ShoppingModeScreen() {
     );
   }
 
-  const total = list.items.length;
-  const checked = list.items.filter((it) => it.checked).length;
-  const progress = total ? checked / total : 0;
-  const allDone = total > 0 && checked === total;
+  const tint = basketTint(list.id, scheme);
+  const inBasket = list.items.filter((it) => it.checked);
+  const pile = [
+    ...inBasket.filter((it) => !order.includes(it.id)),
+    ...order.flatMap((key) => inBasket.find((it) => it.id === key) ?? []),
+  ]
+    .slice(-pileCapacity(width, PILE))
+    .map((it) => ({ key: it.id, name: it.name, category: it.category }));
 
   const onToggle = (item: Item) => {
     // Checking = putting it in the cart → a purchase (feeds the pantry). The
@@ -99,65 +164,75 @@ export default function ShoppingModeScreen() {
       unlogRecent(item.name);
       haptics.tick();
     }
+    setOrder((prev) => {
+      const rest = prev.filter((key) => key !== item.id);
+      return item.checked ? rest : [...rest, item.id];
+    });
     toggleItem(list.id, item.id);
   };
 
   return (
-    <View style={styles.root}>
-      <MeshBackground />
-      <Safe style={styles.fill} edges={['top', 'bottom']}>
-        {/* Header */}
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <Safe style={styles.fill} edges={['top']}>
         <View style={styles.header}>
           <View style={styles.grow}>
-            <Text style={[type.h2, { color: colors.ink }]} numberOfLines={1}>
+            <Text
+              style={[type.h1, { color: colors.ink }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              accessibilityRole="header"
+            >
               {list.name}
             </Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {list.store ?? t('listDetail.anyStore')} ·{' '}
-              {t('listDetail.inCartCount', { checked, total })}
-            </Text>
+            {list.store && (
+              <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
+                {list.store}
+              </Text>
+            )}
             {/* Renders nothing when you're shopping alone. */}
             <ShoppersBadge names={shopperNames} />
           </View>
-          <Pressable onPress={() => goBack()} hitSlop={12} style={styles.close}>
-            <Ionicons name="close" size={26} color={colors.ink} />
+          <Pressable
+            onPress={() => goBack()}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+            style={styles.close}
+          >
+            <Ionicons name="close" size={28} color={colors.ink} />
           </Pressable>
-        </View>
-
-        {/* Progress */}
-        <View style={[styles.track, { backgroundColor: colors.line }]}>
-          <View style={[styles.fillBar, { width: `${progress * 100}%`, backgroundColor: colors.accent }]} />
         </View>
 
         <ScrollView contentContainerStyle={styles.list} {...scrollIndicator}>
           {grouped.map((group) => (
-            <View key={group.category} style={styles.section}>
-              <Text style={[type.label, { color: colors.accent }]}>
-                {categoryLabel(group.category, t)}
-              </Text>
-              {group.items.map((it) => (
-                <Pressable
-                  key={it.id}
-                  onPress={() => onToggle(it)}
-                  style={[
-                    styles.row,
-                    { borderColor: it.checked ? colors.accent : colors.line, backgroundColor: colors.surface },
-                  ]}
-                >
+            <View key={group.category}>
+              <AisleSign
+                category={group.category}
+                done={group.items.every((it) => it.checked)}
+              />
+              {group.items.map((it, i) => {
+                const amount =
+                  it.quantity != null ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null;
+                return (
                   <View
-                    style={[
-                      styles.box,
-                      { borderColor: it.checked ? colors.accent : colors.muted },
-                      it.checked && { backgroundColor: colors.accent },
-                    ]}
+                    key={it.id}
+                    style={i > 0 && [styles.divided, { borderTopColor: colors.line }]}
                   >
-                    {it.checked && <Ionicons name="checkmark" size={22} color={colors.accentInk} />}
-                  </View>
-                  <View style={styles.grow}>
-                    <View style={styles.nameRow}>
+                    {/* Ticked rows stay exactly where they are. Collapsing them
+                        would slide the next item under a thumb already on its
+                        way down. */}
+                    <Pressable
+                      onPress={() => onToggle(it)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: it.checked }}
+                      accessibilityLabel={[it.name, amount, it.store].filter(Boolean).join(', ')}
+                      style={styles.row}
+                    >
+                      <TickBox on={it.checked} />
                       {/*
                         Tiled, like the list this screen IS.
-                        
+
                         Tapping "start shopping" should not change what an item
                         looks like — it is the same list, the same rows, read at
                         arm's length instead of at a desk. Bigger than the list
@@ -171,20 +246,31 @@ export default function ShoppingModeScreen() {
                         tile
                         dim={it.checked}
                       />
-                      <Text
-                        style={[
-                          styles.name,
-                          styles.grow,
-                          { color: it.checked ? colors.muted : colors.ink },
-                          it.checked && styles.struck,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {it.name}
-                      </Text>
-                    </View>
+                      <View style={styles.grow}>
+                        <Text
+                          style={[
+                            styles.name,
+                            { color: it.checked ? colors.muted : colors.ink },
+                            it.checked && styles.struck,
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {it.name}
+                        </Text>
+                        {(amount != null || it.store != null) && (
+                          <View style={styles.meta}>
+                            {it.store != null && <SupermarketBadge store={it.store} size={16} />}
+                            {amount != null && (
+                              <Text style={[type.sub, { color: colors.muted }]}>{amount}</Text>
+                            )}
+                          </View>
+                        )}
+                      </View>
+                    </Pressable>
                     {/* Claiming matters most here — this is the screen you're
-                        holding while walking the aisles. */}
+                        holding while walking the aisles. Beside the row rather
+                        than inside it, because a button within a checkbox is one
+                        a screen reader never gets to. */}
                     {(shoppersOnline.length > 0 || it.claimedBy != null) && !it.checked && (
                       <View style={styles.claimRow}>
                         <ClaimChip
@@ -197,43 +283,57 @@ export default function ShoppingModeScreen() {
                         />
                       </View>
                     )}
-                    {(it.quantity != null || it.store != null) && (
-                      <View style={styles.meta}>
-                        {it.store != null && <SupermarketBadge store={it.store} size={16} />}
-                        {it.quantity != null && (
-                          <Text style={[type.sub, { color: colors.muted }]}>
-                            {it.quantity}
-                            {it.unit ? ` ${it.unit}` : ''}
-                          </Text>
-                        )}
-                      </View>
-                    )}
                   </View>
-                </Pressable>
-              ))}
+                );
+              })}
             </View>
           ))}
 
           {allDone && (
             <View style={styles.done}>
-              <Text style={styles.doneEmoji}>🎉</Text>
-              <Text style={[type.h2, { color: colors.ink, textAlign: 'center' }]}>
+              <Text style={[type.h1, { color: colors.ink, textAlign: 'center' }]}>
                 {t('shop.allDoneTitle')}
               </Text>
-              <Text style={[type.sub, { color: colors.muted, textAlign: 'center' }]}>
+              <Text style={[type.bodyRegular, { color: colors.muted, textAlign: 'center' }]}>
                 {t('shop.allDoneBody')}
               </Text>
             </View>
           )}
         </ScrollView>
 
-        <View style={styles.footer}>
-          <Pressable onPress={() => goBack()} style={[styles.exitBtn, { backgroundColor: colors.accent }]}>
-            <Text style={[type.body, { color: colors.accentInk }]}>
-              {allDone ? t('common.done') : t('shop.finish')}
-            </Text>
-          </Pressable>
+        {/* The basket, resting on the bottom edge of the phone. */}
+        <View style={{ height: pileHeight(PILE) }}>
+          {/* So a row slides out of sight behind it instead of being cut. */}
+          <LinearGradient
+            pointerEvents="none"
+            colors={[colors.bg + '00', colors.bg]}
+            style={styles.fade}
+          />
+          <Handle width={width} height={pileHeight(PILE)} color={tint.rim} />
+          <Pile items={pile} width={width} size={PILE} hop={hop} />
         </View>
+        <View style={[styles.rim, { backgroundColor: tint.rim }]} />
+        <Safe style={[styles.basket, { backgroundColor: tint.front }]} edges={['bottom']}>
+          <Slots width={width - 20} color={tint.slot} />
+          <View style={styles.basketRow}>
+            <Text
+              style={[type.h3, styles.grow, styles.onTint]}
+              numberOfLines={2}
+              accessibilityLiveRegion="polite"
+            >
+              {t('shop.inBasket', { checked, total })}
+            </Text>
+            <Pressable
+              onPress={() => goBack()}
+              accessibilityRole="button"
+              style={styles.exitBtn}
+            >
+              <Text style={[type.body, { color: tint.front }]} numberOfLines={1}>
+                {allDone ? t('common.done') : t('shop.finish')}
+              </Text>
+            </Pressable>
+          </View>
+        </Safe>
       </Safe>
     </View>
   );
@@ -243,43 +343,52 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1, backgroundColor: 'transparent' },
   grow: { flex: 1, minWidth: 0 },
-  claimRow: { marginTop: spacing.xs, marginBottom: spacing.xs },
+  onTint: { color: '#FFFFFF' },
   header: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
   },
-  close: { padding: spacing.xs },
-  track: { height: 6, borderRadius: 3, marginHorizontal: spacing.lg, overflow: 'hidden' },
-  fillBar: { height: '100%', borderRadius: 3 },
-  list: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  section: { gap: spacing.sm },
+  close: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.xl, paddingBottom: spacing.xl },
+  divided: { borderTopWidth: StyleSheet.hairlineWidth },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    borderWidth: 1.5,
-    borderRadius: 16,
-    padding: spacing.md,
+    paddingVertical: spacing.sm,
     minHeight: 64,
   },
-  box: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: 2,
+  // In line with the name, past the tick and the tile.
+  claimRow: { marginLeft: 34 + 40 + spacing.md * 2, marginBottom: spacing.md },
+  name: { fontSize: 20, lineHeight: 25, fontWeight: '600' },
+  struck: { textDecorationLine: 'line-through' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 1 },
+  done: { alignItems: 'center', gap: spacing.xs, paddingTop: spacing.md },
+  fade: { position: 'absolute', left: 0, right: 0, bottom: '100%', height: 28 },
+  rim: { height: RIM_H, borderRadius: RIM_H / 2, marginHorizontal: 4, zIndex: 1 },
+  basket: {
+    marginTop: -RIM_H / 2,
+    paddingTop: RIM_H / 2,
+    paddingBottom: spacing.md,
+    marginHorizontal: 10,
+  },
+  basketRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+  },
+  exitBtn: {
+    minHeight: 50,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.pill,
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { fontSize: 18, fontWeight: '600' },
-  struck: { textDecorationLine: 'line-through' },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
-  done: { alignItems: 'center', gap: spacing.xs, paddingTop: spacing.xl },
-  doneEmoji: { fontSize: 44 },
-  footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  exitBtn: { height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
 });

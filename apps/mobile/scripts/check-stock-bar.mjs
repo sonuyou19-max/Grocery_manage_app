@@ -202,126 +202,66 @@ check(
 
 /* ----------------------------------------------------------- the drawing */
 
-const bar = codeOnly(read('src', 'components', 'stock-bar.tsx'));
-
 /*
- * ---------------------------------------------------------------------------
- * The bar paints no scale, and the fill is a wash
- * ---------------------------------------------------------------------------
- *
- * The track used to carry a green-amber-red gradient sized to the whole track
- * and cropped to the reading. On one row that is a real instrument. On a list
- * it is not: an overdue item crops at ~95% and so paints nearly the entire
- * scale at full saturation, and a pantry that has not been shopped is thirty
- * rows of the identical rainbow — no comparison available, and ten times the
- * red ink of the words beside it.
- *
- * So the rule is: THE ONLY SATURATED COLOUR ON THE BAR IS THE MARKER. Stated as
- * two halves that cannot both be satisfied by accident — the fill must wear the
- * alpha and the marker must not — and asserted by REGION, so swapping the two
- * fails rather than passing on a count.
+ * The geometry above used to be drawn as a gauge — a track, a washed fill, a
+ * marker and a notch. It is a jar now (components/stock-jar), and what these
+ * assertions protect is the pair of complaints that shaped both drawings:
+ * "the red colour is bothering me", and a full-looking bar beside "Due now".
  */
-check('the bar paints no gradient', /LinearGradient|linear-gradient/.test(bar), false);
+const jar = codeOnly(read('src', 'components', 'stock-jar.tsx'));
+const row = codeOnly(read('src', 'app', '(tabs)', 'pantry.tsx'));
+
+// No red anywhere a pantry row is drawn: not the jar, not the words beside it.
+check('the jar is never red', /colors\.crit/.test(jar), false);
+check('...and nor is anything on the row', /colors\.crit/.test(row), false);
+check('the jar paints no gradient', /LinearGradient|linear-gradient/.test(jar), false);
+
+// Empty has to mean the same thing "due" does, so the level is measured against
+// the geometry's own mark rather than a second literal that could drift from it.
 check(
-  'the fill carries the reading',
-  /styles\.fill,\s*\{\s*width:\s*`\$\{p\s*\*\s*100\}%`/.test(bar),
+  'the level is measured against DUE_MARK',
+  /1 - Math\.min\(geo\.position \/ DUE_MARK, 1\)/.test(jar),
   true,
 );
-/*
- * EVERY track, not "a track somewhere in the file".
- *
- * Written first as a single .test() for `styles.track, { backgroundColor:
- * colors.line`, which passed with the visible track painted `colors.crit` —
- * the learning branch draws a track too, and its own `colors.line` satisfied
- * the regex on the component's behalf. Counting is what makes the assertion
- * about all of them.
- */
-{
-  const tracks = (bar.match(/styles\.track\b/g) ?? []).length;
-  const neutral = (bar.match(/styles\.track,\s*\{\s*backgroundColor:\s*colors\.line\b/g) ?? []).length;
-  check(
-    `every track stays neutral (${neutral}/${tracks})`,
-    tracks >= 2 && neutral === tracks,
-    true,
-  );
-}
-
-{
-  const split = bar.indexOf('styles.marker');
-  const WASHED = 'toneColor[geo.tone] + FILL_ALPHA';
-  const before = split > 0 ? bar.slice(0, split) : '';
-  const after = split > 0 ? bar.slice(split) : '';
-  // Bare = every mention of the tone with the washed ones taken out first, so
-  // "wears the tone" and "wears it at full strength" cannot be confused.
-  const bare = (text) => text.split(WASHED).join('').includes('toneColor[geo.tone]');
-
-  check('the marker is drawn after the fill', split > 0 && bar.indexOf('styles.fill') < split, true);
-  check('the fill wears the tone at FILL_ALPHA', before.includes(WASHED), true);
-  check('...and never at full strength', bare(before), false);
-  check('the marker wears the tone at full strength', bare(after), true);
-  check('...and never washed out', after.includes('FILL_ALPHA'), false);
-}
-
-/*
- * And the wash stays a wash. Turning FILL_ALPHA up is the one edit that keeps
- * every assertion above true and puts the wall of red straight back, so the
- * ceiling is stated rather than left to whoever next thinks the bar looks faint.
- */
-{
-  const decl = /const FILL_ALPHA = '([0-9a-fA-F]{2})';/.exec(bar);
-  const alpha = decl ? parseInt(decl[1], 16) : 255;
-  check(
-    `FILL_ALPHA is a wash, not a fill (${decl ? decl[1] : 'missing'})`,
-    decl != null && alpha <= 0x4d,
-    true,
-  );
-}
-
-// The notch's position and the geometry's divisor are the same number. Two
-// literals would drift and the notch would stop meaning "due".
-check('the notch reads DUE_MARK', /styles\.tick,\s*\{\s*left:\s*`\$\{DUE_MARK\s*\*\s*100\}%`/.test(bar), true);
-check('...imported rather than re-typed', /import\s*\{[^}]*\bDUE_MARK\b[^}]*\}\s*from '@\/lib\/pantry-intel'/.test(bar), true);
-
-// The marker is a separate element from the fill. Without it the fill's leading
-// edge is the only reading, which is a progress bar again.
-check('there is a marker', /styles\.marker/.test(bar), true);
 check(
-  'the marker is outlined so it survives sitting on its own colour',
-  /borderColor:\s*colors\.surface/.test(bar),
+  '...imported rather than re-typed',
+  /import\s*\{[^}]*\bDUE_MARK\b[^}]*\}\s*from '@\/lib\/pantry-intel'/.test(jar),
   true,
 );
+check('a due item is an EMPTY jar, not a nearly empty one', /left <= 0 \? 0 : Math\.max\(left, MIN_LEVEL\)/.test(jar), true);
+check('the contents are drawn to that level', /height: `\$\{level \* 100\}%`/.test(jar), true);
 
-// Learning draws no marker and no fill. Guarded by structure: the early return
-// must come before `p` exists.
-{
-  const early = bar.indexOf('geo.position == null');
-  const p = bar.indexOf('const p =');
-  check('the learning case returns before any fill is computed', early > 0 && early < p, true);
-}
+// Learning has no reading, so it must not be given one of the two that mean
+// something: neither the green of plenty nor the yellow of running out.
+check('learning wears the aisle colour, not a verdict', /learning \? aisle\.bg :/.test(jar), true);
+
+// A picture of a number the row already says in words.
+check('the jar is silent to a screen reader', /accessibilityElementsHidden/.test(jar) && /no-hide-descendants/.test(jar), true);
 
 /*
  * Nothing on this component may animate. Forty rows of a list all easing at
  * once is not a flourish, and the value moves on the scale of days.
  */
-check(
-  'the bar does not animate',
-  /reanimated|withTiming|withRepeat|Animated\./.test(bar),
-  false,
-);
+check('the jar does not animate', /reanimated|withTiming|withRepeat|Animated\./.test(jar), false);
 
 /* ---------------------------------------------------------------- the row */
 
-const row = codeOnly(read('src', 'app', '(tabs)', 'pantry.tsx'));
-
-check('the row draws the bar', /<StockBar geo=\{geo\} \/>/.test(row), true);
 check(
-  'the old fixed-width stock column is gone',
-  /styles\.stock|styles\.fill\b/.test(row),
-  false,
+  'the row leads with the jar',
+  /<StockJar geo=\{geo\} name=\{item\.display\} category=\{item\.category\} \/>/.test(row) &&
+    row.indexOf('<StockJar') < row.indexOf('styles.nameRow'),
+  true,
 );
 
-// The history button must be gated exactly as the settings sheet's row is.
-// Ungated it is a paid feature given away from the busiest screen in the app.
+/*
+ * Both swipes have a way in that is not a swipe. "Add to list" is a button on
+ * the row; "Still good" is in the accessibility actions, beside it.
+ */
+check('adding to a list is a button too', /onPress=\{onAddToList\}/.test(row), true);
+check('...and both swipes are accessibility actions', /name: 'stillGood'/.test(row) && /name: 'addToList'/.test(row), true);
+
+// The way into an item's history, now only from its sheet. Ungated it is a paid
+// feature given away from the busiest screen in the app.
 {
   const handler = row.slice(row.indexOf('onOpenHistory={'), row.indexOf('onOpenHistory={') + 260);
   check('the ledger button exists', handler.length > 20, true);
@@ -329,26 +269,9 @@ check(
   check('...before opening anything', /else setLedgerFor\(/.test(handler), true);
 }
 
-// Hidden, not disabled, when there is nothing to show.
-check('the button is hidden when there is no history', /\{hasHistory && \(/.test(row), true);
-check(
-  'and "has history" is a set lookup, not a scan per row',
-  /hasHistory=\{logged\.has\(item\.key\)\}/.test(row),
-  true,
-);
-check(
-  'built once for the screen',
-  /const logged = useMemo\(\(\) => new Set\(purchases\.map\(\(p\) => p\.key\)\), \[purchases\]\)/.test(row),
-  true,
-);
-
-// Every string on the row goes through t(). The label names the item, so a
-// screen reader on a list of forty identical icons can tell them apart.
-check(
-  'the button has an accessible name naming the item',
-  /accessibilityLabel=\{t\('pantry\.historyFor', \{ item: item\.display \}\)\}/.test(row),
-  true,
-);
+// Once, from the sheet. It was a second small target on every row as well, and
+// a pantry row now has one button on it and it is "add to list".
+check('the row carries no second copy of it', (row.match(/onOpenHistory=/g) ?? []).length, 1);
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

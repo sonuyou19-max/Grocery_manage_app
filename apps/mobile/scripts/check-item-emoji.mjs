@@ -239,44 +239,40 @@ check('no category emoji is empty', values.every((v) => typeof v === 'string' &&
 /* -------------------------------------------------------------- the tile -- */
 
 /*
- * ONE TILE, FOUR PLACES.
+ * ONE TILE, THREE PLACES.
  *
- * The pantry row, a list row, Shopping Mode and the item sheet all draw the
+ * A list row, Shopping Mode and the item sheet all draw the
  * same object at different sizes — so the thing you tap in a list and the thing you land on in
  * the sheet are the same, and there is one place to change it. The sheet used
  * to roll its own 64pt pad, which is how two of them drift.
  *
- * The wash is NEUTRAL and that is the whole decision. Everything else coloured
- * on those rows already means something — green on track or ticked, amber due
- * or listed, red overdue — so a tinted tile either repeats a fact or borrows a
- * hue that had a job.
+ * The tile is the AISLE's colour (lib/aisle), the same as the sign over its
+ * section. It was a neutral wash while no hue on a row was free to use; the
+ * aisles having colours of their own is what changed. What has not changed is
+ * that it may never borrow a STATUS colour — green for on track, brown for low.
+ *
+ * The pantry row is the one that no longer uses it: there the glyph stands in a
+ * jar that shows how much is left. See check-stock-bar.
  */
 {
   const read = (...p) => readFileSync(join(here, '..', 'src', ...p), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
   const emoji = read('components', 'item-emoji.tsx');
-  const pantry = read('app', '(tabs)', 'pantry.tsx');
   const list = read('app', 'list', '[id].tsx');
   const sheet = read('components', 'staple-sheet.tsx');
   const failed = [];
   const want = (name, ok) => { if (!ok) failed.push(name); };
 
-  want('the tile is a neutral wash, not a tint', /backgroundColor: colors\.muted \+ '1F'/.test(emoji));
-  want('...and never the accent', !/backgroundColor: colors\.accent/.test(emoji));
+  want('the tile is its aisle\'s colour', /backgroundColor: aisleTint\(category, scheme\)\.bg/.test(emoji));
+  want('...and never a status colour', !/colors\.(accent|warn|crit)/.test(emoji));
   // Derived from the glyph, so a caller asks for a picture and gets a frame.
   want('...sized from the glyph it holds', /width: size \* 1\.8,\s*height: size \* 1\.8,/.test(emoji));
 
-  want('the pantry row leads with a tile', /<ItemEmoji name=\{item\.display\} category=\{item\.category\} size=\{20\} tile \/>/.test(pantry));
-  /*
-   * OUTSIDE the name row. A 36pt tile does not belong inside a 14pt sentence,
-   * and leading the row is what gives a scrolled column a straight rail.
-   */
-  want('...outside the name row', pantry.indexOf('size={20} tile') < pantry.indexOf('styles.nameRow'));
   want('a list row draws one too', /size=\{18\}\s*tile/.test(list));
   /*
-   * Smaller on a list, because a list row is one line and the tile IS its
-   * height, where a pantry row is three lines and the tile costs nothing.
+   * Smallest on a list, because a list row is one line and the tile IS its
+   * height.
    */
   want('...smaller, because there it sets the row height', !/size=\{20\}\s*tile/.test(list));
   /*
@@ -292,10 +288,10 @@ check('no category emoji is empty', values.every((v) => typeof v === 'string' &&
 
   if (failed.length) {
     failures += 1;
-    console.log('FAIL the item tile is one object in four places');
+    console.log('FAIL the item tile is one object in three places');
     for (const f of failed) console.log(`  ${f}`);
   } else {
-    console.log('ok   the item tile is one object in four places');
+    console.log('ok   the item tile is one object in three places');
   }
 
   if (failed.length) {

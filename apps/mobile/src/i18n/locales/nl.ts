@@ -212,10 +212,6 @@ const nl = {
       other: '%{count} items om te bekijken · 10 seconden',
     },
     vibeListedTitle: 'Al geregeld 🧺',
-    vibeListedBody: {
-      one: 'Het enige product dat opraakt staat al op een lijst — niets te bekijken. Ik geef een seintje zodra er iets nieuws opraakt.',
-      other: 'De %{count} producten die opraken staan allemaal al op een lijst — niets te bekijken. Ik geef een seintje zodra er iets nieuws opraakt.',
-    },
     vibeLearningTitle: 'Ik leer je ritme nog',
     vibeLearningBody: 'Doe gewoon boodschappen zoals je gewend bent. Na een paar keer waarschuw ik je voordat iets opraakt.',
     vibeEmpty1Title: 'Alles goed in de voorraadkast 🧺',
@@ -231,7 +227,10 @@ const nl = {
     deleteConfirm: 'Verwijderen',
     renameA11y: '%{name} hernoemen',
     yourLists: 'Je lijsten',
-    holdToEdit: 'houd vast om te bewerken',
+    edit: 'Bewerken',
+    leftToBuy: 'Nog %{count} te kopen',
+    allBought: 'Alles gekocht',
+    nothingOnIt: 'Nog leeg',
     buildWeekly: 'Stel je weeklijst samen',
     emptyTitle: 'Nog geen lijsten',
     emptyBody:
@@ -396,7 +395,6 @@ const nl = {
   },
   staple: {
     badge: 'Basis',
-    openFor: 'Aanvulinstellingen voor %{item}',
     keepTitle: 'Altijd op voorraad houden',
     keepHint: 'Komt als eerste in de Voorraadcheck wanneer het tijd is, zodat het nooit stil opraakt.',
     cadenceTitle: 'Hoe vaak je het aanvult',
@@ -654,12 +652,10 @@ const nl = {
   },
   pantry: {
     subtitleEmpty: 'Wat Korb bijhoudt',
-    subtitleTracked: '%{count} bijgehouden · %{low} bijna op',
     emptyTitle: 'Nog niets bijgehouden',
     emptyBody:
       'Terwijl je items van je lijsten afvinkt, leert Korb hoe snel je ze opmaakt en houdt ze hier bij. Of tik op “Item volgen” om een vaste voorraad toe te voegen die je altijd in huis hebt.',
     search: 'Zoek in je voorraad',
-    historyFor: 'Aankoopgeschiedenis van %{item}',
     noMatchesTitle: 'Geen resultaten',
     noMatchesBody: 'Niets in je voorraad komt overeen met “%{query}”.',
     runningLow: 'Bijna op',
@@ -752,6 +748,9 @@ const nl = {
   },
   insights: {
     subtitle: 'Je boodschappen, begrepen',
+    tabMoney: 'Uitgaven',
+    tabFood: 'Eten',
+    tabClimate: 'Klimaat',
     basketTitle: 'In je mandje',
     basketHint: { one: '%{count} voedingsmiddel', other: '%{count} voedingsmiddelen' },
     basketNote: 'Een ruwe indicatie per item — geen voedingstracker.',
@@ -800,9 +799,6 @@ const nl = {
   },
   listDetail: {
     gone: 'Deze lijst bestaat niet meer.',
-    anyStore: 'Elke winkel',
-    inCartCount: '%{checked}/%{total} gekocht',
-    toBuy: 'Te kopen',
     inCartLabel: 'In mandje',
     priced: 'Met prijs',
     pricedOf: '%{count} van %{total}',
@@ -816,6 +812,7 @@ const nl = {
     addItemBtn: 'Item',
     addItem: 'Voeg een item toe…',
     delete: 'Verwijderen',
+    removeItem: 'Van de lijst halen',
     dupTitle: 'Staat al op de lijst',
     dupHere: '“%{name}” staat er al.',
     dupHereCart: '“%{name}” staat er al (in je mandje).',
@@ -836,6 +833,7 @@ const nl = {
     allDoneTitle: 'Alles in het mandje',
     allDoneBody: 'Alles afgevinkt. Fijn gewinkeld.',
     finish: 'Klaar met winkelen',
+    inBasket: '%{checked} van %{total} in het mandje',
   },
   itemSheet: {
     editItem: 'Item bewerken',
@@ -921,8 +919,6 @@ const nl = {
   },
   vibeCheck: {
     left: 'nog %{count}',
-    swipeHint: '← Naar lijst      Nog goed →',
-    toReview: '%{count} te bekijken',
     allSet: 'Helemaal klaar.',
     allSetSub: 'Mooi — dat kostte tien seconden.',
     emptyTitle: 'Niets te bekijken',

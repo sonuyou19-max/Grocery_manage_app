@@ -73,16 +73,24 @@ export function ClaimChip({ claimedByName, mine, onPress }: ClaimChipProps) {
  * state: an empty presence list is also what you get offline or on a local
  * list, and asserting solitude from missing data would be wrong.
  */
-export function ShoppersBadge({ names }: { names: string[] }) {
+export function ShoppersBadge({
+  names,
+  onTint = false,
+}: {
+  names: string[];
+  /** On a list's own colour, where the accent green has nothing to stand on. */
+  onTint?: boolean;
+}) {
   const { colors } = useTheme();
   const t = useT();
   if (names.length === 0) return null;
+  const ink = onTint ? '#FFFFFF' : colors.accent;
 
   return (
     <View style={styles.presence}>
       {/* A filled dot reads as "live" — paired with the sentence, never alone. */}
-      <View style={[styles.dot, { backgroundColor: colors.accent }]} />
-      <Text style={[type.sub, { color: colors.accent }]} numberOfLines={1}>
+      <View style={[styles.dot, { backgroundColor: ink }]} />
+      <Text style={[type.sub, { color: ink }]} numberOfLines={1}>
         {names.length === 1
           ? t('claim.oneShopping', { name: names[0] })
           : t('claim.manyShopping', { count: names.length })}
