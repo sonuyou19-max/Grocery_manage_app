@@ -117,12 +117,16 @@ function extractJson(raw: string): string {
   return start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
 }
 
+/** Nothing anybody buys is called more than this. */
+const MAX_NAME = 100;
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
+  // Bounded because it goes into the prompt, and every character of it is billed.
   const { name } = await req.json().catch(() => ({}));
-  if (typeof name !== 'string' || !name.trim()) {
-    return Response.json({ error: 'Body must be {"name": string}' }, { status: 400 });
+  if (typeof name !== 'string' || !name.trim() || name.length > MAX_NAME) {
+    return Response.json({ error: `Body must be {"name": string} (1-${MAX_NAME} chars)` }, { status: 400 });
   }
 
   // Six short fields plus JSON punctuation. Generous on purpose: a truncated
@@ -135,17 +139,14 @@ Deno.serve(async (req) => {
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 
-  const message = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: MAX_TOKENS,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: 'user', content: name.trim() }],
-  });
-
-  // Refund the unused part of the reservation before anything else can throw:
-  // a parse failure below must not leave the caller charged the worst case for
-  // a call that cost a fraction of it.
-  await guard.settle(message.usage);
+  const message = await guard.charge(() =>
+    anthropic.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: MAX_TOKENS,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: name.trim() }],
+    }),
+  );
 
   const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
   let category: Category = 'other';

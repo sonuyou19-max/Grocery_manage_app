@@ -4,18 +4,18 @@
 // the signed-in user over the client IP, and there is now a ceiling across all
 // callers — see migration 0022 for why each of those changed.
 //
-// Usage is two-phase. Before the model call:
+// Before the model call, hold what it could cost at worst:
 //
 //     const guard = await reserveBudget(req, 'categorize', promptText, MAX_TOKENS);
 //     if (guard.denied) return guard.denied;
 //
-// ...and after it returns, with the real figures off the response:
+// ...and make the call through the guard, which books what it did cost:
 //
-//     await guard.settle(message.usage);
+//     const message = await guard.charge(() => anthropic.messages.create({ ... }));
 //
-// Skipping settle() is safe in the direction that matters: the worst-case
-// reservation simply stands for the rest of the UTC day. Skipping it often
-// would make the cap bite early, which is why every path settles.
+// Never call the model around it. Booking used to be a separate step that every
+// function had to remember, once per call, and the two that made a second call
+// or met an outage got it wrong in opposite directions.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
@@ -30,9 +30,14 @@ import { capsFromEnv, costMicros, verdict, worstCaseMicros } from './ai-cost.ts'
  * _shared/lexicon.ts).
  */
 export function clientIp(req: Request): string {
+  // Written by the network in front of us. x-forwarded-for is only added TO, so
+  // its first entry is whatever the caller sent. Neither is documented for this
+  // platform, which is why no budget depends on it: see capsFromEnv.
+  const edge = req.headers.get('cf-connecting-ip');
+  if (edge) return edge.trim();
   const xff = req.headers.get('x-forwarded-for');
   if (xff) return xff.split(',')[0].trim();
-  return req.headers.get('cf-connecting-ip') ?? req.headers.get('x-real-ip') ?? 'unknown';
+  return req.headers.get('x-real-ip') ?? 'unknown';
 }
 
 /**
@@ -88,6 +93,8 @@ interface BudgetRow {
   caller_micros: number;
   global_micros: number;
   fn_calls: number;
+  /** Everybody without an account. Absent until migration 0049 has run. */
+  guest_micros?: number;
 }
 
 /** One atomic move against the ledger. Null when the RPC failed. */
@@ -117,14 +124,26 @@ async function adjust(
   }
 }
 
+interface Answer {
+  model?: string;
+  usage?: { input_tokens?: number; output_tokens?: number } | null;
+}
+
 export interface Guard {
   /** Non-null when the request must be refused; return it as-is. */
   denied: Response | null;
-  /** Reconcile the worst-case reservation against what the call really used. */
-  settle: (usage?: { input_tokens?: number; output_tokens?: number }) => Promise<void>;
+  /** Make one model call and book what it cost. As often as needed. */
+  charge: <T extends Answer>(call: () => Promise<T>) => Promise<T>;
 }
 
-const ALLOWED: Guard = { denied: null, settle: async () => {} };
+const unbooked: Guard['charge'] = (call) => call();
+const ALLOWED: Guard = { denied: null, charge: unbooked };
+
+/** Overloaded or down: nothing was generated and nothing is billed. */
+function turnedAway(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && (status === 429 || status >= 500);
+}
 
 /**
  * Reserve this call's worst-case cost and decide whether it may proceed.
@@ -148,7 +167,8 @@ export async function reserveBudget(
   maxTokens: number,
 ): Promise<Guard> {
   const bucket = callerBucket(req);
-  const caps = capsFromEnv(fn, (k) => Deno.env.get(k));
+  const guest = !bucket.startsWith('user:');
+  const caps = capsFromEnv(fn, (k) => Deno.env.get(k), guest);
   const reserved = worstCaseMicros(promptText, maxTokens);
 
   const totals = await adjust(bucket, fn, reserved, 0, 0, 1);
@@ -160,7 +180,7 @@ export async function reserveBudget(
         { error: 'AI is briefly unavailable. Please try again shortly.' },
         { status: 503 },
       ),
-      settle: async () => {},
+      charge: unbooked,
     };
   }
 
@@ -168,6 +188,7 @@ export async function reserveBudget(
     {
       callerMicros: totals.caller_micros,
       globalMicros: totals.global_micros,
+      guestMicros: guest ? totals.guest_micros : undefined,
       fnCalls: totals.fn_calls,
     },
     caps,
@@ -192,20 +213,35 @@ export async function reserveBudget(
         // nothing wrong.
         { status: globalTrip ? 503 : 429 },
       ),
-      settle: async () => {},
+      charge: unbooked,
     };
   }
 
+  // Given back ONCE, by the first call. Handing the whole of it back after every
+  // call is how a second look at a receipt lowered the total: four days with
+  // scans on them were booked as having cost nothing.
+  let held = reserved;
+
   return {
     denied: null,
-    settle: async (usage) => {
-      const input = usage?.input_tokens ?? 0;
-      const output = usage?.output_tokens ?? 0;
-      const actual = costMicros(input, output);
-      // The delta refunds the unused portion of the reservation and records the
-      // true token counts for the daily report. Calls are not adjusted: the
-      // call happened.
-      await adjust(bucket, fn, actual - reserved, input, output, 0);
+    charge: async (makeCall) => {
+      const release = held;
+      held = 0;
+      let message;
+      try {
+        message = await makeCall();
+      } catch (err) {
+        // No answer, no bill. The hold used to stay, so forty tries during an
+        // outage used up somebody's day. The try itself is only forgiven when
+        // the service turned us away: a request it rejects can be repeated at
+        // will, and the call count is what bounds that.
+        await adjust(bucket, fn, -release, 0, 0, release > 0 && turnedAway(err) ? -1 : 0);
+        throw err;
+      }
+      const input = message.usage?.input_tokens ?? 0;
+      const output = message.usage?.output_tokens ?? 0;
+      await adjust(bucket, fn, costMicros(input, output, message.model) - release, input, output, 0);
+      return message;
     },
   };
 }

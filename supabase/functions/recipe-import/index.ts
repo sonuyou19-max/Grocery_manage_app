@@ -840,14 +840,14 @@ Deno.serve(async (req) => {
   if (guard.denied) return guard.denied;
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
-  const message = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: MAX_TOKENS,
-    system: SYSTEM_PROMPT,
-    messages: [{ role: 'user', content: payload }],
-  });
-
-  await guard.settle(message.usage);
+  const message = await guard.charge(() =>
+    anthropic.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: MAX_TOKENS,
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: payload }],
+    }),
+  );
 
   const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
   let name = scraped?.name ?? '';

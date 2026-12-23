@@ -836,46 +836,47 @@ Deno.serve(async (req) => {
   let tokensOut = 0;
 
   const ask = async (model: string, brief: string | null = null) => {
-    const message = await anthropic.messages.create({
-      model,
-      max_tokens: MAX_TOKENS,
-      thinking: NO_THINKING,
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            ...content,
-            { type: 'text', text: `Target language for "translated": ${language}` },
-            /*
-             * The model has no clock, so without this it cannot tell a receipt
-             * dated in the future from one it misread — and it does misread
-             * them: a Colruyt receipt printed 30/07/2026 came back as 2028,
-             * twice. purchaseInstant catches an impossible date on the device
-             * and falls back to now, but catching it HERE means the right date
-             * lands rather than a substituted one.
-             *
-             * Server time, not the device's: it is the one clock in this
-             * exchange that a wrong phone setting cannot move.
-             */
-            {
-              type: 'text',
-              text: `Today is ${new Date().toISOString().slice(0, 10)}. A receipt cannot be dated after this.`,
-            },
-            /*
-             * Only ever present on a re-read, and never carrying the answer it
-             * is doubting — see RE_READ_PAIRING.
-             */
-            ...(brief ? [{ type: 'text' as const, text: brief }] : []),
-          ],
-        },
-      ],
-    });
-    await guard.settle(message.usage);
+    const message = await guard.charge(() =>
+      anthropic.messages.create({
+        model,
+        max_tokens: MAX_TOKENS,
+        thinking: NO_THINKING,
+        system: SYSTEM_PROMPT,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...content,
+              { type: 'text', text: `Target language for "translated": ${language}` },
+              /*
+               * The model has no clock, so without this it cannot tell a receipt
+               * dated in the future from one it misread — and it does misread
+               * them: a Colruyt receipt printed 30/07/2026 came back as 2028,
+               * twice. purchaseInstant catches an impossible date on the device
+               * and falls back to now, but catching it HERE means the right date
+               * lands rather than a substituted one.
+               *
+               * Server time, not the device's: it is the one clock in this
+               * exchange that a wrong phone setting cannot move.
+               */
+              {
+                type: 'text',
+                text: `Today is ${new Date().toISOString().slice(0, 10)}. A receipt cannot be dated after this.`,
+              },
+              /*
+               * Only ever present on a re-read, and never carrying the answer it
+               * is doubting — see RE_READ_PAIRING.
+               */
+              ...(brief ? [{ type: 'text' as const, text: brief }] : []),
+            ],
+          },
+        ],
+      }),
+    );
     /*
      * Kept for the log as well as the budget.
      *
-     * `guard.settle` already sends these to the daily spend row, which answers
+     * `guard.charge` already sends these to the daily spend row, which answers
      * "what did today cost" and cannot answer "what did THIS scan cost" — and
      * the second question is the one asked when a scan takes forty-seven
      * seconds. Latency on a read like this is dominated by tokens GENERATED,
@@ -915,53 +916,54 @@ Deno.serve(async (req) => {
       totalCents: l.totalCents,
     }));
 
-    const message = await anthropic.messages.create({
-      model: MODEL_CAREFUL,
-      max_tokens: REPAIR_TOKENS,
-      thinking: NO_THINKING,
-      system: REPAIR_PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            ...content,
-            {
-              type: 'text',
-              text: JSON.stringify({
-                lines: soFar,
-                goodsCents: parsed.goodsCents,
-                paidCents: parsed.paidCents,
-                // The rows whose own arithmetic fails, named rather than left
-                // to be deduced. Often empty — a totals mismatch names no row —
-                // which is why the text block beside this carries the shortfall
-                // as well, and why the two are sent together rather than one or
-                // the other.
-                disputed,
-              }),
-            },
-            {
-              type: 'text',
-              /*
-               * THE GAP, in cents, and it is the strongest hint available.
-               *
-               * The first version of this sent only the rows that failed to
-               * multiply out. On a real Delhaize receipt that pointed at one
-               * row while the actual damage was a different line read sixty
-               * cents light — the repair looked exactly where it was told and
-               * found nothing wrong, at a cost of three seconds.
-               *
-               * A totals mismatch names no row, but it names the AMOUNT, and an
-               * amount is something you can search a column of figures for. "You
-               * are 60 short" turns a re-read of twenty rows into a scan for a
-               * number ending in the right digits.
-               */
-              text: repairBrief(disputed, details),
-            },
-          ],
-        },
-      ],
-    });
-    await guard.settle(message.usage);
+    const message = await guard.charge(() =>
+      anthropic.messages.create({
+        model: MODEL_CAREFUL,
+        max_tokens: REPAIR_TOKENS,
+        thinking: NO_THINKING,
+        system: REPAIR_PROMPT,
+        messages: [
+          {
+            role: 'user',
+            content: [
+              ...content,
+              {
+                type: 'text',
+                text: JSON.stringify({
+                  lines: soFar,
+                  goodsCents: parsed.goodsCents,
+                  paidCents: parsed.paidCents,
+                  // The rows whose own arithmetic fails, named rather than left
+                  // to be deduced. Often empty — a totals mismatch names no row —
+                  // which is why the text block beside this carries the shortfall
+                  // as well, and why the two are sent together rather than one or
+                  // the other.
+                  disputed,
+                }),
+              },
+              {
+                type: 'text',
+                /*
+                 * THE GAP, in cents, and it is the strongest hint available.
+                 *
+                 * The first version of this sent only the rows that failed to
+                 * multiply out. On a real Delhaize receipt that pointed at one
+                 * row while the actual damage was a different line read sixty
+                 * cents light — the repair looked exactly where it was told and
+                 * found nothing wrong, at a cost of three seconds.
+                 *
+                 * A totals mismatch names no row, but it names the AMOUNT, and an
+                 * amount is something you can search a column of figures for. "You
+                 * are 60 short" turns a re-read of twenty rows into a scan for a
+                 * number ending in the right digits.
+                 */
+                text: repairBrief(disputed, details),
+              },
+            ],
+          },
+        ],
+      }),
+    );
     // Into the same totals as the read. A repair that costs as much as the read
     // it corrects is the argument against keeping it, and that cannot be made
     // from a number that only counts the first call.

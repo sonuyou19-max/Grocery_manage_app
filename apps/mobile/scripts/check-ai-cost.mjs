@@ -8,7 +8,7 @@
  * reads an invoice. None of it has a UI, so this is the only place it gets
  * exercised.
  *
- * Four things it pins:
+ * Seven things it pins:
  *
  *  1. **Integer money.** Everything is micro-USD in whole numbers. A single
  *     float in this path drifts, silently, in whichever direction the error
@@ -27,9 +27,18 @@
  *     false, so a typo'd override would wave every request through — the exact
  *     opposite of what the variable was set to do.
  *
+ *  5. **Every model at its own price.** One price for all of them booked the
+ *     dearest calls in the app at half of what they cost.
+ *
+ *  6. **The hold is given back once.** The real rate-limit module, against a
+ *     pretend ledger: a second call adds to the day, and a failed one costs
+ *     nothing. Four days of receipts were once booked as free.
+ *
+ *  7. **A made-up address buys nothing.** All guests share one budget.
+ *
  * Run with `pnpm --filter mobile check:ai-cost`.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -71,6 +80,9 @@ check('negative input is treated as zero', mod.costMicros(-500, 0), 0);
 check('NaN is treated as zero', mod.costMicros(NaN, NaN), 0);
 check('undefined is treated as zero', mod.costMicros(undefined, undefined), 0);
 check('fractional tokens round', mod.costMicros(10.4, 0), 10);
+check('a dated model id finds its price', mod.costMicros(1000, 1000, 'claude-haiku-4-5-20251001'), 6000);
+check('the careful model costs what it costs', mod.costMicros(1000, 1000, 'claude-sonnet-5'), 12000);
+check('an unknown model is charged as the dearest', mod.costMicros(1000, 1000, 'claude-whatever-9'), 12000);
 
 /* -------------------------------------------- the reservation bounds reality */
 
@@ -104,7 +116,7 @@ checkTrue('quick-add reserves far more than categorize', quickAdd > categorize *
 
 /* ------------------------------------------------------------- the verdict */
 
-const caps = { callerMicros: 250_000, globalMicros: 25_000_000, fnCalls: 400 };
+const caps = { callerMicros: 250_000, globalMicros: 25_000_000, guestMicros: 2_000_000, fnCalls: 400 };
 const under = { callerMicros: 100, globalMicros: 100, fnCalls: 1 };
 
 check('a fresh caller is allowed', mod.verdict(under, caps).allowed, true);
@@ -163,7 +175,9 @@ check(
 const env = (map) => (key) => map[key];
 
 const defaults = mod.capsFromEnv('categorize', env({}));
-check('default caller cap', defaults.callerMicros, 250_000);
+check('default caller cap', defaults.callerMicros, 1_000_000);
+check('default cap per guest address', mod.capsFromEnv('categorize', env({}), true).callerMicros, 250_000);
+check('default cap for all guests', defaults.guestMicros, 2_000_000);
 check('default global cap', defaults.globalMicros, 25_000_000);
 check('default call cap comes from the per-function table', defaults.fnCalls, 400);
 check(
@@ -193,6 +207,116 @@ check(
   mod.capsFromEnv('categorize', env({ AI_DAILY_CAP_MICROS_CALLER: '10.9' })).callerMicros,
   10,
 );
+
+/* ------------------------------------------ the guard, against a real ledger */
+
+const FUNCTIONS = join(here, '..', '..', '..', 'supabase', 'functions');
+const ledger = { rows: {} };
+globalThis.__ledger = {
+  createClient: () => ({
+    // The same arithmetic as adjust_ai_budget in migration 0049.
+    rpc: async (_fn, a) => {
+      const row = (ledger.rows[`${a.p_bucket}|${a.p_fn}`] ??= { bucket: a.p_bucket, cost: 0, calls: 0 });
+      row.cost = Math.max(0, row.cost + a.p_delta_micros);
+      row.calls = Math.max(0, row.calls + a.p_delta_calls);
+      const sum = (f) => Object.values(ledger.rows).filter(f).reduce((n, r) => n + r.cost, 0);
+      return {
+        error: null,
+        data: [{
+          caller_micros: sum((r) => r.bucket === a.p_bucket),
+          global_micros: sum(() => true),
+          guest_micros: sum((r) => r.bucket.startsWith('ip:')),
+          fn_calls: row.calls,
+        }],
+      };
+    },
+  }),
+};
+globalThis.Deno = { env: { get: () => undefined } };
+const strip = (file) =>
+  ts
+    .transpileModule(readFileSync(join(FUNCTIONS, '_shared', file), 'utf8'), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    })
+    .outputText.replace(/^import\s[\s\S]*?from\s*'[^']+';$/gm, '');
+const { reserveBudget } = await import(
+  'data:text/javascript;base64,' +
+    Buffer.from(
+      `const { createClient } = globalThis.__ledger;\n${strip('ai-cost.ts')}\n${strip('rate-limit.ts')}`,
+    ).toString('base64')
+);
+
+const token = `h.${Buffer.from(JSON.stringify({ sub: 'me', role: 'authenticated' })).toString('base64url')}.s`;
+const member = () => new Request('http://f/', { headers: { authorization: `Bearer ${token}` } });
+const guest = (ip) => new Request('http://f/', { headers: { 'x-forwarded-for': ip } });
+const answer = (model, input_tokens, output_tokens) => async () => ({ model, usage: { input_tokens, output_tokens } });
+const spent = () => Object.values(ledger.rows).reduce((n, r) => n + r.cost, 0);
+const calls = () => Object.values(ledger.rows).reduce((n, r) => n + r.calls, 0);
+const fresh = () => (ledger.rows = {});
+
+fresh();
+let g = await reserveBudget(member(), 'receipt-scan', 'x'.repeat(8000), 8192);
+checkTrue('the worst case is held before the call', spent() > 40_000);
+await g.charge(answer('claude-haiku-4-5-20251001', 10_000, 4_000));
+check('one read is booked at its price', spent(), 30_000);
+await g.charge(answer('claude-sonnet-5', 10_000, 4_000));
+check('a second look ADDS its own', spent(), 30_000 + 60_000);
+check('...and is still one scan', calls(), 1);
+
+fresh();
+for (let i = 0; i < 200; i += 1) {
+  g = await reserveBudget(member(), 'quick-add-parse', 'milk', 1152);
+  if (g.denied) break;
+  await g.charge(async () => { throw Object.assign(new Error('overloaded'), { status: 529 }); }).catch(() => {});
+}
+checkTrue('an outage does not use up the day', !g.denied && spent() === 0 && calls() === 0);
+
+fresh();
+g = await reserveBudget(member(), 'quick-add-parse', 'milk', 1152);
+await g.charge(async () => { throw Object.assign(new Error('bad request'), { status: 400 }); }).catch(() => {});
+check('a rejected request costs nothing', spent(), 0);
+check('...but counts, or it could be repeated for ever', calls(), 1);
+
+fresh();
+g = await reserveBudget(member(), 'receipt-scan', 'x', 8192);
+await g.charge(answer('claude-haiku-4-5-20251001', 10_000, 4_000));
+await g.charge(async () => { throw Object.assign(new Error('overloaded'), { status: 529 }); }).catch(() => {});
+check('a second look that fails takes nothing back', spent() === 30_000 && calls() === 1, true);
+
+fresh();
+let served = 0;
+for (let i = 0; i < 1500; i += 1) {
+  g = await reserveBudget(guest(`10.0.${i >> 8}.${i & 255}`), 'quick-add-parse', 'milk', 1152);
+  if (g.denied) break;
+  served += 1;
+  await g.charge(answer('claude-haiku-4-5-20251001', 600, 800));
+}
+checkTrue(`a new address per request stops at the guest budget (after ${served})`, g.denied?.status === 429 && spent() <= 2_000_000);
+checkTrue('...while somebody signed in carries on', !(await reserveBudget(member(), 'quick-add-parse', 'milk', 1152)).denied);
+
+fresh();
+served = 0;
+for (let i = 0; i < 30; i += 1) {
+  g = await reserveBudget(member(), 'receipt-scan', 'x'.repeat(8000), 8192);
+  if (g.denied) break;
+  served += 1;
+  // What a scan really used on average, live, at today's prices.
+  await g.charge(answer('claude-haiku-4-5-20251001', 10_443, 5_510));
+}
+check('twenty ordinary receipts a day fit', served, 20);
+
+/* ---------------------------------------------------------- and its callers */
+
+for (const f of readdirSync(FUNCTIONS).filter((d) => !d.startsWith('_') && !d.includes('.'))) {
+  const src = readFileSync(join(FUNCTIONS, f, 'index.ts'), 'utf8');
+  const made = (src.match(/\.messages\.create\(/g) ?? []).length;
+  if (made === 0) continue;
+  const booked = (src.match(/guard\.charge\(\(\) =>\s*anthropic\.messages\.create\(/g) ?? []).length;
+  check(`${f}: every model call is booked`, booked, made);
+  for (const [, id] of src.matchAll(/'(claude-[a-z0-9.-]+)'/g)) {
+    checkTrue(`${f}: ${id} has a price`, Object.keys(mod.PRICES).some((m) => id === m || id.startsWith(`${m}-`)));
+  }
+}
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

@@ -324,8 +324,9 @@ Deno.serve(async (req) => {
     ? (body.locale as Locale)
     : 'en';
 
-  if (!name) {
-    return Response.json({ error: 'Body must be {"name": string}' }, { status: 400 });
+  // Bounded because it goes into the prompt, and every character of it is billed.
+  if (!name || name.length > 100) {
+    return Response.json({ error: 'Body must be {"name": string} (1-100 chars)' }, { status: 400 });
   }
 
   // fold makes "Beef" and "beef " one key; canonicalize makes "Sharp Cheddar",
@@ -404,16 +405,14 @@ Deno.serve(async (req) => {
   if (guard.denied) return guard.denied;
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
-  const message = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: MAX_TOKENS,
-    system,
-    messages: [{ role: 'user', content: name }],
-  });
-
-  // Refund before anything below can throw: a parse failure must not leave the
-  // caller charged the worst case for a call that cost a fraction of it.
-  await guard.settle(message.usage);
+  const message = await guard.charge(() =>
+    anthropic.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: MAX_TOKENS,
+      system,
+      messages: [{ role: 'user', content: name }],
+    }),
+  );
 
   const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
   let tiers: [Rung, Rung, Rung] | null = null;

@@ -4,18 +4,38 @@
 // can run away, and every one of its failure modes is silent.
 
 /**
- * Haiku 4.5 list pricing, expressed as micro-USD (millionths of a dollar) per
- * token. $1.00 per million input tokens is exactly 1 micro-USD per token,
+ * List prices, as micro-USD (millionths of a dollar) per token, input then
+ * output. $1.00 per million input tokens is exactly 1 micro-USD per token,
  * which is why these numbers look suspiciously round — the unit was chosen so
  * they would be, and so the whole ledger stays in integers. Floating-point
  * money in a spend cap is how a cap silently drifts.
  *
- * VERIFY THESE against current pricing before trusting the ceiling; they are
- * overridable at runtime (see capsFromEnv) precisely so a price change does not
- * need a code deploy to stay honest.
+ * One entry per model this app calls. There used to be one price for all of
+ * them, so the receipt re-read, on a model at twice the price, was booked at
+ * half of what it cost. check-ai-cost fails when a function names a model that
+ * is not here.
+ *
+ * VERIFY THESE against current pricing before trusting the ceiling.
  */
-export const INPUT_MICROS_PER_TOKEN = 1;
-export const OUTPUT_MICROS_PER_TOKEN = 5;
+export const PRICES: Record<string, readonly [input: number, output: number]> = {
+  'claude-haiku-4-5': [1, 5],
+  'claude-sonnet-5': [2, 10],
+};
+
+/** What nearly every call uses, and what a reservation assumes. */
+export const DEFAULT_MODEL = 'claude-haiku-4-5';
+
+/**
+ * A model id carries its date ("claude-haiku-4-5-20251001"), so it is matched by
+ * its beginning. One we do not know is charged as the dearest we do: guessing
+ * high makes the cap bite early and somebody looks, guessing low hides a bill.
+ */
+export function priceOf(model: string): readonly [input: number, output: number] {
+  const known = Object.keys(PRICES)
+    .filter((m) => model === m || model.startsWith(`${m}-`))
+    .sort((a, b) => b.length - a.length)[0];
+  return known ? PRICES[known] : Object.values(PRICES).reduce((a, b) => (b[1] > a[1] ? b : a));
+}
 
 /**
  * Rough token count for a string.
@@ -33,10 +53,15 @@ export function estimateTokens(text: string): number {
 }
 
 /** What a call actually cost, in micro-USD. Integer in, integer out. */
-export function costMicros(inputTokens: number, outputTokens: number): number {
+export function costMicros(
+  inputTokens: number,
+  outputTokens: number,
+  model: string = DEFAULT_MODEL,
+): number {
+  const [input, output] = priceOf(model);
   const inTok = Number.isFinite(inputTokens) && inputTokens > 0 ? Math.round(inputTokens) : 0;
   const outTok = Number.isFinite(outputTokens) && outputTokens > 0 ? Math.round(outputTokens) : 0;
-  return inTok * INPUT_MICROS_PER_TOKEN + outTok * OUTPUT_MICROS_PER_TOKEN;
+  return inTok * input + outTok * output;
 }
 
 /**
@@ -57,6 +82,8 @@ export interface Caps {
   callerMicros: number;
   /** Everyone's daily spend, together. The actual protection against a bill. */
   globalMicros: number;
+  /** Daily spend of everybody without an account, together. See capsFromEnv. */
+  guestMicros: number;
   /** Per-caller daily call count for this one function. Secondary guard. */
   fnCalls: number;
 }
@@ -64,10 +91,12 @@ export interface Caps {
 export interface Totals {
   callerMicros: number;
   globalMicros: number;
+  /** Left out for somebody signed in, whom that budget is not about. */
+  guestMicros?: number;
   fnCalls: number;
 }
 
-export type DenyReason = 'caller_budget' | 'global_budget' | 'caller_calls';
+export type DenyReason = 'caller_budget' | 'global_budget' | 'guest_budget' | 'caller_calls';
 
 export interface Verdict {
   allowed: boolean;
@@ -88,6 +117,7 @@ export interface Verdict {
  */
 export function verdict(totals: Totals, caps: Caps): Verdict {
   if (totals.globalMicros > caps.globalMicros) return { allowed: false, reason: 'global_budget' };
+  if ((totals.guestMicros ?? 0) > caps.guestMicros) return { allowed: false, reason: 'guest_budget' };
   if (totals.callerMicros > caps.callerMicros) return { allowed: false, reason: 'caller_budget' };
   if (totals.fnCalls > caps.fnCalls) return { allowed: false, reason: 'caller_calls' };
   return { allowed: true };
@@ -154,12 +184,24 @@ export const FN_CALL_CAPS: Record<string, number> = {
  * decision that changes with the user base, and finding out you set it too low
  * means the AI features are off for everyone until a deploy lands.
  *
- * The defaults: $0.25 per caller per day is roughly two hundred quick-adds —
- * far past any real person, low enough that one abuser cannot matter. $25/day
- * globally is the circuit breaker; raise it deliberately as the user base
- * grows, and treat tripping it as an incident rather than a routine event.
+ * The defaults. $1 a day for an account: a receipt scan really costs about four
+ * cents, so this is what the twenty scans allowed above come to. It was $0.25
+ * while re-reads were booked at a fraction of their price, and at the true price
+ * that would stop somebody after five receipts. $25 a day for everybody together
+ * is the circuit breaker; raise it deliberately as the user base grows, and
+ * treat tripping it as an incident rather than a routine event.
+ *
+ * Without an account there is only an internet address to go by, and the caller
+ * can put anything in the header it arrives in. So the $0.25 per address keeps
+ * honest guests out of each other's way, and the $2 for all guests together is
+ * the one that holds: a new made-up address for every request changes nothing
+ * about it. When it trips, people with an account do not notice.
  */
-export function capsFromEnv(fn: string, env: (key: string) => string | undefined): Caps {
+export function capsFromEnv(
+  fn: string,
+  env: (key: string) => string | undefined,
+  guest = false,
+): Caps {
   const num = (key: string, fallback: number): number => {
     const raw = env(key);
     if (!raw) return fallback;
@@ -169,8 +211,11 @@ export function capsFromEnv(fn: string, env: (key: string) => string | undefined
     return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
   };
   return {
-    callerMicros: num('AI_DAILY_CAP_MICROS_CALLER', 250_000),
+    callerMicros: guest
+      ? num('AI_DAILY_CAP_MICROS_GUEST', 250_000)
+      : num('AI_DAILY_CAP_MICROS_CALLER', 1_000_000),
     globalMicros: num('AI_DAILY_CAP_MICROS_GLOBAL', 25_000_000),
+    guestMicros: num('AI_DAILY_CAP_MICROS_ALL_GUESTS', 2_000_000),
     fnCalls: num('AI_DAILY_CAP_CALLS_CALLER', FN_CALL_CAPS[fn] ?? 100),
   };
 }

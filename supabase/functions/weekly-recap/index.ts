@@ -114,19 +114,19 @@ Deno.serve(async (req) => {
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 
-  const message = await anthropic.messages.create({
-    model: 'claude-haiku-4-5-20251001',
-    max_tokens: MAX_TOKENS,
-    system: `${SYSTEM_PROMPT}\n- Write the recap in ${languageName}. Output only ${languageName}.`,
-    messages: [
-      {
-        role: 'user',
-        content: `This week's shopping data as JSON:\n${serialized}\n\nWrite the recap in ${languageName}.`,
-      },
-    ],
-  });
-
-  await guard.settle(message.usage);
+  const message = await guard.charge(() =>
+    anthropic.messages.create({
+      model: 'claude-haiku-4-5-20251001',
+      max_tokens: MAX_TOKENS,
+      system: `${SYSTEM_PROMPT}\n- Write the recap in ${languageName}. Output only ${languageName}.`,
+      messages: [
+        {
+          role: 'user',
+          content: `This week's shopping data as JSON:\n${serialized}\n\nWrite the recap in ${languageName}.`,
+        },
+      ],
+    }),
+  );
 
   const recap = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
   if (!recap) return Response.json({ error: 'empty response' }, { status: 502 });
