@@ -24,7 +24,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
 import { EMOJI_ALLOWLIST, isAllowedEmoji } from '../_shared/emoji-allowlist.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
-import { clientIp, reserveBudget } from '../_shared/rate-limit.ts';
+import { callerBucket, reserveBudget } from '../_shared/rate-limit.ts';
 
 const CATEGORIES = [
   'fruit_veg', 'dairy_eggs', 'meat_fish', 'bakery', 'pantry',
@@ -98,6 +98,9 @@ tip is ONE short sentence on how to keep this item well at home, or null.
 - Storage only. Where it lives, what it likes, what shortens its life. "Keep
   spinach unwashed in the fridge with a dry paper towel." "Bananas brown faster
   next to apples." "Once opened, olive oil is happiest in a dark cupboard."
+- NEVER say how long something keeps, in days, weeks or months, and never that
+  something cooked, raw or chilled may stand at room temperature. Somebody will
+  rely on it.
 - NEVER say anything about nutrition or health. Not what it contains, not what
   it is good for, not vitamins, minerals, protein, calories, fibre, immunity,
   digestion or wellbeing. Those are regulated claims in Europe and this is a
@@ -210,7 +213,7 @@ Deno.serve(async (req) => {
   if (emoji) {
     const write = offerToLexicon(
       { term: name.trim(), emoji, category, generic, unit, carbon, group, tip },
-      `ip:${clientIp(req)}`,
+      callerBucket(req),
     );
     const runtime = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } })
       .EdgeRuntime;

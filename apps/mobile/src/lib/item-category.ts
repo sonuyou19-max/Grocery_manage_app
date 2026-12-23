@@ -78,6 +78,7 @@ const EMOJI_CATEGORY: Record<string, ItemCategory> = {
   '🧄': 'fruit_veg',
   '🥕': 'fruit_veg',
   '🥬': 'fruit_veg',
+  '🎃': 'fruit_veg',
   '🥦': 'fruit_veg',
   '🥒': 'fruit_veg',
   '🫑': 'fruit_veg',
@@ -189,6 +190,10 @@ const TERM_CATEGORY: Record<string, ItemCategory> = {
 
   // A potato once.
   crisps: 'pantry',
+  doritos: 'pantry',
+  kurkure: 'pantry',
+  'tortilla chips': 'pantry',
+  tortillachips: 'pantry',
   'potato chips': 'pantry',
   kartoffelchips: 'pantry',
 

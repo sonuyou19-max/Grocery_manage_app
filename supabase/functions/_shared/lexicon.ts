@@ -7,6 +7,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
+import { CONTENTS_CLAIM, EFFECT_CLAIM } from './claims.ts';
 import { isAllowedEmoji, isShareableTerm } from './emoji-allowlist.ts';
 import { fold } from './fold.ts';
 
@@ -38,11 +39,11 @@ function adminClient(): SupabaseClient {
  * Salted, non-reversible caller identifier.
  *
  * The point of the sightings ledger is to count *distinct* askers, which needs
- * a stable per-caller value — and the obvious stable value is the IP, which we
- * are not willing to store. HMAC with a secret that lives only in the function
- * environment gives the distinctness without the identifier: the digest cannot
- * be walked back to an IP without the salt, and the salt is never in the
- * database, the client, or this repository.
+ * a stable per-caller value — and the obvious stable value is the account, which
+ * has no business next to a list of what was asked about. HMAC with a secret
+ * that lives only in the function environment gives the distinctness without the
+ * identifier: the digest cannot be walked back to an account without the salt,
+ * and the salt is never in the database, the client, or this repository.
  */
 async function callerHash(caller: string, salt: string): Promise<string> {
   const key = await crypto.subtle.importKey(
@@ -90,30 +91,20 @@ export interface LexiconCandidate {
 }
 
 /**
- * Words that turn a storage tip into a regulated claim.
+ * How long something keeps, in any form.
  *
- * "High in iron" is a nutrition claim under EU Regulation 1924/2006: only
- * claims on the authorised list may be made at all, and each has a legal
- * threshold behind it. A shared table that publishes one to every customer is
- * making that claim on behalf of all of them, about an item somebody typed.
- *
- * Storage advice is not a health claim and is not regulated — it is the same
- * category of statement as the printing on the bag. So the rule is not "no
- * claims about food", it is: say how to keep it, and nothing about what it does
- * to you.
- *
- * Matched on word boundaries against the folded tip. Deliberately broad: a tip
- * refused for containing "healthy" costs a sentence, and one published for
- * lacking the exact phrase costs a compliance problem nobody will notice.
+ * "Raw chicken keeps for two weeks in the fridge" has the shape of good advice
+ * and could make somebody ill, and no list of words tells the right number from
+ * the wrong one. So a tip never gives one.
  */
-const CLAIM_WORDS = [
-  'vitamin', 'vitamins', 'mineral', 'minerals', 'protein', 'calcium', 'iron',
-  'omega', 'antioxidant', 'antioxidants', 'fibre', 'fiber', 'calorie',
-  'calories', 'nutrient', 'nutrients', 'nutritious', 'nutrition', 'healthy',
-  'health', 'immune', 'immunity', 'digestion', 'digestive', 'cholesterol',
-  'diabetes', 'cancer', 'heart', 'detox', 'superfood', 'metabolism',
-  'weight', 'slimming', 'cure', 'cures', 'heals', 'remedy', 'medicinal',
-];
+const DURATION =
+  /\b(hours?|days?|weeks?|months?|years?|overnight|stunden?|tage?n?|wochen?|monate?n?|jahre?|heures?|jours?|semaines?|mois|ans|ore|giorn[oi]|settiman[ae]|mes[ei]|horas?|dias?|semanas?|meses|uur|dagen|dag|weken|week|maanden|maand|jaar|godzin\w*|dni|dzien|tygodni\w*|tydzien|miesi\w*|rok|lat)\b/;
+
+/** Left standing warm. Right for bread, wrong for anything that spoils. */
+const WARM =
+  /room temp|counter|worktop|out of the fridge|unrefrigerated|zimmertemp|raumtemp|arbeitsplatte|ausserhalb des kuhl|temperature ambiante|plan de travail|hors du frigo|temperatura ambiente|encimera|fuera de la nevera|fuori dal frigo|kamertemp|aanrecht|buiten de koelkast|temperaturze pokojowej|poza lodowka/;
+const SPOILS =
+  /\b(raw|cooked|leftover|meat|chicken|poultry|fish|seafood|shrimp|prawn|minced?|rice|milk|cream|egg|roh|gekocht|fleisch|hahnchen|huhn|fisch|garnele|hackfleisch|reis|milch|sahne|ei\b|eier|cru|cuit|viande|poulet|poisson|crevette|riz|lait|creme|oeuf|crud|cott|carne|pollo|pesce|pescado|gamber|riso|latte|panna|uov|cocid|arroz|leche|nata|huevo|rauw|gekookt|vlees|kip\b|vis\b|garnalen|rijst|melk|room\b(?! temp)|ei\b|surow|gotowan|mieso|kurczak|ryb|krewet|ryz|mleko|smietan|jaj)/;
 
 /**
  * Is this sentence safe to publish to every customer?
@@ -143,7 +134,8 @@ export function isShareableTip(tip: string): boolean {
   if ((trimmed.match(/[.!?](\s|$)/g) ?? []).length > 1) return false;
 
   const folded = fold(trimmed);
-  return !CLAIM_WORDS.some((w) => new RegExp(`\\b${w}\\b`).test(folded));
+  if (CONTENTS_CLAIM.test(folded) || EFFECT_CLAIM.test(folded) || DURATION.test(folded)) return false;
+  return !(WARM.test(folded) && SPOILS.test(folded));
 }
 
 /**
@@ -157,6 +149,13 @@ export async function offerToLexicon(
   candidate: LexiconCandidate,
   caller: string,
 ): Promise<void> {
+  /*
+   * Only accounts are counted. It used to be the internet address, and one
+   * person asking at home, at work and on the bus was the three different
+   * people the threshold is waiting for.
+   */
+  if (!caller.startsWith('user:')) return;
+
   const salt = Deno.env.get('LEXICON_SALT');
   // No salt configured means no way to count distinct callers without storing
   // something identifying. Fail closed: skip sharing entirely rather than fall

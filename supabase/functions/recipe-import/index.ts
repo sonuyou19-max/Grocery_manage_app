@@ -511,21 +511,36 @@ const VULGAR: Record<string, number> = {
 };
 
 /**
+ * One mark for the point, and none for the thousands.
+ *
+ * "1.000 g" and "1,000 ml" are a thousand in both notations: nobody weighs
+ * flour to a thousandth of a gram. "1.500 kg" is one and a half, for the same
+ * reason the other way round, so only the small units are read that way.
+ */
+const SMALL_UNIT = /^(g|gr|gms?|grams?|grammes?|ml|millilit(er|re)s?)$/i;
+function plainNumber(text: string, measure: string): string {
+  const grouped = SMALL_UNIT.test(measure.replace(/\./g, '').trim())
+    ? text.replace(/\b([1-9]\d{0,2})[.,](\d{3})\b(?![.,]\d)/g, '$1$2')
+    : text;
+  return grouped.replace(/,/g, '.');
+}
+
+/**
  * "2", "1.5", "1/2", "1 1/2", "2-3", "8-9", "½" -> a number, or null.
  *
  * A range resolves to its TOP. "Boil 8-9 eggs" means buy nine; rounding a
  * shopping quantity down is the one direction that sends someone back to the
  * shop.
  */
-export function parseAmount(raw: string): number | null {
-  const text = String(raw ?? '').trim().replace(/,/g, '.');
+export function parseAmount(raw: string, measure = ''): number | null {
+  const text = plainNumber(String(raw ?? '').trim(), measure);
   if (!text) return null;
 
   // Ranges first, so "2-3" is not read as a subtraction or as just "2".
   const range = text.match(/^(.+?)\s*[-–—]\s*(.+)$/);
   if (range) {
-    const hi = parseAmount(range[2]);
-    const lo = parseAmount(range[1]);
+    const hi = parseAmount(range[2], measure);
+    const lo = parseAmount(range[1], measure);
     if (hi != null) return hi;
     if (lo != null) return lo;
     return null;
@@ -605,12 +620,34 @@ const MASS_G: Record<string, number> = {
   lb: 454, lbs: 454, pound: 454, pounds: 454,
 };
 
+/** What a thing is sold in. Also what "3 cans (400 g each)" counts. */
+const CONTAINERS = [
+  'can', 'cans', 'tin', 'tins', 'jar', 'jars', 'pack', 'packs', 'packet', 'packets', 'bottle', 'bottles',
+  'dose', 'dosen', 'glas', 'gläser', 'packung', 'packungen', 'päckchen', 'pck', 'flasche', 'flaschen', 'becher',
+  'boîte', 'boîtes', 'boite', 'boites', 'bocal', 'bocaux', 'paquet', 'paquets', 'sachet', 'sachets', 'bouteille',
+  'blik', 'blikken', 'blikje', 'blikjes', 'pot', 'potten', 'pak', 'pakken', 'zakje', 'zakjes', 'fles', 'flessen',
+  'scatola', 'scatole', 'barattolo', 'barattoli', 'lattina', 'lattine', 'bustina', 'bustine', 'confezione',
+  'confezioni', 'bottiglia', 'lata', 'latas', 'bote', 'botes', 'tarro', 'tarros', 'paquete', 'paquetes', 'sobre',
+  'sobres', 'botella', 'puszka', 'puszki', 'puszek', 'słoik', 'słoiki', 'opakowanie', 'opakowania', 'butelka',
+];
+
 /** Measures that are really "how many of the thing". */
 const COUNTED = new Set([
   '', 'pcs', 'pc', 'piece', 'pieces', 'clove', 'cloves', 'sprig', 'sprigs',
   'stick', 'sticks', 'bunch', 'bunches', 'stalk', 'stalks', 'leaf', 'leaves',
   'medium', 'large', 'small', 'whole', 'x',
+  // German, French, Italian, Spanish, Dutch, Polish: pieces, cloves, bunches, stalks.
+  'stück', 'stk', 'zehe', 'zehen', 'bund', 'stange', 'stangen', 'zweig', 'zweige', 'blatt', 'blätter',
+  'gousse', 'gousses', 'botte', 'bottes', 'branche', 'branches', 'brin', 'brins', 'feuille', 'feuilles', 'pièce', 'pièces',
+  'spicchio', 'spicchi', 'mazzo', 'mazzi', 'mazzetto', 'foglia', 'foglie', 'rametto', 'rametti', 'pezzo', 'pezzi',
+  'diente', 'dientes', 'manojo', 'manojos', 'hoja', 'hojas', 'rama', 'ramas', 'pieza', 'piezas',
+  'teen', 'tenen', 'teentje', 'teentjes', 'bos', 'bosje', 'takje', 'takjes', 'stengel', 'stengels', 'blaadjes', 'stuk', 'stuks',
+  'ząbek', 'ząbki', 'ząbków', 'pęczek', 'pęczki', 'gałązka', 'gałązki', 'liść', 'liście', 'sztuka', 'sztuki', 'szt',
+  ...CONTAINERS,
 ]);
+
+/** Twelve of them, in seven languages. */
+const DOZEN = new Set(['dozen', 'dutzend', 'douzaine', 'dozzina', 'docena', 'dozijn', 'tuzin']);
 
 /**
  * Below this, a gram or millilitre figure is not shopping information.
@@ -662,6 +699,8 @@ export function convertAmount(
     return ml < MIN_USEFUL ? { quantity: null, unit: null } : { quantity: round(ml), unit: 'ml' };
   }
 
+  if (DOZEN.has(m)) return { quantity: Math.round((amount ?? 1) * 12), unit: 'pcs' };
+
   if (COUNTED.has(m)) {
     if (amount == null) return { quantity: null, unit: null };
     // Half a bay leaf is not a thing to buy; round up to something countable.
@@ -676,30 +715,76 @@ export function convertAmount(
 const round = (n: number): number => Math.round(n * 100) / 100;
 
 /**
+ * "200 g butter (or 150 g margarine)" is 200 g of butter. Everything from the
+ * word for "or" on is about something else.
+ */
+const ALTERNATIVE = /[\s(](?:or|oder|ou|oppure|of|lub|albo|o)\s.*$/iu;
+
+/** "2 x", "2 Dosen à", "2 boîtes de": what follows is the size of ONE. */
+const TIMES = new RegExp(
+  `(\\d+)\\s*(?:[x×*]|(?:${CONTAINERS.join('|')})\\s*(?:à|a|de|di|da|van|po|je|of))\\s*$`,
+  'iu',
+);
+const LEADING_CONTAINERS = new RegExp(`^\\s*(\\d+)\\s*(?:${CONTAINERS.join('|')})(?![\\p{L}])`, 'iu');
+const EACH = /^\s*(?:each|apiece|per\s|je\b|jeweils|pro\s|chacune?|ciascun[oa]|cada|elk|per stuk|każd)/iu;
+
+/**
  * A metric amount written plainly in the line — "(around 10 gms)", "(150
  * gms)", "120-130 ml".
  *
  * When the source has already done the conversion, use it: that is the one
  * number in the line nobody had to derive. This is why onions and curd came
  * through correct while the spices did not.
+ *
+ * "2 × 400 g" and "3 cans (400 g each)" state the size of one and how many, and
+ * the answer is all of them.
  */
 export function metricInLine(source: string): { quantity: number | null; unit: Unit | null } | null {
-  const re = /(\d[\d.,]*)\s*(?:[-–—]\s*(\d[\d.,]*)\s*)?(gms?|grams?|grammes?|gr|g|kgs?|kilograms?|ml|cl|dl|litres?|liters?|l)\b/gi;
-  let last: RegExpExecArray | null = null;
-  for (let m = re.exec(source); m; m = re.exec(source)) last = m;
-  if (!last) return null;
-  const amount = parseAmount(last[2] ?? last[1]);
-  if (amount == null) return null;
+  const find = (text: string) => {
+    const re = /(\d[\d.,]*)\s*(?:[-–—]\s*(\d[\d.,]*)\s*)?(gms?|grams?|grammes?|gr|g|kgs?|kilograms?|ml|cl|dl|litres?|liters?|l)(?![\p{L}])/giu;
+    let last: RegExpExecArray | null = null;
+    for (let m = re.exec(text); m; m = re.exec(text)) last = m;
+    return last;
+  };
+  const found = find(source.replace(ALTERNATIVE, '')) ?? find(source);
+  if (!found) return null;
+  const one = parseAmount(found[2] ?? found[1], found[3]);
+  if (one == null) return null;
+
+  const before = source.slice(0, found.index);
+  const after = source.slice(found.index + found[0].length);
+  const times =
+    TIMES.exec(before)?.[1] ?? (EACH.test(after) ? LEADING_CONTAINERS.exec(source)?.[1] : undefined);
   // `liquid` so a stated ml stays ml; a stated gram hits the mass branch first.
-  return convertAmount(amount, last[3], 'liquid');
+  return convertAmount(one * Math.max(1, Number(times ?? 1)), found[3], 'liquid');
 }
 
-/** Pull the outermost JSON object out of a possibly-noisy model response. */
-function extractJson(raw: string): string {
-  const cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  return start !== -1 && end !== -1 ? cleaned.slice(start, end + 1) : cleaned;
+/**
+ * What the model answered, one ingredient at a time.
+ *
+ * Read whole, a long recipe whose answer was cut off came back as "there is no
+ * recipe here". Ingredients are flat objects, so each complete one can be taken
+ * on its own, whatever happened to the last.
+ */
+function readAnswer(raw: string): { name: string | null; servings: number | null; items: unknown[] } {
+  const items: unknown[] = [];
+  for (const [text] of raw.matchAll(/\{[^{}]*\}/g)) {
+    try {
+      items.push(JSON.parse(text));
+    } catch {
+      // Not an ingredient; the ones around it may be.
+    }
+  }
+  const head = raw.split(/"items"\s*:/)[0];
+  const name = /"name"\s*:\s*("(?:[^"\\]|\\.)*")/.exec(head)?.[1];
+  const servings = Number(/"servings"\s*:\s*(\d+)/.exec(raw)?.[1]);
+  let title: string | null = null;
+  try {
+    title = name ? (JSON.parse(name) as string).trim() : null;
+  } catch {
+    title = null;
+  }
+  return { name: title, servings: Number.isFinite(servings) ? servings : null, items };
 }
 
 interface OutItem {
@@ -740,6 +825,10 @@ function sanitizeItems(raw: unknown, haystack = ''): OutItem[] {
     if (sourceIsReal && !groundedIn(name, source)) {
       name = nameFromSource(source);
     }
+    // Neither the line nor the ingredient is anywhere on the page: invented.
+    if (!sourceIsReal && hay !== '' && !groundedIn(name, hay)) continue;
+    // A bracket whose other half was deleted.
+    if (!name.includes('(')) name = name.replace(/\)+$/, '').trim() || name;
 
     /*
      * The quantity, computed here rather than trusted from the model.
@@ -752,7 +841,7 @@ function sanitizeItems(raw: unknown, haystack = ''): OutItem[] {
      */
     const stated = sourceIsReal ? metricInLine(source) : null;
     const { quantity, unit } = stated ?? convertAmount(
-      parseAmount(String(e.amount ?? '')),
+      parseAmount(String(e.amount ?? ''), String(e.measure ?? '')),
       String(e.measure ?? ''),
       String(e.form ?? ''),
     );
@@ -835,37 +924,38 @@ Deno.serve(async (req) => {
     return Response.json({ error: 'no_recipe' }, { status: 422 });
   }
 
-  const MAX_TOKENS = 1400;
+  // Forty ingredients at about 65 tokens. At 1400 the answer to a long recipe
+  // was cut off near the twentieth.
+  const MAX_TOKENS = 3000;
   const guard = await reserveBudget(req, 'recipe-import', SYSTEM_PROMPT + payload, MAX_TOKENS);
   if (guard.denied) return guard.denied;
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
-  const message = await guard.charge(() =>
-    anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: MAX_TOKENS,
-      system: SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: payload }],
-    }),
-  );
+  let message: Anthropic.Message;
+  try {
+    message = await guard.charge(() =>
+      anthropic.messages.create({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: MAX_TOKENS,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: 'user', content: payload }],
+      }),
+    );
+  } catch {
+    // Overloaded or down. The app says "try again later" to this one.
+    return Response.json({ error: 'busy' }, { status: 503 });
+  }
 
   const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
-  let name = scraped?.name ?? '';
-  let servings = scraped?.servings ?? null;
-  let items: OutItem[] = [];
-  try {
-    const parsed = JSON.parse(extractJson(raw)) as Record<string, unknown>;
-    if (typeof parsed.name === 'string' && parsed.name.trim()) name = parsed.name.trim();
-    const s = Number(parsed.servings);
-    // The page's own yield wins over the model's reading of it.
-    if (servings == null && Number.isFinite(s)) servings = clampServings(s);
-    // Everything the model was shown, so an item's `source` can be checked
-    // against it. Scraped ingredient lines and free text alike live in
-    // `payload`, which is exactly what was sent.
-    items = sanitizeItems(parsed.items, payload);
-  } catch {
-    // fall through to the empty check below
-  }
+  const answer = readAnswer(raw);
+  const name = answer.name || scraped?.name || '';
+  // The page's own yield wins over the model's reading of it.
+  const servings =
+    scraped?.servings ?? (answer.servings != null ? clampServings(answer.servings) : null);
+  // Everything the model was shown, so an item's `source` can be checked
+  // against it. Scraped ingredient lines and free text alike live in `payload`,
+  // which is exactly what was sent, quotes escaped and all.
+  const items = sanitizeItems(answer.items, payload.replace(/\\(["\\])/g, '$1').replace(/\\[nrt]/g, ' '));
 
   if (items.length === 0) return Response.json({ error: 'no_recipe' }, { status: 422 });
 

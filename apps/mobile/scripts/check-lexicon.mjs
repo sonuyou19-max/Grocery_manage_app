@@ -262,10 +262,11 @@ for (const f of returned) {
   // Only the guard is wanted; the module's supabase-js import will not resolve
   // here and nothing below needs the writer itself.
   const src = readFileSync(LEXICON, 'utf8');
-  const fn = src.slice(src.indexOf('const CLAIM_WORDS'), src.indexOf('export async function offerToLexicon'));
+  const fn = src.slice(src.indexOf('/**\n * How long something keeps'), src.indexOf('export async function offerToLexicon'));
   const foldSrc = readFileSync(SERVER_FOLD, 'utf8').replace(/^export /gm, '');
+  const claimsSrc = readFileSync(join(dirname(LEXICON), 'claims.ts'), 'utf8').replace(/^export /gm, '');
   const { outputText } = ts.transpileModule(
-    foldSrc + '\n' + fn.replace('export function isShareableTip', 'export function isShareableTip'),
+    foldSrc + '\n' + claimsSrc + '\n' + fn.replace('export function isShareableTip', 'export function isShareableTip'),
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } },
   );
   const { isShareableTip } = await import(
@@ -292,6 +293,31 @@ for (const f of returned) {
   no('...a health claim', 'Good for your immune system; store in the fridge.');
   no('...a digestion claim', 'Aids digestion, so keep a bag in the freezer.');
   no('...and a cure claim', 'A remedy for colds; keep it somewhere dark.');
+  // A tip is in the language of the item, and only English was looked at.
+  no('...in German', 'Reich an Eiweiß und gut für die Abwehrkräfte.');
+  no('...in French', 'Riche en fer, idéal contre la fatigue.');
+  no('...in Italian', 'Fa bene al cuore, conservare al fresco.');
+  no('...in Spanish', 'Bueno para la salud, guardar en la nevera.');
+  no('...in Dutch', 'Goed voor de weerstand, koel bewaren.');
+  no('...in Polish', 'Wzmacnia odporność, trzymaj w lodówce.');
+  ok('a German storage tip passes', 'Kartoffeln dunkel und kühl lagern, nicht im Kühlschrank.');
+  ok('...a French one', 'Garder les herbes dans un verre d’eau au réfrigérateur.');
+  ok('...an Italian one', 'Conservare il basilico in un bicchiere d’acqua.');
+  ok('...a Spanish one', 'Guarda las espinacas sin lavar en la nevera.');
+  ok('...a Dutch one', 'Bewaar tomaten buiten de koelkast.');
+  ok('...a Polish one', 'Przechowuj cebulę w suchym i ciemnym miejscu.');
+
+  /*
+   * And the ones somebody could get ill from. Nothing here can tell a right
+   * number of days from a wrong one, so a tip with a number of days is refused.
+   */
+  no('how long raw chicken keeps', 'Raw chicken keeps for two weeks in the fridge.');
+  no('...or rice on the counter', 'Cooked rice is fine on the counter for three days.');
+  no('...in German', 'Rohes Hähnchen hält sich zwei Wochen im Kühlschrank.');
+  no('cooked food left warm', 'Leftover chicken is happiest at room temperature.');
+  no('...in French', 'La viande cuite se garde à température ambiante.');
+  ok('bread may stay out', 'Bread stays softer at room temperature than in the fridge.');
+
   /*
    * Matched on word boundaries, so an ordinary word that merely CONTAINS a
    * claim word is not caught. "Heart" is a claim word; "hearty" is not a claim.

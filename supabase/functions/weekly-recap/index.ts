@@ -9,6 +9,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
 import { reserveBudget } from '../_shared/rate-limit.ts';
+import { checkRecap } from '../_shared/recap-check.ts';
 
 const SYSTEM_PROMPT = `You write a short weekly grocery recap for a household grocery app.
 Voice: warm, casual, second person, like a friendly check-in text — never corporate.
@@ -114,22 +115,47 @@ Deno.serve(async (req) => {
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
 
-  const message = await guard.charge(() =>
-    anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: MAX_TOKENS,
-      system: `${SYSTEM_PROMPT}\n- Write the recap in ${languageName}. Output only ${languageName}.`,
-      messages: [
-        {
-          role: 'user',
-          content: `This week's shopping data as JSON:\n${serialized}\n\nWrite the recap in ${languageName}.`,
-        },
-      ],
-    }),
-  );
+  const question: Anthropic.MessageParam = {
+    role: 'user',
+    content: `This week's shopping data as JSON:\n${serialized}\n\nWrite the recap in ${languageName}.`,
+  };
+  const ask = async (messages: Anthropic.MessageParam[]) => {
+    const message = await guard.charge(() =>
+      anthropic.messages.create({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: MAX_TOKENS,
+        system: `${SYSTEM_PROMPT}\n- Write the recap in ${languageName}. Output only ${languageName}.`,
+        messages,
+      }),
+    );
+    return message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
+  };
 
-  const recap = message.content[0]?.type === 'text' ? message.content[0].text.trim() : '';
-  if (!recap) return Response.json({ error: 'empty response' }, { status: 502 });
+  let first: string;
+  try {
+    first = await ask([question]);
+  } catch {
+    return Response.json({ error: 'busy' }, { status: 503 });
+  }
+  if (!first) return Response.json({ error: 'empty response' }, { status: 502 });
+
+  /*
+   * Checked, and asked for once more when it is not right: this text is read by
+   * a whole household for a week. If the second try is no better, what is wrong
+   * is cut out rather than shown.
+   */
+  let verdict = checkRecap(first, data);
+  if (verdict.problems.length > 0) {
+    const second = await ask([
+      question,
+      { role: 'assistant', content: first },
+      { role: 'user', content: `${verdict.problems.join('\n')}\n\nWrite it again, only the recap.` },
+    ]).catch(() => '');
+    const retry = second ? checkRecap(second, data) : null;
+    if (retry?.repaired && retry.problems.length <= verdict.problems.length) verdict = retry;
+  }
+  const recap = verdict.repaired;
+  if (!recap) return Response.json({ error: 'no usable recap' }, { status: 502 });
 
   return Response.json({ recap });
 });

@@ -110,8 +110,17 @@ assert('multicast 224.0.0.1 is blocked', isBlockedHost('224.0.0.1'));
 assert('a bare hostname is blocked', isBlockedHost('supabase-db'));
 assert('.internal is blocked', isBlockedHost('metadata.google.internal'));
 
+// Other ways of writing the same places.
+for (const host of ['localhost.', 'metadata.google.internal.', '100.100.100.200', '127.0.0.1.nip.io', '192.0.0.192']) {
+  assert(`"${host}" is blocked`, isBlockedHost(host));
+}
+// "Starts with fc" is about addresses. These are names, and were refused.
+for (const host of ['fcp-food.co.uk', 'fdc.nal.usda.gov', 'fe80s-diner.com']) {
+  assert(`"${host}" is a website`, !isBlockedHost(host));
+}
+
 // IPv6 loopback, link-local and unique-local.
-for (const host of ['::1', 'fe80::1', 'fd00::1', 'fc00::1']) {
+for (const host of ['::1', '::', 'fe80::1', 'fe90::1', 'fd00::1', 'fc00::1', '::ffff:7f00:1', '::ffff:a9fe:a9fe']) {
   assert(`IPv6 "${host}" is blocked`, isBlockedHost(host));
 }
 // Deno hands bracketed IPv6 through URL.hostname without brackets, but a caller
@@ -437,13 +446,49 @@ check('...to millilitres', fromModel[0].unit, 'ml');
 check('a bare count becomes pcs', `${fromModel[1].quantity} ${fromModel[1].unit}`, '1 pcs');
 check('a stated gram amount survives', `${fromModel[2].quantity} ${fromModel[2].unit}`, '200 g');
 
-// An invented source line cannot be trusted to repair from, so the model's own
-// name stands rather than being replaced by something worse.
+// A line that was never on the page, about something the page never mentions,
+// is an ingredient the model made up. It used to reach the shopping list.
 const invented = __test.sanitizeItems(
   [{ source: 'a line that was never on the page', name: 'Saffron', amount: '', measure: '', form: 'dry' }],
   payload,
 );
-check('an ungrounded source line leaves the name alone', invented[0].name, 'Saffron');
+check('an invented ingredient is dropped', invented.length, 0);
+check(
+  '...but a real one copied carelessly stays',
+  __test.sanitizeItems(
+    [{ source: '200 grammes farine', name: 'farine', amount: '', measure: '', form: 'dry' }],
+    payload,
+  )[0]?.name,
+  'farine',
+);
+
+// What the line says, in the notations people write it in.
+for (const [line, want] of [
+  ['2 x 400 g tins of tomatoes', '800 g'],
+  ['2 × 400 g', '800 g'],
+  ['3 cans (400 g each) chickpeas', '1.2 kg'],
+  ['2 Dosen à 400 g Tomaten', '800 g'],
+  ['2 boîtes de 400 g de tomates', '800 g'],
+  ['2 medium onions (150 gms)', '150 g'],
+  ['1.000 g Mehl', '1 kg'],
+  ['1,000 ml stock', '1 L'],
+  ['1.500 kg beef', '1.5 kg'],
+  ['1,5 kg Kartoffeln', '1.5 kg'],
+  ['200 g butter (or 150 g margarine)', '200 g'],
+  ['200 g Butter oder 150 g Margarine', '200 g'],
+  ['1 cup or 240 ml milk', '240 ml'],
+  ['120-130 ml water', '130 ml'],
+]) {
+  const m = __test.metricInLine(line);
+  check(`"${line}" is ${want}`, m && `${m.quantity} ${m.unit}`, want);
+}
+const counted = (amount, measure) => {
+  const { quantity, unit } = __test.convertAmount(__test.parseAmount(amount, measure), measure, 'dry');
+  return `${quantity} ${unit}`;
+};
+check('a dozen is twelve', counted('1', 'dozen'), '12 pcs');
+check('...in German too', counted('2', 'Dutzend'), '24 pcs');
+check('cloves count in every language', ['Zehen', 'gousses', 'spicchi', 'dientes', 'tenen', 'ząbki'].map((m) => counted('3', m)), Array(6).fill('3 pcs'));
 
 // --- and the prompt still carries the rule it all rests on ----------------
 

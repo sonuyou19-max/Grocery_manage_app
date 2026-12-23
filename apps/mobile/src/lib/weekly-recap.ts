@@ -165,16 +165,20 @@ export async function setCachedRecap(
 
 // --- Shared (household) recap: one row per household, seen by every member ---
 
-/** This household's stored recap, or null (also null before the table exists). */
+/**
+ * This household's stored recap, null when there is none, and `unknown` when the
+ * server could not be asked — which is not a reason to write a new one.
+ */
 export async function getSharedRecap(
   householdId: string,
-): Promise<{ week: string; text: string; language: string } | null> {
+): Promise<{ week: string; text: string; language: string } | null | 'unknown'> {
   const { data, error } = await supabase
     .from('household_recaps')
     .select('week, text, language')
     .eq('household_id', householdId)
     .maybeSingle();
-  if (error || !data) return null;
+  if (error) return 'unknown';
+  if (!data) return null;
   return {
     week: data.week as string,
     text: data.text as string,

@@ -443,5 +443,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconZone: { height: BUBBLE_H, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 12, fontWeight: '600', marginTop: 3 },
+  // A little past its own quarter of the bar on both sides: "Einstellungen" and
+  // "Garde-manger" need it, and no neighbour is long enough to be touched.
+  label: { fontSize: 12, fontWeight: '600', marginTop: 3, marginHorizontal: -6 },
 });

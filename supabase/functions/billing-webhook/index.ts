@@ -21,52 +21,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-/**
- * Events that mean "this person has access until X".
- *
- * Deliberately a list of what grants, not a list of what revokes. Anything
- * unrecognised — a new event type RevenueCat adds next year, a test ping —
- * falls through and changes nothing, which is the safe direction: an unknown
- * event that quietly extended access would be a free subscription forever.
- *
- * CANCELLATION is on the list on purpose, and it surprises people. Cancelling
- * means "do not renew"; it does not mean "refund the rest of the month". The
- * user has paid through `expiration_at_ms` and keeps Plus until then, exactly
- * as the Terms say. The lapse happens on its own when that timestamp passes,
- * with no event required — which is the whole reason the schema stores an
- * expiry rather than a status.
- */
-const GRANTING = new Set([
-  'INITIAL_PURCHASE',
-  'RENEWAL',
-  'PRODUCT_CHANGE',
-  'UNCANCELLATION',
-  'CANCELLATION',
-  // Play's grace period after a failed payment. Access continues while Google
-  // retries the card — locking someone out mid-retry punishes them for their
-  // bank's timing, and Play will send EXPIRATION if it truly fails.
-  'BILLING_ISSUE',
-  'SUBSCRIPTION_EXTENDED',
-]);
-
-/**
- * Events that end access immediately, whatever the expiry says.
- *
- * A refund is not a lapse: the money has gone back, so the access goes with it
- * rather than running out the period that was paid for and then reversed.
- */
-const REVOKING = new Set(['CANCELLATION_REFUND', 'REFUND', 'EXPIRATION', 'TRANSFER']);
-
-interface RevenueCatEvent {
-  type?: string;
-  app_user_id?: string;
-  original_app_user_id?: string;
-  expiration_at_ms?: number | null;
-  store?: string;
-  id?: string;
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { decide, type RevenueCatEvent } from '../_shared/billing-event.ts';
 
 /**
  * Constant-time string compare.
@@ -97,23 +52,10 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => null);
   const event = (body?.event ?? {}) as RevenueCatEvent;
-  const type = event.type ?? '';
-
-  // The app user id IS the Supabase user id — set at Purchases.configure/logIn
-  // (see lib/billing.ts), so there is no mapping table to be missing a row.
-  // original_app_user_id is the fallback for an alias created before sign-in.
-  const rawUser = event.app_user_id ?? event.original_app_user_id ?? '';
-  if (!UUID.test(rawUser)) {
-    // Anonymous RevenueCat ids ($RCAnonymousID:…) reach here when a purchase
-    // somehow happened before the account was identified. There is nobody to
-    // credit, and 200 stops RevenueCat retrying a message that can never
-    // succeed. Retrying it forever would bury the real failures.
-    return Response.json({ ok: true, skipped: 'not a korb user id' });
-  }
-
-  const granting = GRANTING.has(type);
-  const revoking = REVOKING.has(type);
-  if (!granting && !revoking) return Response.json({ ok: true, skipped: type });
+  const decision = decide(event);
+  // 200, so RevenueCat stops retrying a message that can never succeed.
+  // Retrying it for days would bury the real failures.
+  if (decision.kind === 'skip') return Response.json({ ok: true, skipped: decision.why });
 
   // Service role: this is the writer the RLS policies were written to exclude
   // everyone else from. It never leaves the function.
@@ -123,32 +65,35 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
-  // Revocation writes a past timestamp rather than deleting the row. Same
-  // outcome for is_entitled(), but the history of what happened survives —
-  // which is what you need when somebody writes in asking why their access
-  // stopped.
-  const periodEnd = revoking
-    ? new Date().toISOString()
-    : new Date(event.expiration_at_ms ?? Date.now()).toISOString();
+  // Both compare the time of the event with the last one applied, in one
+  // statement (migration 0050): two events can arrive in the same instant.
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const { data: applied, error } =
+    decision.kind === 'move'
+      ? await admin.rpc('move_subscription', {
+          p_from: decision.from,
+          p_to: decision.to,
+          p_event_id: event.id ?? null,
+          p_at: iso(decision.at),
+        })
+      : await admin.rpc('apply_subscription_event', {
+          p_user: decision.user,
+          p_until: iso(decision.until),
+          p_store: decision.store,
+          p_event_id: event.id ?? null,
+          p_at: iso(decision.at),
+          p_extend_only: decision.extendOnly,
+        });
 
-  const { error } = await admin.from('subscriptions').upsert(
-    {
-      user_id: rawUser,
-      current_period_end: periodEnd,
-      store: event.store === 'APP_STORE' ? 'app_store' : 'play',
-      external_id: event.id ?? null,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' },
-  );
-
+  // The account was deleted. There is nobody left to credit.
+  if (error?.code === '23503') return Response.json({ ok: true, skipped: 'no such user' });
   if (error) {
     // 500 so RevenueCat retries. A dropped RENEWAL would silently expire a
     // paying customer at the end of their period, and they would have no way
     // to tell that anything had gone wrong except losing access.
-    console.error('subscriptions upsert failed', error.message);
+    console.error('subscription event failed', error.message);
     return new Response('Write failed', { status: 500 });
   }
 
-  return Response.json({ ok: true, type, until: periodEnd });
+  return Response.json({ ok: true, applied });
 });

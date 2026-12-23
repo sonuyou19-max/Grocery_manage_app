@@ -52,31 +52,40 @@ const MAX_REDIRECTS = 3;
 const MAX_BYTES = 2_000_000;
 const FETCH_TIMEOUT_MS = 8000;
 
+/** The parts of an IPv4 address that are not the public internet. */
+function isPrivateV4([a, b, c]: number[]): boolean {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true; // carrier NAT; some clouds' metadata
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && (b === 168 || (b === 0 && c === 0))) return true;
+  // 169.254.0.0/16 — cloud metadata lives at 169.254.169.254.
+  if (a === 169 && b === 254) return true;
+  if (a === 198 && (b === 18 || b === 19)) return true;
+  return a >= 224; // multicast and reserved
+}
+
 /** Hostnames and IP literals that must never be fetched. */
 export function isBlockedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  // `localhost.` is localhost: a dot at the end only says the name is complete.
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
 
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal')) return true;
+  /*
+   * IPv6. Only an address holds a colon, so this is where the prefix rules
+   * belong: applied to names, "starts with fc or fd" refused every recipe site
+   * called fc-something. A recipe is never at a bare IPv6 address, so what is
+   * let through is the public range and nothing else — which also stops an IPv4
+   * address written as `::ffff:127.0.0.1`.
+   */
+  if (host.includes(':')) return !/^[23][0-9a-f]{3}:/.test(host);
+
   // Anything without a dot is a bare name on the local network.
-  if (!host.includes('.') && !host.includes(':')) return true;
-
-  // IPv6 loopback / link-local / unique-local.
-  if (host === '::1' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
-    return true;
-  }
+  if (!host.includes('.')) return true;
+  if (/\.(localhost|internal|local|lan|home|arpa)$/.test(host)) return true;
+  // Names whose whole purpose is to point at the address inside them.
+  if (/\.(nip|sslip|xip)\.io$/.test(host)) return true;
 
   const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    // 169.254.0.0/16 — cloud metadata lives at 169.254.169.254.
-    if (a === 169 && b === 254) return true;
-    if (a >= 224) return true; // multicast and reserved
-  }
-
-  return false;
+  return v4 != null && isPrivateV4(v4.slice(1).map(Number));
 }
 
 /** Fetch a page, following redirects by hand so each hop can be re-checked. */

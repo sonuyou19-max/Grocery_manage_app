@@ -127,6 +127,16 @@ const ITEM_EMOJI: Record<string, string> = {
   basil: '🌿', basilikum: '🌿', basilic: '🌿', basilicum: '🌿', albahaca: '🌿',
   basilico: '🌿', bazylia: '🌿', herbs: '🌿', krauter: '🌿', herbes: '🌿', kruiden: '🌿',
   olive: '🫒', olives: '🫒', oliven: '🫒', aceitunas: '🫒', oliwki: '🫒',
+  // Known here because the AI, made to pick the closest picture from a list,
+  // called ginger garlic, okra an aubergine, and peas and pumpkin corn.
+  ginger: '🌿', ingwer: '🌿', gingembre: '🌿', gember: '🌿', jengibre: '🌿', zenzero: '🌿', imbir: '🌿', adrak: '🌿',
+  okra: '🥬', okras: '🥬', bhindi: '🥬', gombo: '🥬',
+  peas: '🥬', pea: '🥬', erbsen: '🥬', 'petits pois': '🥬', erwten: '🥬', guisantes: '🥬', piselli: '🥬', groszek: '🥬',
+  pumpkin: '🎃', pumpkins: '🎃', kurbis: '🎃', potiron: '🎃', citrouille: '🎃', pompoen: '🎃', calabaza: '🎃', zucca: '🎃', dynia: '🎃',
+  'pumpkin seeds': '🌰', 'pumpkin seed': '🌰', 'semillas de calabaza': '🌰', 'pipas de calabaza': '🌰',
+  'semi di zucca': '🌰', 'pestki dyni': '🌰',
+  'ginger ale': '🥤', 'ginger beer': '🥤',
+  'chick peas': '🫘', 'chick pea': '🫘', 'split peas': '🫘',
 
   // --- meat & fish ---------------------------------------------------------
   chicken: '🍗', hahnchen: '🍗', huhn: '🍗', poulet: '🍗', kip: '🍗', pollo: '🍗', kurczak: '🍗',
@@ -307,6 +317,7 @@ const ITEM_EMOJI: Record<string, string> = {
   'te helado': '🥤', 'te freddo': '🥤',
   'ice cream': '🍨',
   crisps: '🥔', 'potato chips': '🥔', kartoffelchips: '🥔',
+  doritos: '🍟', kurkure: '🍟', 'tortilla chips': '🍟', tortillachips: '🍟',
   // The spice, not the vegetable.
   'black pepper': '🧂', 'white pepper': '🧂', 'ground pepper': '🧂', pfeffer: '🧂',
   poivre: '🧂', peper: '🧂', pimienta: '🧂', pepe: '🧂', pieprz: '🧂',

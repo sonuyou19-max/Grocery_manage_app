@@ -23,6 +23,7 @@ import {
   weekKey,
   type RecapPayload,
 } from '@/lib/weekly-recap';
+import { useAuth } from '@/store/auth';
 import { useGroceries } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
 import { useLocale } from '@/store/locale';
@@ -45,7 +46,8 @@ export function WeeklyRecapCard() {
   const appActive = useAppActive();
   const { lists } = useGroceries();
   const { stats, purchases } = usePantryIntel();
-  const { household, members } = useHousehold();
+  const { household, members, needsHousehold } = useHousehold();
+  const { user } = useAuth();
 
   const scope = household?.id ?? 'local';
 
@@ -160,24 +162,28 @@ export function WeeklyRecapCard() {
       setPhase('empty');
       return;
     }
+    // Signed in, but the household has not arrived yet. Writing one now would be
+    // a recap for nobody, and the real one would follow a moment later.
+    if (user && !household && !needsHousehold) return;
     // In a household the recap is shared (one per household per week, seen by
     // everyone); logged-out / solo falls back to a per-device weekly cache.
     // A stored recap in another language is a miss either way: it's prose, so
     // it has to be rewritten rather than shown to someone who can't read it.
+    const shared = household ? await getSharedRecap(household.id) : null;
+    const sharedNow = shared !== 'unknown' && shared?.week === weekKey() ? shared : null;
     if (!force) {
-      const cached = household ? await getSharedRecap(household.id) : null;
-      if (household && cached && cached.week === weekKey() && cached.language === language) {
-        setText(cached.text);
+      // This phone's own copy counts in a household too: it is where a recap in
+      // a language the others do not read is kept.
+      const ready =
+        sharedNow?.language === language ? sharedNow.text : await getCachedRecap(scope, language);
+      if (ready) {
+        setText(ready);
         setPhase('ready');
         return;
       }
-      if (!household) {
-        const local = await getCachedRecap(scope, language);
-        if (local) {
-          setText(local);
-          setPhase('ready');
-          return;
-        }
+      if (shared === 'unknown') {
+        setPhase('error');
+        return;
       }
     }
     setPhase('loading');
@@ -185,8 +191,15 @@ export function WeeklyRecapCard() {
     if (recap) {
       setText(recap);
       setPhase('ready');
-      if (household) void setSharedRecap(household.id, recap, language);
-      else void setCachedRecap(scope, recap, language);
+      void setCachedRecap(scope, recap, language);
+      /*
+       * One row per household, so two people reading in two languages used to
+       * overwrite each other's recap at every visit, and each overwrite was an
+       * AI call. The first language of the week keeps the row.
+       */
+      if (household && (!sharedNow || sharedNow.language === language)) {
+        void setSharedRecap(household.id, recap, language);
+      }
     } else {
       setPhase('error');
     }
@@ -195,7 +208,7 @@ export function WeeklyRecapCard() {
   // Load once per scope+week+language (cache first, generate if missing).
   useEffect(() => {
     void run(false);
-  }, [scope, weekKey(), enoughData, language]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope, weekKey(), enoughData, language, needsHousehold]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live-update when another member generates this week's recap. While
   // backgrounded we hold no socket; on return we fetch once to catch up on a
@@ -207,7 +220,8 @@ export function WeeklyRecapCard() {
       const shared = await getSharedRecap(household.id);
       // Ignore a recap another member generated in a different language —
       // our own run() will rewrite it in this reader's language.
-      if (alive && shared && shared.week === weekKey() && shared.language === language) {
+      if (!alive || !shared || shared === 'unknown') return;
+      if (shared.week === weekKey() && shared.language === language) {
         setText(shared.text);
         setPhase('ready');
       }

@@ -23,7 +23,8 @@ import { canonicalize } from '../_shared/canonical.ts';
 import { EMOJI_ALLOWLIST, isAllowedEmoji, isShareableTerm } from '../_shared/emoji-allowlist.ts';
 import { fold } from '../_shared/fold.ts';
 import { offerToLexicon } from '../_shared/lexicon.ts';
-import { clientIp, reserveBudget } from '../_shared/rate-limit.ts';
+import { callerBucket, reserveBudget } from '../_shared/rate-limit.ts';
+import { swapProblems } from '../_shared/swap-check.ts';
 
 /** Mirrors packages/shared. Deno cannot import from the workspace. */
 const CATEGORIES = [
@@ -315,6 +316,30 @@ function readRung(value: unknown): Rung | null {
   };
 }
 
+interface Ladder {
+  tiers: [Rung, Rung, Rung];
+  /** The item's canonical key; see CANONICAL_KEYS. Null when it is not one. */
+  key: string | null;
+}
+
+/** The model's answer: three rungs, 'none' when it declined, null when unreadable. */
+function readLadder(raw: string): Ladder | 'none' | null {
+  try {
+    const parsed = JSON.parse(extractJson(raw)) as { ok?: boolean; key?: unknown; tiers?: unknown };
+    if (parsed.ok === false) return 'none';
+    if (!Array.isArray(parsed.tiers)) return null;
+    const rungs = parsed.tiers.map(readRung);
+    // All three or none. Two rungs of a three-rung ladder is not a smaller
+    // answer, it is a different and worse one — the shape is the meaning.
+    if (rungs.length !== 3 || !rungs.every((r): r is Rung => r !== null)) return null;
+    // A key the model invented would fragment the very grouping the column
+    // exists for, so an unknown one is dropped to null.
+    return { tiers: rungs as [Rung, Rung, Rung], key: pick(parsed.key, CANONICAL_KEYS) };
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
@@ -357,7 +382,9 @@ Deno.serve(async (req) => {
     .eq('prompt_version', PROMPT_VERSION)
     .maybeSingle();
 
-  if (cached) {
+  // Rows saved before answers were checked are held to the same rules, and one
+  // that breaks them is asked for again and replaced below.
+  if (cached && swapProblems(name, [cached.tier1, cached.tier2, cached.tier3], locale).length === 0) {
     /*
      * The names are cached here; their emoji, category and group are NOT, and
      * deliberately are not. item_lexicon is already the app's term → metadata
@@ -405,50 +432,59 @@ Deno.serve(async (req) => {
   if (guard.denied) return guard.denied;
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
-  const message = await guard.charge(() =>
-    anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: MAX_TOKENS,
-      system,
-      messages: [{ role: 'user', content: name }],
-    }),
-  );
+  const ask = async (messages: Anthropic.MessageParam[]) => {
+    const message = await guard.charge(() =>
+      anthropic.messages.create({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: MAX_TOKENS,
+        system,
+        messages,
+      }),
+    );
+    return message.content[0]?.type === 'text' ? message.content[0].text : '';
+  };
 
-  const raw = message.content[0]?.type === 'text' ? message.content[0].text : '';
-  let tiers: [Rung, Rung, Rung] | null = null;
-  // The item's canonical key, or null. Validated against the vocabulary rather
-  // than trusted: a key the model invented ("beef mince", "cheddar_ish") would
-  // fragment the very grouping the column exists for, so an unknown one is
-  // dropped to null and the row simply carries no key rather than a bad one.
-  let key: string | null = null;
+  const question: Anthropic.MessageParam = { role: 'user', content: name };
+  let raw: string;
   try {
-    const parsed = JSON.parse(extractJson(raw)) as {
-      ok?: boolean;
-      key?: unknown;
-      tiers?: unknown;
-    };
-    if (parsed.ok !== false && Array.isArray(parsed.tiers)) {
-      const rungs = parsed.tiers.map(readRung);
-      // All three or none. Two rungs of a three-rung ladder is not a smaller
-      // answer, it is a different and worse one — the shape is the meaning.
-      if (rungs.length === 3 && rungs.every((r): r is Rung => r !== null)) {
-        tiers = rungs as [Rung, Rung, Rung];
-        key = pick(parsed.key, CANONICAL_KEYS);
-      }
-    }
+    raw = await ask([question]);
   } catch {
-    // Falls through to the not-ok reply below.
+    return Response.json({ error: 'busy' }, { status: 503 });
   }
 
-  if (!tiers) return Response.json({ ok: false, reason: 'no-answer' });
+  let answer = readLadder(raw);
+  // The model looked at the food and has nothing for it. The one case that may
+  // be shown as "there is no lighter alternative".
+  if (answer === 'none') return Response.json({ ok: false, reason: 'no-answer' });
+
+  // One more try for an answer that cannot be shown, saying what was wrong.
+  const problemsIn = (a: Ladder | null) =>
+    a ? swapProblems(name, a.tiers.map((t) => t.name), locale, a.key) : ['That was not the JSON asked for.'];
+  let problems = problemsIn(answer);
+  if (problems.length > 0) {
+    const again = await ask([
+      question,
+      { role: 'assistant', content: raw || '{}' },
+      { role: 'user', content: `${problems.join('\n')}\n\nAnswer again, JSON only.` },
+    ]).catch(() => '');
+    const second = readLadder(again);
+    if (second === 'none') return Response.json({ ok: false, reason: 'no-answer' });
+    answer = second;
+    problems = problemsIn(answer);
+  }
+  // Not "there is nothing lighter": that would be a claim about the food.
+  if (!answer || problems.length > 0) {
+    return Response.json({ error: 'no usable answer' }, { status: 502 });
+  }
+  const { tiers, key } = answer;
 
   /*
    * Fire-and-forget, and two separate writes because they answer to two
    * different tables with two different lifetimes.
    *
    * item_swaps is the ladder: which three foods stand in for this one, in this
-   * language. ignoreDuplicates because two people can open the same item in the
-   * same second.
+   * language. Overwriting, because a row that is already there and was not
+   * served is one that broke the rules.
    *
    * item_lexicon is what each suggested food IS — emoji, category, group. That
    * belongs there and nowhere else, so a suggestion the shopper adds to a list
@@ -469,7 +505,7 @@ Deno.serve(async (req) => {
           tier2: tiers[1].name,
           tier3: tiers[2].name,
         },
-        { onConflict: 'term,locale,prompt_version', ignoreDuplicates: true },
+        { onConflict: 'term,locale,prompt_version' },
       )
       .then(() => {}),
     ...tiers
@@ -483,7 +519,7 @@ Deno.serve(async (req) => {
             generic: true,
             group: r.group,
           },
-          `ip:${clientIp(req)}`,
+          callerBucket(req),
         ),
       ),
   ]).then(() => {});
