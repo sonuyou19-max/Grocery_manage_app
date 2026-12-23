@@ -12,7 +12,7 @@ import {
 import { categoryFromTables } from '@/lib/item-category';
 import { fold } from '@/lib/item-emoji';
 import { learnLexiconEntry, lexiconLookup } from '@/lib/item-lexicon';
-import { aiFunctionHeaders, supabaseUrl } from '@/lib/supabase';
+import { aiFunctionHeaders, isSignedIn, supabaseUrl } from '@/lib/supabase';
 
 /** Display labels + store-aisle ordering for categories. */
 export const CATEGORY_LABELS: Record<ItemCategory, string> = {
@@ -285,6 +285,12 @@ export function categorizeSync(name: string): ItemCategory {
 export async function resolveCategoryAsync(
   name: string,
 ): Promise<{ category: ItemCategory; group: FoodGroup | null; unit: ItemUnit | null } | null> {
+  // Without an account, what is typed stays on the phone: this runs by itself
+  // on every unknown word, so it would send a guest's list out one item at a
+  // time while the privacy policy says we never receive it. The word stays
+  // under "Other" until they move it. AI features a guest starts themselves are
+  // another matter, and the policy names each of them.
+  if (!isSignedIn()) return null;
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/categorize`, {
       method: 'POST',

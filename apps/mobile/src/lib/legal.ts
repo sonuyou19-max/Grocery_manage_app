@@ -2,9 +2,11 @@
  * Legal copy shown in-app (Settings → Legal) so the Privacy Policy and Terms
  * are always reachable — a requirement for App Store / Play review.
  *
- * The canonical, hostable versions live in `/legal/*.md` at the repo root; these
- * strings are the user-facing mirror (without the operator notes). Keep them in
- * sync. Operator: Sonu Kumar Suman (individual, Belgium); contact
+ * The hostable versions live in `/legal/*.md` at the repo root. The privacy
+ * policy there is WRITTEN FROM the one below: change it here, then run
+ * `node scripts/check-legal.mjs --write`. Kept by hand, the two had drifted
+ * apart, and neither mentioned receipts. The terms are still kept in sync by
+ * hand. Operator: Sonu Kumar Suman (individual, Belgium); contact
  * support@korb.app. Still needs a professional review before publishing.
  *
  * Once the documents are hosted on a website, set PRIVACY_URL / TERMS_URL and
@@ -12,7 +14,8 @@
  * listing's "Privacy Policy URL" field needs a hosted URL regardless.
  */
 
-export const LEGAL_LAST_UPDATED = '3 August 2026';
+export const PRIVACY_LAST_UPDATED = '23 December 2026';
+export const TERMS_LAST_UPDATED = '3 August 2026';
 
 /** Hosted URLs — leave empty to use the bundled in-app screens. */
 export const PRIVACY_URL = '';
@@ -22,7 +25,7 @@ export type LegalDoc = 'privacy' | 'terms';
 
 export const PRIVACY_MD = `# Privacy Policy
 
-Last updated: ${LEGAL_LAST_UPDATED}
+Last updated: ${PRIVACY_LAST_UPDATED}
 
 This Privacy Policy explains how **Sonu Kumar Suman** ("we", "us") handles your personal data when you use the Korb app. We are the data controller. For any privacy question, contact us at **support@korb.app**.
 
@@ -30,65 +33,90 @@ This Privacy Policy explains how **Sonu Kumar Suman** ("we", "us") handles your 
 
 Korb is intended for users aged 16 and over. It is not directed at children, and we do not knowingly collect data from anyone under 16.
 
-## The data we process
+## If you use Korb without an account
 
-You can use Korb without an account. In that mode your lists are stored only on your device and we do not receive them.
+Your lists, your pantry and everything you type stay on your phone, and we do not receive them. The one exception is something you start yourself: if you use quick add, scan a receipt, import a recipe or ask for a lighter alternative, what you typed, photographed or tapped is sent to be read, as described under "AI features" below.
 
-When you sign in to sync and share, we process:
+## If you have an account
 
-- **Account data** — your email address (for sign-in via a one-time code) and a display name you choose.
-- **Household data** — the household name and invite code, and which accounts are members.
-- **Grocery & pantry data** — the lists and items you create, which items you check off, and the pantry statistics used to predict restocks.
-- **Technical data** — a session token and basic device information, and, if enabled, anonymised crash diagnostics.
+- **Account data** — your email address, used to send you a sign-in code, and the display name you choose.
+- **Household data** — the household name and invite code, which accounts are members, and requests to join.
+- **Grocery and pantry data** — the lists and items you create, with amounts, prices, shops and who added or claimed an item; which items you check off; and what we work out from that, such as how often you buy something.
+- **Receipts** — if you scan one, its shop, date, lines, prices, discounts and totals are saved for your household.
+- **Notifications** — if you allow them, an address for your phone that lets us tell you when somebody asks to join your household or answers your request.
+- **Subscription status** — if you subscribe to Korb Plus, the date your access runs until, which store sold it, and that purchase's identifier.
 
-- **Subscription status** — if you subscribe to Korb Plus, we store the date your access runs until, which store sold it, and that purchase's identifier, so the app knows what to unlock.
+Everything in a household can be seen and changed by all of its members.
 
-We do not collect your contacts, precise location, advertising identifiers, or payment card details, and we do not sell your data or use it for advertising.
+## Technical data
 
-We never see your payment details. Korb Plus is bought and billed entirely through Google Play; we receive only a confirmation that a subscription is active and until when.
+- A session token that keeps you signed in.
+- A daily count of how often AI features were used, per account, or per internet address (IP address) if you are not signed in. It stops abuse and runaway costs.
+- Crash reports, if they are switched on. They name the screen you were on, never the contents of your lists or receipts.
+- Short-lived server logs at our hosting provider, which include internet addresses.
 
-## Importing a recipe
+We do not collect your contacts, precise location, advertising identifiers or payment card details, and we do not sell your data or use it for advertising.
 
-If you paste a link, our server fetches that page and reads its ingredient list — for a video link, the description the creator wrote, never the captions. If you paste text, we read what you pasted. Either way we take only the recipe's name, its serving count and its ingredients — never the method — and we do not keep the page, the text, or the recipe. The only thing saved is the shopping list you choose to create, which is yours.
+## AI features
 
-## Store cards stay on your device
+Some features send text or pictures to our server, and from there to Anthropic, to be read by an AI model:
 
-If you add supermarket loyalty cards, the card number and the shop it belongs to are stored **only on your phone**. They are never sent to us or to any other service, and they are not shared with other members of your household — even members who share the device, because cards are kept separately for each signed-in account. Adding a card therefore requires you to be signed in: a card is held under your account so that nobody else using the same phone can see it. Deleting a card, or deleting your account, removes them from the phone.
+- **Sorting an item** — when you are signed in and add a word the app does not know, that word.
+- **Quick add** — the sentence you typed.
+- **Scanning a receipt** — the photos or the PDF you choose. The pictures are read and not kept. What was read is held for up to a day so that a lost connection does not cost you the scan. A receipt can show more than groceries, so photograph only what you want read.
+- **Importing a recipe** — our server fetches the page you linked, or reads the text you pasted, and takes the recipe's name, its serving count and its ingredients. For a video link it reads the description its creator wrote. We do not keep the page, the text or the recipe.
+- **Lighter alternatives** — the name of the item you tapped.
+- **Weekly recap** — a short summary of your household's week, such as totals and item names.
 
-The camera is used only to read the barcode at the moment you add a card. No photo is stored or uploaded; only the decoded number is kept. Granting access to your photo library, if you choose to add a card from a screenshot, likewise only reads the image to decode it.
+Anthropic does not use this data to train its models. Words the AI has sorted are kept in a shared word list so the same word is not looked up twice. The list does not say who used a word, and a word is shown to others only after several different people have used it.
 
-## How we use your data
+## The camera, and your store cards
 
-- To provide the service — store and sync your lists and manage households.
-- To provide AI features — categorising items, understanding quick-add text, and writing your weekly recap.
-- To keep the service secure and working — abuse prevention and crash diagnostics.
+If you add supermarket loyalty cards, the card number and its shop are stored **only on your phone**. They are never sent to us or to anyone else, and are not shared with your household. Cards are kept separately for each signed-in account on the phone. Deleting a card, or deleting your account, removes them.
 
-## Who we share it with
+For a store card, the camera or the picture you choose is used only to read the barcode, on the phone; no photo is stored or uploaded. For a receipt, the photo is uploaded to be read, as described above.
 
-- **Supabase** — hosting, database, and authentication, stored in the EU (Frankfurt).
-- **Anthropic** — powers the AI features. When you use AI quick-add, automatic categorisation, the weekly recap, or import a recipe, the relevant text is sent to Anthropic to generate a response. It is not used to train their models, and may be processed outside the EU under appropriate safeguards.
-- **Sentry** — receives anonymised crash reports to help us fix bugs. Reports identify the screen you were on, never the contents of your lists, your household, or which items they refer to.
-- **Google Play and RevenueCat** — handle payment and tell us whether a subscription is active, if you buy Korb Plus. They receive no grocery, pantry, or household data.
+## Why we use your data, and the legal basis
 
-We may also disclose data if required by law.
+- To provide the service you signed up for: storing and syncing your lists, households, receipts, notifications you allowed, and the AI features you use (GDPR Art. 6(1)(b), contract).
+- To keep the service secure and working: preventing abuse, controlling costs and fixing crashes (GDPR Art. 6(1)(f), legitimate interest).
+
+## Who processes it for us
+
+- **Supabase** — hosting, database and sign-in. Your data is stored in the EU (Frankfurt).
+- **Anthropic** — reads what the AI features send, as listed above.
+- **Resend** — delivers the email with your sign-in code, and sees your email address.
+- **Expo**, and **Apple** or **Google** — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
+- **Sentry** — receives crash reports, if they are switched on.
+- **Apple's App Store or Google Play**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
+
+We may also disclose data if the law requires it.
+
+Some of these companies process data outside the EU/EEA, for example in the United States. Where they do, we rely on appropriate safeguards such as Standard Contractual Clauses.
 
 ## How long we keep it
 
-We keep your data for as long as your account exists. When you delete your account in Settings, we remove your account and the data tied to it; if you are the last member of a household, that household and its lists and pantry history are deleted too.
+- Your account and household data: for as long as your account exists.
+- Purchases: one year. Older ones are deleted automatically.
+- Receipts: until your household is deleted, or until you ask us to remove them.
+- What was read from a receipt but not yet saved: up to a day or two.
+- Counts of AI use, including internet addresses: about a week.
 
-Purchase history older than a year is removed automatically. Ending a Korb Plus subscription does **not** delete anything: your older history stops being displayed beyond the free window and is shown again in full if you subscribe again.
+When you delete your account in Settings, we remove it and the data tied to it. If you are the last member of a household, that household goes too, with its lists, pantry and receipts. If others are still in it, the lists stay with them, without your name. Backups are overwritten on our provider's schedule.
+
+Ending a Korb Plus subscription does **not** delete anything: older history stops being shown beyond the free window, and is shown again if you subscribe again.
 
 ## Your rights
 
-If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent. You can delete everything yourself in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
+If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent, for example by switching off notifications in your phone's settings. You can delete everything yourself in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
 
 ## Security
 
-Data is encrypted in transit, and access to household data is enforced at the database level so only members can read or change it.
+Data is encrypted in transit, and access to household data is enforced at the database level so only members can read or change it. No system is perfectly secure, but we take reasonable measures to protect your information.
 
 ## Changes
 
-We may update this policy; material changes will be reflected by the "Last updated" date above.
+We may update this policy. Important changes will be reflected by the "Last updated" date above and, where appropriate, pointed out in the app.
 
 ## Language
 
@@ -96,11 +124,11 @@ This policy is written in English, and the English version is the binding one. W
 
 ## Contact
 
-**Sonu Kumar Suman** — **support@korb.app**`;
+**Sonu Kumar Suman** (operating Korb as an individual, based in Belgium) — **support@korb.app**`;
 
 export const TERMS_MD = `# Terms of Service
 
-Last updated: ${LEGAL_LAST_UPDATED}
+Last updated: ${TERMS_LAST_UPDATED}
 
 These Terms govern your use of the Korb app provided by **Sonu Kumar Suman** ("we", "us"). By using Korb you agree to these Terms.
 

@@ -21,6 +21,7 @@
     "gen:brand": "node scripts/gen-brand.mjs",
     "gen:pictures": "node scripts/gen-pictures.mjs",
     "check:outbox": "node scripts/check-outbox.mjs",
+    "check:legal": "node scripts/check-legal.mjs",
     "check:functions": "node scripts/check-functions.mjs",
     "check:brand": "node scripts/check-brand.mjs",
     "check:hooks": "node scripts/check-hooks.mjs",

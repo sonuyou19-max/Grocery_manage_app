@@ -26,6 +26,8 @@ export function expectSignedIn(yes: boolean): void {
   signedIn = yes;
 }
 
+export const isSignedIn = (): boolean => signedIn;
+
 /**
  * Never ask the database for a signed-in person's data as a stranger.
  *
