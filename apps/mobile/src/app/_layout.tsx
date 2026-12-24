@@ -174,8 +174,7 @@ export default function RootLayout() {
                   />
                   <Stack.Screen name="receipt/review" />
                   <Stack.Screen name="receipts" />
-                  <Stack.Screen name="basket" />
-                  <Stack.Screen name="pantry-mix" />
+                  <Stack.Screen name="food" />
                   <Stack.Screen name="climate" />
                   <Stack.Screen name="cards/index" />
                   <Stack.Screen name="cards/add" />

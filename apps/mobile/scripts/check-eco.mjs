@@ -45,7 +45,7 @@ const compileAt = (path, req = () => ({})) => {
 const compile = (file, req) => compileAt(join(LIB, file), req);
 
 const itemEmoji = compile('item-emoji.ts', () => ({}));
-const nutrition = compile('nutrition.ts', () => ({}));
+const nutrition = compile('nutrition.ts', (spec) => (spec === '@/lib/item-emoji' ? itemEmoji : {}));
 const purchaseLog = compile('purchase-log.ts', () => ({}));
 const seasonal = compile('seasonal.ts', () => ({}));
 const eco = compile('eco.ts', (spec) => {
@@ -391,6 +391,23 @@ const NOT_HEAVY = {
 };
 for (const [category, names] of Object.entries(NOT_HEAVY)) {
   for (const name of names.split(',')) check(`${name} is not`, carbonOf(name, category) === 'high', false);
+}
+
+/* ------------------------------------------ the dry-goods drawer, seven times */
+
+/*
+ * `pantry` is a drawer and not a food group, so what is in it has to be known by
+ * name, and only the English names were. A French household's spaghetti and
+ * olive oil stood on the shelf marked "Autre".
+ */
+const DRAWER = {
+  carbs: 'Rice,Basmatireis,Riz,Arroz basmati,Riso,Rijst,Ryż,Vollkornnudeln,Pâtes,Spaghettis,Espaguetis,Macarrones,Makaron,Weizenmehl,Farine,Harina,Farina 00,Bloem,Mąka pszenna,Puderzucker,Sucre,Cukier,Haferflocken,Havermout,Pommes de terre,Süßkartoffeln,Patatas,Patate,Aardappelen,Ziemniaki',
+  fats: 'Olive oil,Olivenöl,Natives Olivenöl extra,Sonnenblumenöl,Huile d’olive vierge extra,Aceite de oliva virgen extra,Olio extravergine di oliva,Extra vierge olijfolie,Zonnebloemolie,Oliwa z oliwek,Olej rzepakowy,Butter,Süßrahmbutter,Beurre doux,Mantequilla,Burro,Roomboter,Masło,Erdnussbutter,Pindakaas,Masło orzechowe,Walnüsse,Almendras,Mandorle,Pinda’s,Migdały',
+  protein: 'Tuna in oil,Thunfisch in Öl,Thon à l’huile,Atún en aceite,Tonno all’olio d’oliva,Tuńczyk w oleju,Rote Linsen,Lentilles,Lentejas,Lenticchie,Linzen,Soczewica,Kichererbsen,Pois chiches,Garbanzos,Ceci,Kikkererwten,Ciecierzyca,Kidneybohnen',
+  other: 'Salt,Salz,Kaffeebohnen,Koffiebonen,Espressobohnen,Kawa ziarnista,Café,Cola zéro sucre,Limo ohne Zucker,Senape,Ketchup,Essig,Noix de muscade',
+};
+for (const [group, names] of Object.entries(DRAWER)) {
+  for (const name of names.split(',')) check(`${name} is ${group}`, nutrition.foodGroupOf(name, 'pantry'), group);
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);

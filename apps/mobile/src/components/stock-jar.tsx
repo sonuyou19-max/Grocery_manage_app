@@ -48,10 +48,13 @@ export function StockJar({
   geo,
   name,
   category,
+  lid = false,
 }: {
   geo: StockGeometry;
   name: string;
   category: ItemCategory;
+  /** Standing on a shelf (components/food-shelf), where there is room for one. */
+  lid?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const aisle = aisleTint(category, scheme);
@@ -65,6 +68,7 @@ export function StockJar({
 
   return (
     <View style={styles.root} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {lid && <View style={[styles.lid, { backgroundColor: aisle.fg }]} />}
       <View style={[styles.glass, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <View style={[styles.contents, { height: `${level * 100}%`, backgroundColor: contents }]} />
         <ItemEmoji name={name} category={category} size={23} />
@@ -84,5 +88,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  lid: { width: SIZE - 10, height: 10, borderRadius: 4, marginBottom: -2, zIndex: 1 },
   contents: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

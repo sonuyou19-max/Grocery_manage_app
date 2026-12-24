@@ -271,6 +271,10 @@ const it = {
     emptyTitle: 'Carrello vuoto',
     emptyBody: 'Aggiungi alimenti a una lista della spesa e il mix compare qui, raggruppato per tipo.',
   },
+  food: {
+    title: 'Gruppi alimentari',
+    basket: 'Carrello',
+  },
   pantryMix: {
     seeAll: 'Vedi cosa c’è',
     emptyTitle: 'Ancora niente tracciato',

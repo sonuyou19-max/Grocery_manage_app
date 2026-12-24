@@ -271,6 +271,10 @@ const fr = {
     emptyTitle: 'Panier vide',
     emptyBody: 'Ajoute des aliments à une liste de courses et le mélange apparaît ici, groupé par type.',
   },
+  food: {
+    title: 'Groupes d’aliments',
+    basket: 'Panier',
+  },
   pantryMix: {
     seeAll: 'Voir ce qu’il y a dedans',
     emptyTitle: 'Rien de suivi pour l’instant',

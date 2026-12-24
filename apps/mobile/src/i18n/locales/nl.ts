@@ -271,6 +271,10 @@ const nl = {
     emptyTitle: 'Niets in de mand',
     emptyBody: 'Zet eten op een boodschappenlijst en de mix verschijnt hier, gegroepeerd per soort.',
   },
+  food: {
+    title: 'Voedselgroepen',
+    basket: 'Mandje',
+  },
   pantryMix: {
     seeAll: 'Bekijk wat erin zit',
     emptyTitle: 'Nog niets gevolgd',

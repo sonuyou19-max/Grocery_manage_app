@@ -271,6 +271,10 @@ const es = {
     emptyTitle: 'Cesta vacía',
     emptyBody: 'Añade comida a una lista de la compra y la mezcla aparece aquí, agrupada por tipo.',
   },
+  food: {
+    title: 'Grupos de alimentos',
+    basket: 'Cesta',
+  },
   pantryMix: {
     seeAll: 'Ver lo que hay',
     emptyTitle: 'Nada registrado aún',

@@ -843,12 +843,12 @@ function SignedInInsights() {
               />
               <BalanceBar slices={cart.slices} />
               {/* A route rather than a sheet, unlike everything else that expands
-                  on this tab — see app/basket.tsx for why. Whole footer is the
+                  on this tab — see app/food.tsx. Whole footer is the
                   target, not just the chevron. */}
               <Pressable
                 onPress={() => {
                   haptics.tick();
-                  router.push("/basket");
+                  router.push("/food?of=basket");
                 }}
                 accessibilityRole="button"
                 style={styles.basketMore}
@@ -920,12 +920,12 @@ function SignedInInsights() {
               />
               <BalanceDonut slices={pantry.slices} total={pantry.total} />
               {/* The same footer the basket card carries, to the same kind of
-                  page — see app/pantry-mix.tsx. Whole footer is the target, not
+                  page — its other half. Whole footer is the target, not
                   just the chevron. */}
               <Pressable
                 onPress={() => {
                   haptics.tick();
-                  router.push("/pantry-mix");
+                  router.push("/food?of=pantry");
                 }}
                 accessibilityRole="button"
                 style={styles.basketMore}

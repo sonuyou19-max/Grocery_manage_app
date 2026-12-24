@@ -272,6 +272,10 @@ const de = {
     emptyTitle: 'Nichts im Korb',
     emptyBody: 'Leg Lebensmittel auf eine Einkaufsliste, dann erscheint der Mix hier — nach Art gruppiert.',
   },
+  food: {
+    title: 'Lebensmittelgruppen',
+    basket: 'Korb',
+  },
   pantryMix: {
     seeAll: 'Ansehen, was drin ist',
     emptyTitle: 'Noch nichts erfasst',

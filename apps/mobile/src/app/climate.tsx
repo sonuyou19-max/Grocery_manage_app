@@ -28,7 +28,6 @@ import { Basket, type BasketItem } from "@/components/basket";
 import { EcoBar } from "@/components/eco-bar";
 import { EmptyState } from "@/components/empty-state";
 import { cascade } from "@/lib/cascade";
-import { Frosted } from "@/components/frosted";
 import { ItemEmoji } from "@/components/item-emoji";
 import { ListPickerSheet } from "@/components/list-picker-sheet";
 import { MeshBackground } from "@/components/mesh-background";
@@ -402,13 +401,8 @@ export default function ClimateScreen() {
             ]}
             ListHeaderComponent={<Hero eco={eco} items={bought} />}
             renderSectionHeader={({ section }) => (
-              /* `over="mesh"` is the translucent fill, not the opaque one: rows
-                 should be visible sliding under the heading, which is the whole
-                 point of a sticky one. On iOS Frosted is a real blur; on
-                 Android it is a 90% wash, because a live blur there costs a
-                 full-screen snapshot per frame and this app spent a release
-                 removing them — see scripts/check-blur.mjs. */
-              <Frosted over="mesh" style={styles.sectionHead}>
+// Solid, in the page's own colour, like the shelves in app/food.tsx.
+              <View style={[styles.sectionHead, { backgroundColor: colors.bg }]}>
                 <Text style={[type.h3, { color: colors.ink }]} accessibilityRole="header">
                   {t("climate.heavyTitle")}
                 </Text>
@@ -416,7 +410,7 @@ export default function ClimateScreen() {
                 <Text style={[type.sub, { color: colors.muted }]}>
                   {t("climate.tapForSwaps")}
                 </Text>
-              </Frosted>
+              </View>
             )}
             renderItem={({ item, index }) => (
                 <HeavyRow

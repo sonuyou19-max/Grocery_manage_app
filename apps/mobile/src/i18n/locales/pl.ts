@@ -301,6 +301,10 @@ const pl = {
     emptyTitle: 'Koszyk jest pusty',
     emptyBody: 'Dodaj jedzenie do listy zakupów, a mieszanka pojawi się tutaj, pogrupowana według rodzaju.',
   },
+  food: {
+    title: 'Grupy produktów',
+    basket: 'Koszyk',
+  },
   pantryMix: {
     seeAll: 'Zobacz, co w niej jest',
     emptyTitle: 'Nic jeszcze nie śledzone',

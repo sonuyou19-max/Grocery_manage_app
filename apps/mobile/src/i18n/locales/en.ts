@@ -280,6 +280,10 @@ const en = {
     emptyTitle: 'Nothing in the basket',
     emptyBody: 'Add food to a shopping list and the mix appears here, grouped by kind.',
   },
+  food: {
+    title: 'Food groups',
+    basket: 'Basket',
+  },
   pantryMix: {
     seeAll: 'See what’s in it',
     emptyTitle: 'Nothing tracked yet',

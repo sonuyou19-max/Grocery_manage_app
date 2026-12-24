@@ -1,3 +1,5 @@
+import { mixHex } from '@/lib/color-mix';
+import { fold } from '@/lib/item-emoji';
 import type { FoodGroup, ItemCategory } from '@korb/shared';
 
 import { normalizeKey, queuedKeys } from '@/lib/pantry-intel';
@@ -68,6 +70,20 @@ export const GROUP_COLORS: Record<DisplayGroup, string> = {
   fats: '#A2703F',
   other: '#8A9284',
 };
+
+/**
+ * The same hue as something to write on: the sign over a food group's shelves.
+ *
+ * Worked out from GROUP_COLORS and not picked, so a sign cannot drift from the
+ * slice of the bar it names. As text the colours themselves are too pale, the
+ * yellow most of all.
+ */
+export function groupTint(group: DisplayGroup, scheme: 'light' | 'dark'): { bg: string; fg: string } {
+  const color = GROUP_COLORS[group];
+  return scheme === 'dark'
+    ? { bg: mixHex(color, '#0B0F0A', 0.34), fg: mixHex(color, '#FFFFFF', 0.4) }
+    : { bg: mixHex(color, '#FFFFFF', 0.28), fg: mixHex(color, '#000000', 0.5) };
+}
 
 /** Deterministic fallback from our 10 categories to a food group. */
 const CATEGORY_GROUP: Record<ItemCategory, FoodGroup> = {
@@ -153,13 +169,63 @@ const GROUP_KEYWORDS: Record<string, FoodGroup> = {
   cabbage: 'produce', kale: 'produce', celery: 'produce', leek: 'produce',
   leeks: 'produce', courgette: 'produce', zucchini: 'produce', aubergine: 'produce',
   eggplant: 'produce',
+
+  // The same drawer in the other six languages, folded (no accents). The shared
+  // lexicon knows most of these too, but only once it has been asked and only
+  // while it can be reached: a French olive oil bought offline stood under
+  // "Autre". Rule 2 above is why there is no bread and no apple here. "Noix" is
+  // left out on purpose, it is as often a scallop or a cut of veal.
+  ol: 'fats', huile: 'fats', huiles: 'fats', aceite: 'fats', olio: 'fats', olie: 'fats',
+  olej: 'fats', oliwa: 'fats', oliven: 'fats', aceitunas: 'fats', olijven: 'fats', oliwki: 'fats',
+  beurre: 'fats', mantequilla: 'fats', burro: 'fats', boter: 'fats', maslo: 'fats',
+  margarina: 'fats', margaryna: 'fats', halvarine: 'fats', halbfettmargarine: 'fats',
+  mayonesa: 'fats', maionese: 'fats', mayonaise: 'fats', majonez: 'fats', nusse: 'fats',
+  walnusse: 'fats', haselnusse: 'fats', erdnusse: 'fats', mandeln: 'fats', cashewkerne: 'fats',
+  pinienkerne: 'fats', erdnussbutter: 'fats', erdnussmus: 'fats', amandes: 'fats',
+  noisettes: 'fats', cacahuetes: 'fats', cajou: 'fats', pistaches: 'fats', nueces: 'fats',
+  almendras: 'fats', avellanas: 'fats', anacardos: 'fats', pistachos: 'fats', noci: 'fats',
+  mandorle: 'fats', nocciole: 'fats', arachidi: 'fats', anacardi: 'fats', pistacchi: 'fats',
+  pinoli: 'fats', noten: 'fats', walnoten: 'fats', hazelnoten: 'fats', cashewnoten: 'fats',
+  amandelen: 'fats', pinda: 'fats', pindas: 'fats', pindakaas: 'fats', orzechy: 'fats', orzechowe: 'fats',
+  migdaly: 'fats', pistacje: 'fats', avocat: 'fats', avocats: 'fats', aguacate: 'fats',
+  aguacates: 'fats', awokado: 'fats',
+  thunfisch: 'protein', thon: 'protein', atun: 'protein', tonno: 'protein', tonijn: 'protein',
+  tunczyk: 'protein', sardines: 'protein', sardinen: 'protein', sardinas: 'protein',
+  sardine: 'protein', sardynki: 'protein', linsen: 'protein', lentilles: 'protein',
+  lentejas: 'protein', lenticchie: 'protein', linzen: 'protein', soczewica: 'protein',
+  kichererbsen: 'protein', chiches: 'protein', garbanzos: 'protein', ceci: 'protein',
+  kikkererwten: 'protein', ciecierzyca: 'protein', bohnen: 'protein', haricots: 'protein',
+  alubias: 'protein', judias: 'protein', fagioli: 'protein', bonen: 'protein', fasola: 'protein',
+  houmous: 'protein',
+  reis: 'carbs', riz: 'carbs', arroz: 'carbs', riso: 'carbs', rijst: 'carbs', ryz: 'carbs',
+  nudeln: 'carbs', pates: 'carbs', fideos: 'carbs', macarrones: 'carbs', makaron: 'carbs',
+  spaghettis: 'carbs', espaguetis: 'carbs', makkaroni: 'carbs', gnocchis: 'carbs', mehl: 'carbs',
+  farine: 'carbs', harina: 'carbs', farina: 'carbs', bloem: 'carbs', maka: 'carbs',
+  semoule: 'carbs', semola: 'carbs', zucker: 'carbs', sucre: 'carbs', azucar: 'carbs',
+  zucchero: 'carbs', suiker: 'carbs', cukier: 'carbs', haferflocken: 'carbs', flocons: 'carbs',
+  copos: 'carbs', havermout: 'carbs', owsiane: 'carbs', kartoffel: 'carbs', kartoffeln: 'carbs',
+  terre: 'carbs', patata: 'carbs', patatas: 'carbs', patate: 'carbs', papas: 'carbs',
+  aardappel: 'carbs', aardappelen: 'carbs', ziemniak: 'carbs', ziemniaki: 'carbs',
 };
 
-const norm = (name: string) => name.trim().toLowerCase();
+/** What follows is what is NOT in it: "zéro sucre", "ohne Zucker". */
+const WITHOUT = new Set(['no', 'without', 'zero', 'ohne', 'sans', 'sin', 'senza', 'zonder', 'bez']);
+
+/** German and Dutch write it as one word, and the last part is what it is. */
+function compoundGroup(word: string): FoodGroup | null {
+  if (/^(kaffee|espresso|koffie|kakao|cacao)/.test(word)) return null;
+  if (/.(nudeln|reis|mehl|zucker|kartoffeln|rijst|meel|suiker|aardappelen)$/.test(word)) return 'carbs';
+  if (/(oliven|raps|blumen|kokos|sesam|lein|nuss|speise|brat|pflanzen|kern|keim)ol$/.test(word)) return 'fats';
+  if (/.(olie|butter|boter)$/.test(word) || /(blumen|kurbis)kerne$/.test(word)) return 'fats';
+  if (/.(bohnen|linsen|bonen|linzen)$/.test(word)) return 'protein';
+  return null;
+}
 
 function keywordGroup(name: string): FoodGroup | null {
-  for (const word of norm(name).split(/\s+/)) {
-    if (GROUP_KEYWORDS[word]) return GROUP_KEYWORDS[word];
+  for (const word of fold(name).split(/[\s,./'’-]+/)) {
+    if (WITHOUT.has(word)) return null;
+    const found = GROUP_KEYWORDS[word] ?? compoundGroup(word);
+    if (found) return found;
   }
   return null;
 }
@@ -256,9 +322,13 @@ export function basketBalance(
 ): { slices: BalanceSlice[]; total: number } {
   const tally: Partial<Record<DisplayGroup, number>> = {};
   let total = 0;
+  // Milk on two lists is one food, not two of them.
+  const seen = new Set<string>();
   for (const it of items) {
     const g = foodGroupOf(it.name, it.category);
-    if (!g) continue;
+    const key = normalizeKey(it.name);
+    if (!g || seen.has(key)) continue;
+    seen.add(key);
     tally[g] = (tally[g] ?? 0) + 1;
     total += 1;
   }
