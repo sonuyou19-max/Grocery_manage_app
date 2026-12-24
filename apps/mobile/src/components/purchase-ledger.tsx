@@ -54,7 +54,7 @@ export function PurchaseLedger({
 }) {
   const { colors, scheme } = useTheme();
   const scrollIndicator = useScrollIndicator();
-  const { t, money } = useLocale();
+  const { t, money, language } = useLocale();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
 
@@ -127,7 +127,7 @@ export function PurchaseLedger({
   const rows = historyFor(purchases, snapshot.name);
 
   const dateOf = (at: number) =>
-    new Date(at).toLocaleDateString(undefined, {
+    new Date(at).toLocaleDateString(language, {
       day: "numeric",
       month: "short",
       year: "numeric",

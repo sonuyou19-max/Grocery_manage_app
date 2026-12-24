@@ -665,7 +665,7 @@ const inputColors = (colors: ReturnType<typeof useTheme>['colors']) => ({
  */
 function LastBought({ name }: { name: string }) {
   const { colors } = useTheme();
-  const { t, money } = useLocale();
+  const { t, money, language } = useLocale();
   const { purchases } = usePantryIntel();
 
   const last = historyFor(purchases, name).find((p) => p.priceCents != null);
@@ -682,7 +682,7 @@ function LastBought({ name }: { name: string }) {
   // And the shelf-edge figure, scaled so grams read as kilos. See
   // unitPriceParts — the same helper the purchase history leads with.
   const per = unitPriceParts(last);
-  const when = new Date(last.at).toLocaleDateString(undefined, {
+  const when = new Date(last.at).toLocaleDateString(language, {
     day: 'numeric',
     month: 'short',
   });

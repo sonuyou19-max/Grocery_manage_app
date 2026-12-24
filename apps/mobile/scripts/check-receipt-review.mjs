@@ -71,6 +71,7 @@ const {
   parsePriceToCents,
   setAmount,
   setInclude,
+  doubtOf,
   setPacks,
   setPrice,
   setUnitPrice,
@@ -1071,33 +1072,67 @@ assert(
 );
 
 /*
- * The total is arithmetic. No outline, no fill, nothing that invites a tap a
- * tap could not honour — and only when there is more than one pack, since below
- * that the price chip already IS the total.
+ * What the line came to is on every line, in the column of its own, and it is
+ * arithmetic: no outline, no fill, nothing that invites a tap a tap could not
+ * honour. A line with no price shows none there. The chip under it is the thing
+ * to touch, and "€ ?" twice on one line would say nothing twice.
  */
 assert(
-  /\{d\.packs > 1 && \(!noPrice \|\| typedUnit != null\) && \(\s*<View style=\{styles\.totalRow\}>/.test(sheet),
-  'the computed total appears only for more than one pack',
-  'printing the total beside an identical price chip says nothing twice',
+  /<View style=\{styles\.amountCol\}>\s*\{\(!noPrice \|\| typedUnit != null\) && \(\s*<Text/.test(sheet),
+  'the line total stands in its own column, and a missing price is not shown twice',
 );
-/*
- * Asserted against the STYLE ITSELF rather than a window of characters after
- * its name.
- *
- * This was `!/totalRow[\s\S]{0,400}borderStyle: 'dashed'/`, and it passed for
- * the wrong reason: the four hundred characters between `totalRow` and the
- * dashed chip below it were a COMMENT. Strip the comments — as this file now
- * does — and the window reaches the next block, and a correct file fails.
- *
- * A window that only holds while the prose between two rules stays long enough
- * is not a rule about the code. The block is extracted and read on its own.
- */
-const totalRowStyle = /totalRow: \{[^}]*\}/.exec(sheet)?.[0] ?? '';
-assert(totalRowStyle.length > 0, 'the total row style is findable');
+const amountColStyle = /amountCol: \{[^}]*\}/.exec(sheet)?.[0] ?? '';
 assert(
-  !/dashed|borderWidth/.test(totalRowStyle),
+  amountColStyle.length > 0 && !/dashed|borderWidth/.test(amountColStyle),
   '...and is never drawn as an editable chip',
   'it is arithmetic — an outline would promise an edit that does nothing',
+);
+
+/*
+ * Opening a size and closing it again must change nothing. The field used to
+ * open on JavaScript's own "1.082kg", which a receipt that prints commas reads
+ * as a thousand and eighty-two.
+ */
+for (const [q, unit, mark] of [[1.082, 'kg', ','], [1.082, 'kg', '.'], [0.75, 'l', ','], [1500, 'g', ','], [6, null, ',']]) {
+  const shown = `${q} ${unit ?? ''}`.trim().replace('.', mark);
+  eq(`"${shown}" is read back as it was shown`, parseAmount(shown, mark)?.quantity, q);
+}
+assert(
+  /\.trim\(\)\.replace\('\.', decimal\)/.test(sheet) && /text: size,/.test(sheet),
+  '...and the field opens on the size as the paper writes it',
+);
+
+/* ------------------------------------------ which lines want a second look */
+
+{
+  const line = (raw) => ({ raw });
+  const paper = {
+    lines: [line('BANANAS'), line('YOGURT'), line('COFFEE')],
+    badLines: [1],
+    problems: [{ code: 'line', lines: 1 }, { code: 'prices', rows: [2, 9] }],
+  };
+  const read = (raw, cents, more = {}) => ({ ...buy(raw, raw, cents), raw: [raw], ...more });
+  const said = (p, cents = p.priceCents) => doubtOf(p, { priceCents: cents }, paper);
+  eq('a line that was read and adds up is left alone', said(read('BANANAS', 169)), null);
+  eq('a line that does not multiply out is marked', said(read('YOGURT', 299)), 'maths');
+  eq('a price read two ways is marked', said(read('COFFEE', 599)), 'twice');
+  eq('a price worked out rather than read is marked', said(read('WINE', 549, { amount: 'derived' })), 'derived');
+  eq('a price nobody could read is marked first', said(read('YOGURT', 0, { amount: 'unread' })), 'missing');
+  eq('...and typing one settles it', said(read('YOGURT', 0, { amount: 'unread' }), 249), null);
+  eq('a price somebody typed is theirs, whatever the scan thought', said(read('YOGURT', 299), 267), null);
+  // Receipts saved by earlier versions have neither list.
+  eq('an older saved receipt marks nothing', doubtOf(read('YOGURT', 299), { priceCents: 299 }, {}), null);
+}
+
+/* A line with a gap to fill lies open, so the thing to touch is on screen. */
+assert(
+  /const open = opened === p\.key \|\| isEditing \|\| doubt === 'missing';/.test(sheet),
+  'a line with no price opens by itself',
+);
+assert(
+  /const ink = palette\.light;/.test(sheet) && !/colors=\{colors\}/.test(sheet),
+  'everything printed on the paper is printed in the light colours',
+  'the paper stays white in dark mode, and pale ink on white cannot be read',
 );
 
 /*

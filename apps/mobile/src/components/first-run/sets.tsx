@@ -16,6 +16,7 @@ import Svg, { Path } from 'react-native-svg';
 import { GlassJar, LOW } from '@/components/glass-jar';
 import { KorbMark } from '@/components/korb-mark';
 import { Pressable } from '@/components/pressable';
+import { Rule } from '@/components/receipt-paper';
 import { aisleTint } from '@/lib/aisle';
 import { categoryLabel } from '@/lib/categorize';
 import {
@@ -314,6 +315,9 @@ export function Receipt({
             </View>
           ))}
           <View style={[styles.total, { height: totalH }]}>
+            <View style={[styles.placed, { left: 0, top: 0 }]}>
+              <Rule width={box.w - 36} />
+            </View>
             <Text style={styles.totalText} maxFontSizeMultiplier={1.1}>{t('firstRun.receiptTotal')}</Text>
             <Lit scan={scan} at={0.93}>
               <Text style={styles.totalText} maxFontSizeMultiplier={1.1}>{money(total)}</Text>
@@ -485,9 +489,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     marginHorizontal: 18,
-    borderTopWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: FAINT,
   },
   totalText: { fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: 27, lineHeight: 32, color: PRINT },
   corner: { position: 'absolute', width: 26, height: 26 },

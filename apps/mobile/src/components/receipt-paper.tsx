@@ -1,17 +1,10 @@
 import type { ReactNode } from 'react';
-import { useEffect, useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { cancelAnimation, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Line, Path, Rect } from 'react-native-svg';
 
-import { ItemPicture } from '@/components/item-picture';
-import { Receipt } from '@/components/first-run/sets';
 import { aisleTint } from '@/lib/aisle';
-import { receiptPaper, shelfFor } from '@/lib/first-run';
-import { DURATION } from '@/lib/motion';
 import type { ReceiptSource } from '@/lib/receipt-source';
 import { FAINT, PAPER, PRINT, TOOTH, torn } from '@/lib/receipt-paper';
-import { useLocale } from '@/store/locale';
 import { useTheme } from '@/theme';
 
 /**
@@ -36,61 +29,33 @@ export function Paper({
 }) {
   return (
     <View style={{ width }}>
-      {top && (
-        <Svg width={width} height={TOOTH} style={styles.edge}>
-          <Path d={torn(width, false)} fill={PAPER} />
-        </Svg>
-      )}
+      {top && <TornEdge width={width} />}
       <View style={[styles.sheet, style]}>{children}</View>
-      <Svg width={width} height={TOOTH} style={styles.edgeUnder}>
-        <Path d={torn(width, true)} fill={PAPER} />
-      </Svg>
+      <TornEdge width={width} down />
     </View>
   );
 }
 
-/** Whose groceries the sample is made of: places on the country's own shelf. */
-const SAMPLE = [6, 0, 4, 10];
+/** One torn edge, for paper long enough to be a list of its own. */
+export function TornEdge({ width, down = false }: { width: number; down?: boolean }) {
+  return (
+    <Svg width={width} height={TOOTH} style={down ? styles.edgeUnder : styles.edge}>
+      <Path d={torn(width, down)} fill={PAPER} />
+    </Svg>
+  );
+}
 
 /**
- * The first run's receipt being read, on its own: what the camera is for, shown
- * at the moment the phone asks for it.
+ * The printed rule between the parts of a receipt.
  *
- * One pass and it rests, prices lit. A loop would be a picture of waiting.
+ * Drawn, not a border: a dashed border on one side only is not drawn at all on
+ * an iPhone.
  */
-export function SampleReceipt({ width, height }: { width: number; height: number }) {
-  const { region } = useLocale();
-  const still = useReducedMotion();
-  const cast = useMemo(() => {
-    const shelf = shelfFor(region);
-    return SAMPLE.map((i) => shelf[i]);
-  }, [region]);
-  const paper = receiptPaper({ set: { x: 0, y: TOOTH, w: width, h: height - TOOTH * 2 }, tight: height < 260 }, cast);
-
-  const scan = useSharedValue(still ? 1 : 0);
-  useEffect(() => {
-    if (still) return;
-    scan.value = withDelay(DURATION.travel, withTiming(1, { duration: DURATION.sweep }));
-    return () => cancelAnimation(scan);
-  }, [scan, still]);
-
+export function Rule({ width }: { width: number }) {
   return (
-    <View
-      style={{ width, height }}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      pointerEvents="none"
-    >
-      <Receipt paper={paper} cast={cast} scan={scan} />
-      {cast.map((good, i) => {
-        const at = paper.placeOf(i);
-        return (
-          <View key={good.slug} style={{ position: 'absolute', left: at.x - at.size / 2, top: at.y - at.size / 2 }}>
-            <ItemPicture slug={good.slug} size={at.size} />
-          </View>
-        );
-      })}
-    </View>
+    <Svg width={width} height={2}>
+      <Line x1={0} y1={1} x2={width} y2={1} stroke={FAINT} strokeWidth={1.5} strokeDasharray="4 4" />
+    </Svg>
   );
 }
 

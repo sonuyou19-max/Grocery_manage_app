@@ -209,6 +209,34 @@ export function priceMissing(p: ReceiptPurchase, d: Decision | undefined): boole
   return p.amount === 'unread' && (d?.priceCents ?? p.priceCents) === 0;
 }
 
+/**
+ * Why a line deserves a second look, the most serious reason first, or null.
+ *
+ *   missing — no price could be read
+ *   maths   — the printed price is not the amount times the price each
+ *   twice   — read twice, and the two readings differ
+ *   derived — worked out from the rest of the receipt rather than read
+ *
+ * A price somebody has typed settles every one of them: from then on it is
+ * theirs, not the scan's.
+ */
+export type Doubt = 'missing' | 'maths' | 'twice' | 'derived';
+
+export function doubtOf(
+  p: ReceiptPurchase,
+  d: Decision | undefined,
+  receipt: Pick<ScannedReceipt, 'problems' | 'badLines' | 'lines'>,
+): Doubt | null {
+  if (priceMissing(p, d)) return 'missing';
+  if (d && d.priceCents !== p.priceCents) return null;
+  // A grouped line is known by what the till printed; the rows are positions.
+  const holds = (rows: readonly number[]) =>
+    rows.some((i) => receipt.lines?.[i] != null && p.raw.includes(receipt.lines[i].raw));
+  if (holds(receipt.badLines ?? [])) return 'maths';
+  if ((receipt.problems ?? []).some((x) => x.code === 'prices' && holds(x.rows))) return 'twice';
+  return p.amount === 'derived' ? 'derived' : null;
+}
+
 /** Discounts the rows already have in their price. The rest came off the whole shop. */
 const savedOnRows = (purchases: readonly ReceiptPurchase[]): number =>
   purchases.reduce((n, p) => n + (p.savedCents ?? 0), 0);

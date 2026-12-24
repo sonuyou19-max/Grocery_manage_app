@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -13,25 +13,35 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, {
+  cancelAnimation,
+  FadeIn,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Frosted } from '@/components/frosted';
 import { GlassView } from '@/components/glass';
+import { ItemEmoji } from '@/components/item-emoji';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { useToast } from '@/components/toast';
 import { MeshBackground } from '@/components/mesh-background';
+import { Rule, TornEdge } from '@/components/receipt-paper';
 import { PressScale } from '@/components/press-scale';
 import { Sheet, SheetHandle } from '@/components/sheet';
 import { currencySymbolFor } from '@/i18n';
 import { supermarketLabel } from '@/lib/supermarkets';
 import { DayPicker } from '@/components/day-picker';
 import { StorePickerSheet } from '@/components/store-picker-sheet';
-import { cascade } from '@/lib/cascade';
 import { haptics } from '@/lib/haptics';
 import { decimalMarkFor } from '@/i18n/regions';
+import { pictureFor } from '@/lib/item-picture';
 import { parsePriceToCents } from '@/lib/money';
+import { DURATION, EASE } from '@/lib/motion';
 import {
   displayName,
   productName,
@@ -40,8 +50,10 @@ import {
   type ScannedLine,
   type ReceiptPurchase,
 } from '@/lib/receipt';
+import { FAINT, PAPER, PRINT } from '@/lib/receipt-paper';
 import {
   assign,
+  doubtOf,
   groupPurchases,
   includedCount,
   includedTotal,
@@ -62,6 +74,7 @@ import {
   pickerOptions,
   unclaimed,
   type Decisions,
+  type Doubt,
 } from '@/lib/receipt-review';
 import {
   claimReceipt,
@@ -83,7 +96,7 @@ import { useGroceries } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
 import { useLocale } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
-import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { DISPLAY_FONT, palette, radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
  * Check what the scan read, then import it.
@@ -148,6 +161,20 @@ type EditField = 'price' | 'packs' | 'size' | 'paid' | 'discount';
 type Editing = { key: string; field: EditField; text: string } | null;
 
 /**
+ * The paper is white in dark mode too, so everything printed on it takes the
+ * light colours whatever the phone is set to.
+ */
+const ink = palette.light;
+
+/** What a marked line says about itself. */
+const DOUBT_KEY: Record<Doubt, string> = {
+  missing: 'receipt.priceNotRead',
+  maths: 'receipt.lineMaths',
+  twice: 'receipt.priceTwice',
+  derived: 'receipt.priceWorkedOut',
+};
+
+/**
  * The `key` the receipt's own chips edit under.
  *
  * The editing state is keyed by purchase, because until now every chip belonged
@@ -160,7 +187,7 @@ type Editing = { key: string; field: EditField; text: string } | null;
 const RECEIPT_KEY = ' receipt';
 
 export default function ReceiptReviewScreen() {
-  const { t, moneyIn, currency: own, region } = useLocale();
+  const { t, moneyIn, currency: own, region, language } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const scrollIndicator = useScrollIndicator();
@@ -319,6 +346,10 @@ export default function ReceiptReviewScreen() {
 
   const [editing, setEditing] = useState<Editing>(null);
   const [picking, setPicking] = useState<string | null>(null);
+  /** The line lying open. One at a time: the paper is for reading. */
+  const [opened, setOpened] = useState<string | null>(null);
+  /** Marked lines somebody has held against the paper and found right. */
+  const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
   /*
    * The picker's height, measured rather than guessed.
    *
@@ -327,7 +358,8 @@ export default function ReceiptReviewScreen() {
    * has hidden the question it is asking. Nine list items used to run the whole
    * screen with no way to scroll.
    */
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
+  const paperW = windowWidth - spacing.md * 2;
   const pickerCap = Math.round(windowHeight * 0.6);
   // The estimate only paints the first frame, before onLayout has fired; the
   // sheet is still animating in for another 220ms after that.
@@ -480,7 +512,7 @@ export default function ReceiptReviewScreen() {
   const when = {
     label: dateBlank
       ? t('receipt.datePick')
-      : new Date(chosen).toLocaleDateString(undefined, {
+      : new Date(chosen).toLocaleDateString(language, {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
@@ -490,6 +522,17 @@ export default function ReceiptReviewScreen() {
     substituted: !dateBlank && Number.isFinite(printed) && printed !== chosen,
   };
   const dateInvalid = dateFlagged && dateBlank;
+
+  // How many lines still want a look, and whether there is nothing to look at.
+  const doubts = new Map(purchases.map((p) => [p.key, doubtOf(p, decisions.get(p.key), receipt)]));
+  const marks = purchases.filter(
+    (p) => decisions.get(p.key)?.include === true && !settled.has(p.key) && doubts.get(p.key) != null,
+  ).length;
+  // Said once: a problem marked on its own line is not listed above as well.
+  const marked = new Set(doubts.values());
+  const onLine = (code: ReceiptProblem['code']) =>
+    (code === 'line' && marked.has('maths')) || (code === 'prices' && marked.has('twice'));
+  const adds = receipt.reconciled && warning == null && marks === 0 && !gap;
 
   const sections = [
     { key: 'matched' as const, title: t('receipt.groupMatched'), data: matched },
@@ -730,7 +773,7 @@ export default function ReceiptReviewScreen() {
     goBack();
   };
 
-  const renderRow = (p: ReceiptPurchase, order: number) => {
+  const renderRow = (p: ReceiptPurchase, first: boolean) => {
     const d = decisions.get(p.key);
     if (!d) return null;
     const target = d.itemId != null ? byId.get(d.itemId) : null;
@@ -774,225 +817,234 @@ export default function ReceiptReviewScreen() {
     const shownUnit = typedUnit ?? unitCents;
     const shownTotal = typedUnit == null ? d.priceCents : typedUnit * Math.max(1, d.packs);
 
+    const doubt = settled.has(p.key) ? null : (doubts.get(p.key) ?? null);
+    /*
+     * A line lies closed: what it is and what it cost, the way it is printed.
+     * It opens on a tap, and by itself when there is a gap to fill, because
+     * there the thing to touch has to be on screen already.
+     */
+    const open = opened === p.key || isEditing || doubt === 'missing';
+    const name = productName(p);
+    // With the paper's own decimal mark, on screen and in the field. A field
+    // that opened on "1.082kg" was read back on a German receipt as 1082 kg.
+    const size =
+      d.quantity == null ? '' : `${d.quantity} ${d.unit ?? ''}`.trim().replace('.', decimal);
+    const paidMore = p.savedCents != null && d.priceCents === p.priceCents;
+    // A row matched to a list item of the same name has nothing to add.
+    const landedOn = target && target.name.toLowerCase() !== name.toLowerCase() ? target.name : null;
+
     return (
-      <Animated.View
-        entering={cascade(order)}
-        style={[styles.row, { borderColor: colors.line }, !d.include && styles.excluded]}
-      >
-        <Pressable
-          onPress={() => {
-            haptics.tick();
-            setDecisions((prev) => setInclude(prev, p.key, !d.include));
-          }}
-          hitSlop={8}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: d.include }}
-          accessibilityLabel={p.name}
-        >
-          <Ionicons
-            name={d.include ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={d.include ? colors.accent : colors.muted}
-          />
-        </Pressable>
-
-        {/* Outside the text column, beside the checkbox. Inside it, the glyph
-            and the name competed for the same flexible width — and an emoji
-            never needs to shrink. */}
-        <Text style={styles.emoji}>{p.emoji ?? '🧾'}</Text>
-
-        <View style={styles.grow}>
-          {/*
-            The PRODUCT, which is what this becomes. The brand and the size sit
-            below it rather than inside it — that separation is the whole point:
-            it is what lets "milk" stay one item across Delhaize's litre and
-            Alpro's, and what makes their prices comparable at all.
-          */}
-          <Text style={[type.body, { color: colors.ink }]} numberOfLines={2}>
-            {productName(p)}
-          </Text>
-
-          {/*
-            Everything the receipt knew that is NOT the product's identity.
-
-            The brand keeps its own chip rather than joining a run of muted
-            text: it is the field this whole separation exists for, and making
-            it visually distinct is what says "this is a property of the
-            purchase, not part of what the thing is". The size and count follow
-            it as plain text — they are measurements, not identities.
-          */}
-          {p.brand && (
-            <View style={styles.factRow}>
-              <View style={[styles.brand, { borderColor: colors.line }]}>
-                <Text style={[type.label, { color: colors.muted }]} numberOfLines={1}>
-                  {p.brand}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/*
-            The till's own words, always — but each distinct line once.
-
-            Four cartons of milk print four identical rows, and showing all four
-            spent sixty pixels saying one thing on the screen where height is
-            what lets you hold the paper beside the phone. The printing is the
-            only thing here that is not an interpretation, so it stays; the
-            repetition does not, and the count says what was dropped.
-          */}
-          {collapseRaw(p.raw).map(({ text, count }) => (
-            <Text key={text} style={[type.label, { color: colors.muted }]} numberOfLines={1}>
-              {text}
-              {count > 1 ? `  ×${count}` : ''}
-            </Text>
-          ))}
-
-          {/* Said on the row itself, because only this row has the problem. A
-              price typed over a worked-out one is the shopper's own. */}
-          {(noPrice || (p.amount === 'derived' && d.priceCents === p.priceCents)) && (
-            <Text style={[type.label, { color: colors.ink }]}>
-              {t(noPrice ? 'receipt.priceNotRead' : 'receipt.priceWorkedOut')}
-            </Text>
-          )}
-
-          {/* The paper prints the full price, so say how this one was reached.
-              Not beside a price the shopper has typed: that one is their own. */}
-          {p.savedCents != null && d.priceCents === p.priceCents && (
-            <Text style={[type.label, { color: colors.muted }]}>
-              {t('receipt.priceDiscounted', {
-                full: money(p.priceCents + p.savedCents),
-                off: money(p.savedCents),
-              })}
-            </Text>
-          )}
-
-          {/* Brand and match sit together on a wrapping row UNDER the name.
-              Beside it they were a third claimant on one line of a phone —
-              `DOUWE EGBERTS oploskoffie dessert glas 200g` plus a chip plus a
-              price does not fit, and the chip was the piece that got pushed off
-              the screen edge. */}
-          <View style={styles.metaRow}>
-            <Pressable
-              onPress={() => {
-                haptics.tick();
-                setPicking(p.key);
-              }}
-              hitSlop={6}
-              accessibilityRole="button"
-              style={styles.shrink}
-            >
-              <Text
-                style={[type.label, { color: target ? colors.accent : colors.muted }]}
-                numberOfLines={1}
-              >
-                {target
-                  ? t('receipt.onList', { name: target.name })
-                  : t('receipt.notOnList')}
-                {'  '}
-                <Ionicons name="chevron-down" size={11} />
+      <View style={[styles.row, first && styles.rowFirst]}>
+        <View style={[styles.line, doubt && styles.marked, !d.include && styles.excluded]}>
+          <Pressable
+            onPress={() => {
+              haptics.tick();
+              setOpened(open && doubt !== 'missing' ? null : p.key);
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            style={styles.lineTop}
+          >
+            <ItemEmoji
+              name={p.name}
+              category={p.category ?? 'other'}
+              size={22}
+              picture={pictureFor(name, p.category ?? 'other') ?? undefined}
+              glyph={p.emoji ?? undefined}
+            />
+            <View style={styles.grow}>
+              {/* The PRODUCT, which is what this becomes. The brand and the size
+                  sit below it rather than inside it: that separation is what
+                  lets "milk" stay one item across every dairy that sells it. */}
+              <Text style={[type.body, styles.name, !d.include && styles.struck]} numberOfLines={2}>
+                {productName(p)}
               </Text>
-            </Pressable>
-          </View>
-        </View>
 
-        {/*
-          THE EDITABLE GROUP: price, size, pack count, then the total.
+              {/* The till's own words, always, but each distinct line once. The
+                  only thing here that is not an interpretation, and so the only
+                  thing an interpretation can be checked against. */}
+              {collapseRaw(p.raw).map(({ text, count }) => (
+                <Text key={text} style={[type.label, styles.faint]} numberOfLines={1}>
+                  {text}
+                  {count > 1 ? `  ×${count}` : ''}
+                </Text>
+              ))}
 
-          A column of its OWN, fixed width, that never shrinks. This is the
-          overlap that bit before — the amount used to be a bare sibling of a
-          text column with nothing stopping it growing, so a long product name
-          ran under the price and the two painted on top of each other.
-          Reserving the width gives the name a real boundary to wrap against,
-          and the row does not jump when a chip opens because every state is the
-          same size.
+              {!open && landedOn && (
+                <View style={styles.landed}>
+                  <Ionicons name="checkmark" size={13} color={ink.accent} />
+                  <Text style={[type.label, styles.shrink, { color: ink.accent }]} numberOfLines={1}>
+                    {landedOn}
+                  </Text>
+                </View>
+              )}
 
-          A dashed outline means "typing here changes this". Nothing else on the
-          row borrows it — the match pill is the row's only green thing, so
-          green keeps meaning "matched to your list" and dashes keep meaning
-          "editable". Two signals, two jobs.
-        */}
-        <View style={styles.amountCol}>
-          <View style={styles.chipRow}>
-            <EditChip
-              accessibilityLabel={t('receipt.editPrice')}
-              open={isEditing && editing.field === 'price'}
-              text={editing?.text ?? ''}
-              onChangeText={(text) => setEditing({ key: p.key, field: 'price', text })}
-              onOpen={() =>
-                setEditing({
-                  key: p.key,
-                  field: 'price',
-                  text: noPrice ? '' : (unitCents / 100).toFixed(2),
-                })
-              }
-              onDone={commitEdit}
-              keyboardType="decimal-pad"
-              colors={colors}
-            >
-              {noPrice ? unknownPrice : money(shownUnit)}
-            </EditChip>
+              {/* Said on the row itself, because only this row has the problem. */}
+              {doubt && (
+                <Text style={[type.label, styles.doubt]}>
+                  {t(DOUBT_KEY[doubt])}
+                </Text>
+              )}
 
-            {/*
-              The size. Empty is a real state and looks different: no fill, grey
-              dashes, an ellipsis — a gap you may fill rather than a value you
-              might mistake for one.
-            */}
-            <EditChip
-              accessibilityLabel={t('receipt.editSize')}
-              open={isEditing && editing.field === 'size'}
-              empty={d.quantity == null}
-              text={editing?.text ?? ''}
-              onChangeText={(text) => setEditing({ key: p.key, field: 'size', text })}
-              onOpen={() =>
-                setEditing({
-                  key: p.key,
-                  field: 'size',
-                  text: d.quantity == null ? '' : `${d.quantity}${d.unit ?? ''}`,
-                })
-              }
-              onDone={commitEdit}
-              colors={colors}
-            >
-              {d.quantity == null ? '···' : `${d.quantity} ${d.unit ?? ''}`.trim()}
-            </EditChip>
-
-            {/*
-              A pack count of one is not missing — the receipt said one — so it
-              gets a real chip rather than the placeholder. Only a genuine
-              unknown earns the ellipsis, or every row of every receipt would
-              carry one.
-            */}
-            <EditChip
-              accessibilityLabel={t('receipt.editPacks')}
-              open={isEditing && editing.field === 'packs'}
-              text={editing?.text ?? ''}
-              onChangeText={(text) => setEditing({ key: p.key, field: 'packs', text })}
-              onOpen={() => setEditing({ key: p.key, field: 'packs', text: String(d.packs) })}
-              onDone={commitEdit}
-              keyboardType="number-pad"
-              colors={colors}
-            >
-              {`× ${d.packs}`}
-            </EditChip>
-          </View>
-
-          {/*
-            The total: arithmetic, so no outline, no fill, nothing that invites a
-            tap a tap could not honour. Only when the product arrived as more
-            than one pack — below that the price chip already IS the total, and
-            printing it twice says nothing.
-          */}
-          {d.packs > 1 && (!noPrice || typedUnit != null) && (
-            <View style={styles.totalRow}>
-              <Text style={[type.label, { color: colors.muted }]}>{t('receipt.lineTotal')}</Text>
-              {/* shownTotal, not d.priceCents: the multiplication has to be
-                  visible while the price is being typed, or the row spends the
-                  whole edit saying the opposite of what it will do. */}
-              <Text style={[type.price, { color: colors.ink }]}>{money(shownTotal)}</Text>
+              {/* The paper prints the full price, so say how this one was
+                  reached. Not beside a price the shopper has typed. */}
+              {paidMore && (
+                <Text style={[type.label, styles.faint]}>
+                  {t('receipt.priceDiscounted', {
+                    full: money(p.priceCents + (p.savedCents ?? 0)),
+                    off: money(p.savedCents ?? 0),
+                  })}
+                </Text>
+              )}
             </View>
+
+            {/*
+              What the line came to, in a column of its OWN that never shrinks:
+              the amount was once a bare sibling of the name, and a long name ran
+              under it. shownTotal, so the multiplication is on screen while the
+              price is still being typed.
+            */}
+            <View style={styles.amountCol}>
+              {(!noPrice || typedUnit != null) && (
+                <Text
+                  style={[type.price, styles.name, !d.include && styles.struck]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {money(shownTotal)}
+                </Text>
+              )}
+              {!open && (d.packs > 1 || d.quantity != null) && (
+                <Text style={[type.label, styles.faint]} numberOfLines={1} adjustsFontSizeToFit>
+                  {[d.packs > 1 && `${d.packs} ×`, size].filter(Boolean).join(' ')}
+                </Text>
+              )}
+            </View>
+          </Pressable>
+
+          {open && (
+            <Animated.View entering={opened === p.key ? FadeIn.duration(DURATION.settle) : undefined} style={styles.details}>
+              {/*
+                THE EDITABLE GROUP. A dashed outline means "typing here changes
+                this", and nothing else on the paper borrows it.
+              */}
+              <View style={styles.chipRow}>
+                <Labelled label={t('receipt.perPack')}>
+                  <EditChip
+                    accessibilityLabel={t('receipt.editPrice')}
+                    open={isEditing && editing.field === 'price'}
+                    text={editing?.text ?? ''}
+                    onChangeText={(text) => setEditing({ key: p.key, field: 'price', text })}
+                    onOpen={() =>
+                      setEditing({
+                        key: p.key,
+                        field: 'price',
+                        text: noPrice ? '' : (unitCents / 100).toFixed(2),
+                      })
+                    }
+                    onDone={commitEdit}
+                    keyboardType="decimal-pad"
+                    colors={ink}
+                  >
+                    {noPrice ? unknownPrice : money(shownUnit)}
+                  </EditChip>
+                </Labelled>
+
+                {/* Empty is a real state and looks different: grey dashes and an
+                    ellipsis, a gap you may fill. */}
+                <Labelled label={t('receipt.packSize')}>
+                  <EditChip
+                    accessibilityLabel={t('receipt.editSize')}
+                    open={isEditing && editing.field === 'size'}
+                    empty={d.quantity == null}
+                    text={editing?.text ?? ''}
+                    onChangeText={(text) => setEditing({ key: p.key, field: 'size', text })}
+                    onOpen={() =>
+                      setEditing({
+                        key: p.key,
+                        field: 'size',
+                        text: size,
+                      })
+                    }
+                    onDone={commitEdit}
+                    colors={ink}
+                  >
+                    {d.quantity == null ? '···' : size}
+                  </EditChip>
+                </Labelled>
+
+                {/* A pack count of one is not missing, the receipt said one, so
+                    it is a real chip rather than the placeholder. */}
+                <Labelled label={t('receipt.packCount')}>
+                  <EditChip
+                    accessibilityLabel={t('receipt.editPacks')}
+                    open={isEditing && editing.field === 'packs'}
+                    text={editing?.text ?? ''}
+                    onChangeText={(text) => setEditing({ key: p.key, field: 'packs', text })}
+                    onOpen={() => setEditing({ key: p.key, field: 'packs', text: String(d.packs) })}
+                    onDone={commitEdit}
+                    keyboardType="number-pad"
+                    colors={ink}
+                  >
+                    {`× ${d.packs}`}
+                  </EditChip>
+                </Labelled>
+              </View>
+
+              {p.brand && (
+                <View style={[styles.brand, { borderColor: ink.line }]}>
+                  <Text style={[type.label, styles.faint]} numberOfLines={1}>
+                    {p.brand}
+                  </Text>
+                </View>
+              )}
+
+              <View style={styles.actions}>
+                <PressScale
+                  onPress={() => {
+                    haptics.tick();
+                    setPicking(p.key);
+                  }}
+                  accessibilityRole="button"
+                  style={[styles.action, styles.shrink, { backgroundColor: target ? ink.accentSoft : ink.bg }]}
+                >
+                  <Text style={[type.sub, styles.shrink, { color: target ? ink.accent : ink.ink }]} numberOfLines={1}>
+                    {target ? t('receipt.onList', { name: target.name }) : t('receipt.notOnList')}
+                  </Text>
+                  <Ionicons name="chevron-down" size={14} color={target ? ink.accent : ink.ink} />
+                </PressScale>
+                <PressScale
+                  onPress={() => {
+                    haptics.tick();
+                    setDecisions((prev) => setInclude(prev, p.key, !d.include));
+                    if (d.include) setOpened(null);
+                  }}
+                  accessibilityRole="button"
+                  style={[styles.action, { backgroundColor: ink.bg }]}
+                >
+                  <Text style={[type.sub, { color: ink.ink }]}>
+                    {t(d.include ? 'receipt.leaveOut' : 'receipt.putBack')}
+                  </Text>
+                </PressScale>
+                {doubt && doubt !== 'missing' && (
+                  <PressScale
+                    onPress={() => {
+                      haptics.success();
+                      setSettled((prev) => new Set(prev).add(p.key));
+                      setOpened(null);
+                    }}
+                    accessibilityRole="button"
+                    style={[styles.action, { backgroundColor: ink.accent }]}
+                  >
+                    <Ionicons name="checkmark" size={16} color={ink.accentInk} />
+                    <Text style={[type.sub, { color: ink.accentInk }]}>{t('receipt.looksRight')}</Text>
+                  </PressScale>
+                )}
+              </View>
+            </Animated.View>
           )}
         </View>
-      </Animated.View>
+      </View>
     );
   };
 
@@ -1006,222 +1058,226 @@ export default function ReceiptReviewScreen() {
             two figures they belong with. */}
         <Header title={t('receipt.reviewTitle')} subtitle={null} />
 
-        <SectionList
-          sections={sections}
-          keyExtractor={(p) => p.key}
-          stickySectionHeadersEnabled
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.list, { paddingBottom: spacing.xxl }]}
-          ListHeaderComponent={
-            <View style={styles.head}>
-              {/*
-                The banner, first and plainly.
+        <Feed>
+          <SectionList
+            sections={sections}
+            keyExtractor={(p) => p.key}
+            stickySectionHeadersEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.list, { paddingBottom: spacing.xxl }]}
+            ListHeaderComponent={
+              <View style={styles.head}>
+                {/*
+                  The banner, first and plainly.
 
-                It says one specific thing: the lines we read do not add up to
-                the total the receipt prints about itself. That is not the same
-                as "something is wrong with your shopping" and it is not the
-                same as a failed scan — it means at least one number on this
-                screen is not the number on the paper, and there is no way to
-                know which. Hence: check before trusting, with the receipt's own
-                complaints listed underneath.
-              */}
-              {warning && (
-                <View style={[styles.banner, { borderColor: colors.warn }]}>
-                  <Ionicons name="warning-outline" size={20} color={colors.warn} />
-                  <View style={styles.grow}>
-                    <Text style={[type.body, { color: colors.ink }]}>{warning}</Text>
+                  It says one specific thing: the lines we read do not add up to
+                  the total the receipt prints about itself. That is not the same
+                  as "something is wrong with your shopping" and it is not the
+                  same as a failed scan — it means at least one number on this
+                  screen is not the number on the paper, and there is no way to
+                  know which. Hence: check before trusting, with the receipt's own
+                  complaints listed underneath.
+                */}
+                {warning && (
+                  <View style={[styles.note, { backgroundColor: ink.yolk }]}>
+                    <Text style={[type.body, { color: ink.yolkInk }]}>{warning}</Text>
                     {receipt.problems
                       .map((p) => ({ code: p.code, text: phrase(p, t, money, receipt.lines) }))
-                      .filter((p) => p.text && p.text !== warning)
+                      .filter((p) => p.text && p.text !== warning && !onLine(p.code))
                       .map((p) => (
-                        <Text key={p.code} style={[type.label, { color: colors.muted }]}>
+                        <Text key={p.code} style={[type.sub, { color: ink.yolkInk }]}>
                           {p.text}
                         </Text>
                       ))}
                     {receipt.problems.length > 0 && blanks > 0 && (
-                      <Text style={[type.label, { color: colors.muted }]}>
+                      <Text style={[type.sub, { color: ink.yolkInk }]}>
                         {t('receipt.pricesMissing', { count: blanks, mark: unknownPrice })}
                       </Text>
                     )}
                   </View>
-                </View>
-              )}
+                )}
 
-              {when.substituted && (
-                <View style={[styles.banner, { borderColor: colors.line }]}>
-                  <Ionicons name="calendar-outline" size={20} color={colors.muted} />
-                  <Text style={[type.sub, styles.grow, { color: colors.ink }]}>
-                    {t('receipt.dateSubstituted', {
-                      printed: new Date(printed).toLocaleDateString(undefined, {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                      }),
-                      used: when.label,
-                    })}
-                  </Text>
-                </View>
-              )}
-
-              {/*
-                WHAT THE RECEIPT IS, in one row of things you can change.
-
-                The shop and the date used to sit in the header subtitle,
-                styled as a caption — which is what they looked like and not
-                what they were: both decide where every purchase on this screen
-                gets filed. The shop is the key every price comparison groups
-                by, and the date is the instant each purchase is recorded at. A
-                receipt read as the wrong Carrefour, or dated a day out, is a
-                whole shop landing in the wrong place with nothing on screen
-                having looked wrong.
-
-                So they join the two figures they belong with, in the same
-                dashed outline the line chips use. The outline is the only
-                affordance on this screen: it means "typing here changes this",
-                and it now means it about the receipt as well as about a row.
-
-                Left to right in the order a person checks a receipt: which
-                shop, which day, what it came to, what came off.
-              */}
-              <View style={styles.totals}>
-                <TapChip
-                  label={t('receipt.store')}
-                  value={supermarketLabel(receipt.store) ?? t('receipt.unknownStore')}
-                  empty={receipt.store == null}
-                  onPress={() => setPickingStore(true)}
-                  accessibilityLabel={t('receipt.storeChange')}
-                  colors={colors}
-                />
-                <TapChip
-                  label={t('receipt.date')}
-                  value={when.label}
-                  empty={dateBlank}
-                  invalid={dateInvalid}
-                  onPress={() => setPickingDate(true)}
-                  accessibilityLabel={t('receipt.dateChange')}
-                  colors={colors}
-                />
-                <FieldChip
-                  label={t('receipt.paid')}
-                  value={money(receipt.paidCents)}
-                  open={editing?.key === RECEIPT_KEY && editing.field === 'paid'}
-                  text={editing?.key === RECEIPT_KEY ? editing.text : ''}
-                  onChangeText={(text) =>
-                    setEditing((e) => (e ? { ...e, text } : e))
-                  }
-                  onOpen={() =>
-                    setEditing({
-                      key: RECEIPT_KEY,
-                      field: 'paid',
-                      text: (receipt.paidCents / 100).toFixed(2),
-                    })
-                  }
-                  onDone={commitEdit}
-                  accessibilityLabel={t('receipt.paidChange')}
-                  colors={colors}
-                />
-                {/*
-                  DISCOUNTS ARE ALWAYS SHOWN, even at zero — unlike the deposit
-                  beside them, which is dropped when there is none.
-
-                  The difference is what a blank means. A receipt with no
-                  deposit is ordinary and says nothing; a receipt where the
-                  discount reads zero and should not is the specific fault this
-                  household has been bitten by, and a chip that disappears
-                  exactly when the number is wrong is a chip you cannot use to
-                  correct it.
-                */}
-                <FieldChip
-                  label={t('receipt.discount')}
-                  value={money(receipt.discountCents)}
-                  open={editing?.key === RECEIPT_KEY && editing.field === 'discount'}
-                  text={editing?.key === RECEIPT_KEY ? editing.text : ''}
-                  onChangeText={(text) =>
-                    setEditing((e) => (e ? { ...e, text } : e))
-                  }
-                  onOpen={() =>
-                    setEditing({
-                      key: RECEIPT_KEY,
-                      field: 'discount',
-                      text: (receipt.discountCents / 100).toFixed(2),
-                    })
-                  }
-                  onDone={commitEdit}
-                  accessibilityLabel={t('receipt.discountChange')}
-                  colors={colors}
-                />
-              </View>
-              {/* The deposit stays a plain reading. It is money on the paper
-                  that is not a purchase and not a saving, nothing downstream
-                  keys on it, and there is nothing a shopper would want to say
-                  about it that the paid total does not already carry. */}
-              {receipt.depositCents !== 0 && (
-                <View style={styles.deposit}>
-                  <Total label={t('receipt.deposit')} value={money(receipt.depositCents)} />
-                </View>
-              )}
-              {foreign && (
-                <View style={styles.foreign}>
-                  <Text style={[type.sub, { color: colors.muted }]}>
-                    {t('receipt.foreignMoney', { currency, own })}
-                  </Text>
-                  <PressScale
-                    onPress={() => setEdits((e) => ({ ...e, currency: own }))}
-                    accessibilityRole="button"
-                    style={styles.foreignFix}
-                  >
-                    <Text style={[type.sub, { color: colors.accent }]}>
-                      {t('receipt.foreignMoneyFix', { own })}
+                {when.substituted && (
+                  <View style={[styles.note, { backgroundColor: ink.yolk }]}>
+                    <Text style={[type.sub, { color: ink.yolkInk }]}>
+                      {t('receipt.dateSubstituted', {
+                        printed: new Date(printed).toLocaleDateString(language, {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        }),
+                        used: when.label,
+                      })}
                     </Text>
-                  </PressScale>
-                </View>
-              )}
-            </View>
-          }
-          renderSectionHeader={({ section }) => (
-            <Frosted over="mesh" style={styles.sectionHead}>
-              <Text style={[type.label, { color: colors.ink }]}>{section.title}</Text>
-              <Text style={[type.label, { color: colors.muted }]}>
-                {'·'} {section.data.length}
-              </Text>
-            </Frosted>
-          )}
-          renderItem={({ item, index, section }) =>
-            renderRow(item, section.key === 'matched' ? index : matched.length + index)
-          }
-          ListFooterComponent={
-            /*
-              WHAT THE RECEIPT DID NOT ACCOUNT FOR — and only on a fresh scan.
+                  </View>
+                )}
 
-              On an import this is a short, useful list: rows you wrote down
-              that the receipt has no line for, which usually means you did not
-              buy them. On a reopened receipt the candidates are the whole
-              pantry, so "unclaimed" would be every item the household has ever
-              bought minus this one shop — hundreds of rows answering a question
-              nobody asked.
-            */
-            !amending && missing.length > 0 ? (
-              <View style={styles.missing}>
-                <Text style={[type.label, { color: colors.muted }]}>
-                  {t('receipt.groupMissing')}
-                </Text>
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {t('receipt.groupMissingBody')}
-                </Text>
-                <View style={styles.missingRows}>
-                  {missing.map((c) => (
-                    <View key={c.id} style={[styles.chip, { borderColor: colors.line }]}>
-                      <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-                        {c.name}
-                      </Text>
+                {/*
+                  WHAT THE RECEIPT IS, at the head of the paper, where it is
+                  printed: which shop, which day, what it came to, what came off.
+                  In the order a person checks them.
+
+                  All four decide where every purchase below gets filed, so all
+                  four wear the dashed outline that means "this can be changed". A
+                  receipt read as the wrong branch, or dated a day out, is a whole
+                  shop landing in the wrong place with nothing having looked wrong.
+                */}
+                <View>
+                  <TornEdge width={paperW} />
+                  <View style={styles.paperHead}>
+                    <View style={styles.totals}>
+                      <TapChip
+                        heading
+                        label={t('receipt.store')}
+                        value={supermarketLabel(receipt.store) ?? t('receipt.unknownStore')}
+                        empty={receipt.store == null}
+                        onPress={() => setPickingStore(true)}
+                        accessibilityLabel={t('receipt.storeChange')}
+                        colors={ink}
+                      />
+                      <TapChip
+                        label={t('receipt.date')}
+                        value={when.label}
+                        empty={dateBlank}
+                        invalid={dateInvalid}
+                        onPress={() => setPickingDate(true)}
+                        accessibilityLabel={t('receipt.dateChange')}
+                        colors={ink}
+                      />
+                      <Rule width={paperW - spacing.lg * 2} />
+                      <FieldChip
+                        main
+                        label={t('receipt.paid')}
+                        value={money(receipt.paidCents)}
+                        open={editing?.key === RECEIPT_KEY && editing.field === 'paid'}
+                        text={editing?.key === RECEIPT_KEY ? editing.text : ''}
+                        onChangeText={(text) => setEditing((e) => (e ? { ...e, text } : e))}
+                        onOpen={() =>
+                          setEditing({
+                            key: RECEIPT_KEY,
+                            field: 'paid',
+                            text: (receipt.paidCents / 100).toFixed(2),
+                          })
+                        }
+                        onDone={commitEdit}
+                        accessibilityLabel={t('receipt.paidChange')}
+                        colors={ink}
+                      />
+                      {/*
+                        DISCOUNTS ARE ALWAYS SHOWN, even at zero, unlike the
+                        deposit. A receipt with no deposit is ordinary; a discount
+                        that reads zero and should not is a real fault, and a chip
+                        that disappears exactly when the number is wrong is one you
+                        cannot use to correct it.
+                      */}
+                      <FieldChip
+                        label={t('receipt.discount')}
+                        value={money(receipt.discountCents)}
+                        open={editing?.key === RECEIPT_KEY && editing.field === 'discount'}
+                        text={editing?.key === RECEIPT_KEY ? editing.text : ''}
+                        onChangeText={(text) => setEditing((e) => (e ? { ...e, text } : e))}
+                        onOpen={() =>
+                          setEditing({
+                            key: RECEIPT_KEY,
+                            field: 'discount',
+                            text: (receipt.discountCents / 100).toFixed(2),
+                          })
+                        }
+                        onDone={commitEdit}
+                        accessibilityLabel={t('receipt.discountChange')}
+                        colors={ink}
+                      />
                     </View>
-                  ))}
+                    {/* The deposit stays a plain reading: money on the paper that is
+                        not a purchase and not a saving. */}
+                    {receipt.depositCents !== 0 && (
+                      <View style={styles.field}>
+                        <Text style={[type.sub, styles.faint]}>{t('receipt.deposit')}</Text>
+                        <Text style={[type.sub, styles.figure]}>{money(receipt.depositCents)}</Text>
+                      </View>
+                    )}
+                    {foreign && (
+                      <View>
+                        <Text style={[type.sub, styles.faint]}>
+                          {t('receipt.foreignMoney', { currency, own })}
+                        </Text>
+                        <PressScale
+                          onPress={() => setEdits((e) => ({ ...e, currency: own }))}
+                          accessibilityRole="button"
+                          style={styles.foreignFix}
+                        >
+                          <Text style={[type.sub, { color: ink.accent }]}>
+                            {t('receipt.foreignMoneyFix', { own })}
+                          </Text>
+                        </PressScale>
+                      </View>
+                    )}
+                    {/* One stamp, for the only thing worth knowing before the
+                        lines: that they come to what was paid, or how many do not
+                        look right. */}
+                    {(adds || marks > 0) && (
+                      <View
+                        style={[
+                          styles.stamp,
+                          adds ? { borderColor: ink.accent } : { borderColor: ink.yolk, backgroundColor: ink.yolk },
+                        ]}
+                      >
+                        <Text style={[styles.stampText, { color: adds ? ink.accent : ink.yolkInk }]}>
+                          {adds ? t('receipt.addsUp') : t('receipt.toCheck', { count: marks })}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
               </View>
-            ) : undefined
-          }
-        />
+            }
+            renderSectionHeader={({ section }) => (
+              <View style={styles.sectionHead}>
+                <Rule width={paperW - spacing.lg * 2} />
+                <View style={styles.sectionTitle}>
+                  <Text style={[type.h3, styles.name]}>{section.title}</Text>
+                  <Text style={[type.sub, styles.faint]}>{section.data.length}</Text>
+                </View>
+              </View>
+            )}
+            renderItem={({ item, index }) => renderRow(item, index === 0)}
+            ListFooterComponent={
+              /*
+                WHAT THE RECEIPT DID NOT ACCOUNT FOR — and only on a fresh scan.
+
+                On an import this is a short, useful list: rows you wrote down
+                that the receipt has no line for, which usually means you did not
+                buy them. On a reopened receipt the candidates are the whole
+                pantry, so "unclaimed" would be every item the household has ever
+                bought minus this one shop — hundreds of rows answering a question
+                nobody asked.
+              */
+              <>
+                <TornEdge width={paperW} down />
+                {!amending && missing.length > 0 ? (
+                  <View style={styles.missing}>
+                    <Text style={[type.label, { color: colors.muted }]}>
+                      {t('receipt.groupMissing')}
+                    </Text>
+                    <Text style={[type.sub, { color: colors.muted }]}>
+                      {t('receipt.groupMissingBody')}
+                    </Text>
+                    <View style={styles.missingRows}>
+                      {missing.map((c) => (
+                        <View key={c.id} style={[styles.chip, { borderColor: colors.line }]}>
+                          <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
+                            {c.name}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+              </>
+            }
+          />
+        </Feed>
 
         {/*
           What the import comes to, and nothing about whether it "should".
@@ -1473,6 +1529,7 @@ export default function ReceiptReviewScreen() {
 function TapChip({
   label,
   value,
+  heading,
   empty,
   invalid,
   onPress,
@@ -1481,6 +1538,8 @@ function TapChip({
 }: {
   label: string;
   value: string;
+  /** The shop's name, printed large at the head of the paper. */
+  heading?: boolean;
   empty?: boolean;
   /** Required and missing: the outline and the value turn the alarm colour. */
   invalid?: boolean;
@@ -1489,43 +1548,44 @@ function TapChip({
   colors: { ink: string; muted: string; line: string; accent: string; crit: string };
 }) {
   return (
-    <View style={styles.total}>
-      <Text style={[type.label, { color: colors.muted }]}>{label}</Text>
-      <Pressable
-        onPress={() => {
-          haptics.tick();
-          onPress();
-        }}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+    <Pressable
+      onPress={() => {
+        haptics.tick();
+        onPress();
+      }}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}. ${accessibilityLabel}`}
+      style={[
+        styles.editChip,
+        styles.headChip,
+        { borderColor: invalid ? colors.crit : empty ? colors.line : colors.accent },
+      ]}
+    >
+      <Text
         style={[
-          styles.editChip,
-          { borderColor: invalid ? colors.crit : empty ? colors.line : colors.accent },
+          heading ? styles.shop : styles.chipText,
+          { color: invalid ? colors.crit : empty ? colors.muted : colors.ink },
         ]}
+        numberOfLines={heading ? 2 : 1}
       >
-        <Text
-          style={[
-            styles.chipText,
-            { color: invalid ? colors.crit : empty ? colors.muted : colors.ink },
-          ]}
-          numberOfLines={1}
-        >
-          {value}
-        </Text>
-      </Pressable>
-    </View>
+        {value}
+      </Text>
+    </Pressable>
   );
 }
 
-/** A labelled EditChip, for the receipt's own two figures. */
+/** One printed figure of the receipt's own, its name on the left. */
 function FieldChip({
   label,
   value,
+  main,
   ...rest
 }: {
   label: string;
   value: string;
+  /** What was paid: the one figure the rest are checked against. */
+  main?: boolean;
   open: boolean;
   text: string;
   onChangeText: (text: string) => void;
@@ -1534,13 +1594,46 @@ function FieldChip({
   accessibilityLabel: string;
   colors: { ink: string; muted: string; line: string; accent: string };
 }) {
-  const { colors } = useTheme();
   return (
-    <View style={styles.total}>
-      <Text style={[type.label, { color: colors.muted }]}>{label}</Text>
-      <EditChip {...rest} keyboardType="decimal-pad">
+    <View style={styles.field}>
+      <Text style={[main ? type.h2 : type.sub, styles.shrink, main ? styles.name : styles.faint]}>{label}</Text>
+      <EditChip {...rest} large={main} keyboardType="decimal-pad">
         {value}
       </EditChip>
+    </View>
+  );
+}
+
+/** What a chip on an open line is, said above it. */
+function Labelled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <View style={styles.labelled}>
+      <Text style={[type.label, styles.faint]} numberOfLines={1}>
+        {label}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The paper coming out of the till: once, when there is a receipt to show.
+ *
+ * One transform on the whole list rather than an entrance per line, so a
+ * receipt of sixty costs what a receipt of six does.
+ */
+function Feed({ children }: { children: ReactNode }) {
+  const { height } = useWindowDimensions();
+  const still = useReducedMotion();
+  const y = useSharedValue(still ? 0 : -height);
+  useEffect(() => {
+    y.value = withTiming(0, { duration: DURATION.travel, easing: EASE.enter });
+    return () => cancelAnimation(y);
+  }, [y]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }));
+  return (
+    <View style={styles.slot}>
+      <Animated.View style={[styles.safe, style]}>{children}</Animated.View>
     </View>
   );
 }
@@ -1573,6 +1666,7 @@ function FieldChip({
  */
 function EditChip({
   children,
+  large,
   open,
   empty,
   text,
@@ -1584,6 +1678,7 @@ function EditChip({
   colors,
 }: {
   children: string;
+  large?: boolean;
   open: boolean;
   empty?: boolean;
   text: string;
@@ -1606,7 +1701,7 @@ function EditChip({
           returnKeyType="done"
           autoFocus
           selectTextOnFocus
-          style={[styles.chipInput, { color: colors.ink }]}
+          style={[styles.chipInput, large && styles.chipLarge, { color: colors.ink }]}
         />
       </View>
     );
@@ -1623,7 +1718,7 @@ function EditChip({
       style={[styles.editChip, { borderColor: empty ? colors.line : colors.accent }]}
     >
       <Text
-        style={[styles.chipText, { color: empty ? colors.muted : colors.ink }]}
+        style={[styles.chipText, large && styles.chipLarge, { color: empty ? colors.muted : colors.ink }]}
         numberOfLines={1}
       >
         {children}
@@ -1691,16 +1786,6 @@ function Header({ title, subtitle }: { title: string; subtitle: string | null })
   );
 }
 
-function Total({ label, value }: { label: string; value: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.total}>
-      <Text style={[type.label, { color: colors.muted }]}>{label}</Text>
-      <Text style={[type.body, { color: colors.ink }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   dateSheet: { overflow: 'hidden' },
   dateBody: { padding: spacing.lg, gap: spacing.md },
@@ -1715,129 +1800,129 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
-  list: { paddingHorizontal: spacing.lg },
-  head: { gap: spacing.md, paddingBottom: spacing.md },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
+  slot: { flex: 1, overflow: 'hidden' },
+  list: { paddingHorizontal: spacing.md },
+  head: { gap: spacing.md },
+  note: { borderRadius: radii.md, padding: spacing.md, gap: spacing.xs },
   /*
-   * Wraps, and that is not a nicety. Four labelled chips on a 390pt phone is
-   * already tight in English; "Ermäßigungen" over a euro figure in German is
-   * wider than a quarter of the screen on its own, and a row that cannot wrap
-   * pushes the last chip off the edge — which here would be the discount, the
-   * one this household most needs to correct.
+   * The paper is as long as the shop, so it is not one box: every piece below
+   * brings its own white, and overlaps the last by half a point so that no line
+   * of the page shows between two of them.
    */
-  totals: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, rowGap: spacing.sm },
-  total: { gap: 2, minWidth: 0 },
-  foreign: { marginTop: spacing.md },
-  foreignFix: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-  deposit: { marginTop: spacing.sm },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  paperHead: {
+    backgroundColor: PAPER,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
     gap: spacing.sm,
-    paddingVertical: spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  // Dimmed, not removed: a row that vanishes when you untick it takes its own
-  // untick button with it.
-  excluded: { opacity: 0.45 },
-  emoji: { fontSize: 17, lineHeight: 22 },
+  totals: { gap: spacing.sm },
+  headChip: { alignSelf: 'center', maxWidth: '100%', borderRadius: 24 },
+  shop: { fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: 28, lineHeight: 34, paddingHorizontal: spacing.sm, textAlign: 'center' },
+  field: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 28 },
+  // Level with the figures in the chips above it, which stand inside an outline.
+  figure: { color: PRINT, fontWeight: '700', fontVariant: ['tabular-nums'], paddingRight: 10 },
+  foreignFix: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  // Stamped on by hand, so not quite straight.
+  stamp: {
+    alignSelf: 'center',
+    borderWidth: 2,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 3,
+    marginTop: spacing.xs,
+    transform: [{ rotate: '-3deg' }],
+  },
+  stampText: { fontFamily: DISPLAY_FONT, fontWeight: 'normal', fontSize: 18, lineHeight: 24 },
+  sectionHead: { backgroundColor: PAPER, paddingHorizontal: spacing.lg, marginTop: -0.5 },
+  sectionTitle: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+  },
+  row: { backgroundColor: PAPER, paddingHorizontal: spacing.sm, paddingVertical: 1, marginTop: -0.5 },
+  rowFirst: { paddingTop: spacing.xs },
+  line: { borderRadius: radii.sm, paddingHorizontal: spacing.sm },
+  // A highlighter: the paper's own colour, seen through yellow.
+  marked: { backgroundColor: '#FFEDB3' },
+  lineTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, minHeight: 48 },
+  name: { color: PRINT },
+  faint: { color: FAINT },
+  // Ink on the highlighter, darker than the printing beside it.
+  doubt: { color: PRINT, fontWeight: '700' },
+  // Crossed out, not removed: a row that vanishes when you leave it out takes
+  // the way back with it.
+  excluded: { opacity: 0.5 },
+  struck: { textDecorationLine: 'line-through' },
+  landed: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  details: { gap: spacing.sm, paddingBottom: spacing.md },
   brand: {
+    alignSelf: 'flex-start',
     borderWidth: 1,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 1,
-    // Shrinks before it overflows. A brand long enough to need the whole row
-    // is a brand worth truncating, not one worth pushing off the screen.
+    // Shrinks before it overflows: a brand long enough to need the whole row is
+    // a brand worth truncating.
     flexShrink: 1,
-    maxWidth: 130,
-  },
-  factRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingTop: 2,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    paddingTop: 2,
+    maxWidth: 200,
   },
   shrink: { flexShrink: 1, minWidth: 0 },
   /*
-   * The price column.
-   *
-   * `flexShrink: 0` is the load-bearing half: without it Yoga is free to
-   * squeeze this to nothing when the text column asks for more room, which is
-   * how a name ended up painted across a price. Wide enough for €1 234,56 in
-   * the longest of the seven locales' formats.
+   * `flexShrink: 0` is the load-bearing half: without it Yoga is free to squeeze
+   * this to nothing when the name asks for more room, which is how a name ended
+   * up painted across a price. Wide enough for €1 234,56 in the longest of the
+   * seven locales' formats.
    */
-  /*
-   * Wide enough for three chips, fixed so it never shrinks.
-   *
-   * Fixed is the important half. The amount used to be a bare sibling of a text
-   * column that had nothing stopping it growing, so a long product name ran
-   * under the price and the two painted over each other. A reserved width gives
-   * the name a boundary to wrap against.
-   */
-  amountCol: { width: 164, flexShrink: 0, alignItems: 'flex-end', gap: 5 },
-  // Wraps rather than overflows: on a narrow phone the pack chip drops to a
-  // second line and the group stays right-aligned, which still reads.
-  chipRow: {
+  amountCol: { width: 88, flexShrink: 0, alignItems: 'flex-end', gap: 2 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, rowGap: spacing.sm },
+  labelled: { gap: 3, alignItems: 'flex-start' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  action: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: 5,
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    minHeight: 36,
   },
-  totalRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   /*
-   * One box in every state — closed, open and empty. The chips sit in a row of
-   * three, and a row that reflows when one of them gains a cursor is a row that
-   * moves out from under the finger arriving at it. So the padding and the
-   * border WIDTH are constant here; only colour and dash change.
+   * One box in every state: closed, open and empty. The chips sit in a row, and
+   * a row that reflows when one of them gains a cursor is a row that moves out
+   * from under the finger arriving at it. So the padding and the border WIDTH
+   * are constant here; only colour and dash change.
    */
   editChip: {
     minWidth: 44,
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   // Open: the dashes resolve to a solid ring. Same width, same padding.
   editChipOpen: { borderStyle: 'solid' },
   chipText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
   },
   chipInput: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     textAlign: 'center',
-    minWidth: 32,
+    minWidth: 40,
     padding: 0,
   },
-  amountInput: { flex: 1, fontSize: 16, paddingVertical: spacing.sm, textAlign: 'right' },
-  missing: { gap: spacing.sm, paddingTop: spacing.lg },
+  chipLarge: { fontSize: 20, lineHeight: 26 },
+  missing: { gap: spacing.sm, paddingTop: spacing.lg, paddingHorizontal: spacing.sm },
   missingRows: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     borderWidth: 1,

@@ -26,9 +26,10 @@ import {
 import { PrimaryButton } from '@/components/form';
 import { PressScale } from '@/components/press-scale';
 import { Pressable } from '@/components/pressable';
-import { SampleReceipt, SourceArt } from '@/components/receipt-paper';
+import { SourceArt } from '@/components/receipt-paper';
 import { ScanOverlay } from '@/components/scan-overlay';
 import { Safe } from '@/components/safe';
+import { SampleReceipt } from '@/components/sample-receipt';
 import { ScreenNoticeView, useScreenNotice } from '@/components/screen-notice';
 import { aisleTint } from '@/lib/aisle';
 import { haptics } from '@/lib/haptics';
