@@ -134,8 +134,10 @@ export interface ReceiptPurchase {
   packs: number;
   quantity: number | null;
   unit: string | null;
-  /** Summed across the grouped lines. What was actually paid for them. */
+  /** Summed across the grouped lines, less `savedCents`. What was actually paid for them. */
   priceCents: number;
+  /** Discounts already taken off that price. The rest of the receipt's came off the whole shop. */
+  savedCents?: number;
   /** Set when that price was not read: see PriceSource. */
   amount?: PriceSource;
   emoji: string | null;
@@ -205,6 +207,101 @@ export function productName(
   return p.product?.trim() || displayName(p);
 }
 
+/* ------------------------------------------------------------ discounts -- */
+
+const wordsOf = (s: string): string[] => fold(s).match(/\p{L}{3,}/gu) ?? [];
+
+/** Words on a discount row that say nothing about which product it is for. */
+const NOT_A_PRODUCT = new Set([
+  'app', 'bio', 'card', 'carte', 'extra', 'food', 'kaart', 'karte', 'menu', 'pack', 'plus', 'total', 'totaal', 'xtra',
+  'bon', 'bonus', 'coupon', 'cupon', 'descuento', 'discount', 'korting', 'opust', 'rabat', 'rabatt', 'remise', 'sconto',
+]);
+
+/** Is the "30%" printed on the row what this amount is of that price? Null when none is printed. */
+const percentFits = (raw: string, priceCents: number, cents: number): boolean | null => {
+  const p = /(\d{1,2}(?:[.,]\d+)?)\s?%/.exec(raw);
+  return p && Math.abs((priceCents * Number(p[1].replace(',', '.'))) / 100 - cents) <= 1;
+};
+
+type Paper = Pick<ScannedReceipt, 'discountCents' | 'store'>;
+
+/**
+ * Which item each printed discount came off, as the item's row and the amount.
+ *
+ * A till prints an item's discount on the row under it, so one with more items
+ * after it belongs to the item above. After the LAST item it may just as well be
+ * off the whole shop ("10% korting"), and there the paper has to say so: by
+ * naming the product, by a percentage that fits its price, or by the same words
+ * an earlier item's discount had. Anything less certain stays on the receipt and
+ * off the item, where a wrong guess would sit in the price history unnoticed.
+ */
+export function itemDiscounts(
+  lines: readonly ScannedLine[],
+  paper?: Paper,
+): { row: number; cents: number }[] {
+  const rows = lines.flatMap((l, i) => (l.kind === 'discount' && l.totalCents < 0 ? [i] : []));
+  if (rows.length === 0) return [];
+
+  /*
+   * Belgian tills print a reduction twice: at the item, and again in a savings
+   * block below. The receipt's own discount counts each once, so the extra rows
+   * are found from the bottom up. If that does not come out, nothing is certain.
+   */
+  const printed = rows.reduce((n, i) => n + lines[i].totalCents, 0);
+  let twice = (paper?.discountCents ?? printed) - printed;
+  const counted = new Set(rows);
+  for (const i of [...rows].reverse()) {
+    if (twice <= 0) break;
+    if (-lines[i].totalCents > twice) continue;
+    twice += lines[i].totalCents;
+    counted.delete(i);
+  }
+  if (twice !== 0) return [];
+
+  const shop = new Set(wordsOf(paper?.store ?? ''));
+  /** The one product this row names, if it names exactly one. */
+  const named = (raw: string): number => {
+    const words = wordsOf(raw).filter((w) => !NOT_A_PRODUCT.has(w) && !shop.has(w));
+    const hits = new Map<string, number>();
+    lines.forEach((l, i) => {
+      if (l.kind === 'item' && wordsOf(l.raw).some((w) => words.includes(w))) hits.set(normalizeKey(l.raw), i);
+    });
+    return hits.size === 1 ? [...hits.values()][0] : -1;
+  };
+
+  const lastItem = lines.reduce((last, l, i) => (l.kind === 'item' ? i : last), -1);
+  const itemLabels = new Set<string>();
+  const found: { row: number; cents: number }[] = [];
+  let above = -1;
+  let goods = 0;
+
+  lines.forEach((l, i) => {
+    if (l.kind === 'item') {
+      above = i;
+      goods += l.totalCents;
+    }
+    // A subtotal or a heading ends the item above it. "1,211 kg" does not.
+    if (l.kind === 'other' && wordsOf(l.raw).some((w) => w !== 'eur')) above = -1;
+    if (!counted.has(i)) return;
+
+    const cents = -l.totalCents;
+    const label = normalizeKey(l.raw);
+    const fits = above >= 0 && percentFits(l.raw, lines[above].totalCents, cents) === true;
+    let row = -1;
+    if (i < lastItem && above >= 0) {
+      // "10%" of everything so far, and only a carrier bag after it.
+      if (fits || !percentFits(l.raw, goods, cents)) row = above;
+      if (row >= 0) itemLabels.add(label);
+    } else {
+      row = named(l.raw);
+      if (row >= 0 && percentFits(l.raw, lines[row].totalCents, cents) === false) row = -1;
+      if (row < 0 && (fits || itemLabels.has(label))) row = above;
+    }
+    if (row >= 0) found.push({ row, cents });
+  });
+  return found;
+}
+
 const isMeasure = (l: ScannedLine): boolean =>
   l.unit != null || (l.multiplier != null && !Number.isInteger(l.multiplier));
 
@@ -241,13 +338,15 @@ const isMeasure = (l: ScannedLine): boolean =>
  * unit price neither was sold at. Same for samePlural, which exists to collapse
  * a distinction the till never makes within one receipt.
  */
-export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
+export function groupLines(lines: ScannedLine[], paper?: Paper): ReceiptPurchase[] {
   const byKey = new Map<string, ReceiptPurchase>();
   const order: string[] = [];
+  /** Which purchase each printed row went into. */
+  const keyOf = new Map<number, string>();
 
   lines.forEach((line, i) => {
-    // Deposits, discounts and rounding are money, not shopping. They belong to
-    // the receipt row, never to the pantry.
+    // Deposits, discounts and rounding are money, not shopping, and never a
+    // pantry item. A discount that names its item comes off its price below.
     if (line.kind !== 'item') return;
 
     const measure = isMeasure(line);
@@ -263,6 +362,7 @@ export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
     const alone = line.amount === 'unread' ? `|${i}` : '';
     const key = `${normalizeKey(line.raw)}|${measure ? 'm' : 'c'}${alone}`;
     const existing = byKey.get(key);
+    keyOf.set(i, key);
 
     if (!existing) {
       order.push(key);
@@ -307,6 +407,20 @@ export function groupLines(lines: ScannedLine[]): ReceiptPurchase[] {
       existing.confidence = 'medium';
     }
   });
+
+  /*
+   * After the grouping, because "1+1 gratis" prints one product twice and takes
+   * the price of one off again: two packs for the money of one.
+   *
+   * Never down to nothing. A free item saved at 0,00 would be the cheapest it
+   * has ever been, for ever, so there the discount stays on the receipt.
+   */
+  for (const { row, cents } of itemDiscounts(lines, paper)) {
+    const p = byKey.get(keyOf.get(row) ?? '');
+    if (!p || p.amount === 'unread' || cents >= p.priceCents) continue;
+    p.priceCents -= cents;
+    p.savedCents = (p.savedCents ?? 0) + cents;
+  }
 
   return order.map((k) => byKey.get(k)!);
 }

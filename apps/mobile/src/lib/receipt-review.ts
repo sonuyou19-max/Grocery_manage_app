@@ -209,6 +209,10 @@ export function priceMissing(p: ReceiptPurchase, d: Decision | undefined): boole
   return p.amount === 'unread' && (d?.priceCents ?? p.priceCents) === 0;
 }
 
+/** Discounts the rows already have in their price. The rest came off the whole shop. */
+const savedOnRows = (purchases: readonly ReceiptPurchase[]): number =>
+  purchases.reduce((n, p) => n + (p.savedCents ?? 0), 0);
+
 /**
  * What was paid, when the paper's own total could not be read.
  *
@@ -224,7 +228,8 @@ export function withPaid<T extends Pick<ScannedReceipt, 'paidRead' | 'paidCents'
 ): T {
   if (receipt.paidRead !== false) return receipt;
   const rows = purchases.reduce((n, p) => n + (decisions.get(p.key)?.priceCents ?? p.priceCents), 0);
-  return { ...receipt, paidCents: rows + receipt.depositCents + receipt.discountCents };
+  const shopWide = receipt.discountCents + savedOnRows(purchases);
+  return { ...receipt, paidCents: rows + receipt.depositCents + shopWide };
 }
 
 /** How many included rows are still waiting for a price. */
@@ -588,9 +593,10 @@ export function offBy(
    * Deposits and discounts are money on the receipt and never purchases, so
    * they are added back before the comparison. Leaving them out would report a
    * gap on every receipt that carried a bottle deposit — a false alarm on a
-   * warning whose whole value is that it is rare.
+   * warning whose whole value is that it is rare. Except the discounts an item
+   * has had taken off already: those are in its row.
    */
-  const expected = paidCents - depositCents - discountCents;
+  const expected = paidCents - depositCents - discountCents - savedOnRows(purchases);
   const diff = includedTotal(purchases, decisions) - expected;
   // A cent or two is rounding on a weighed line, not a misread row.
   return Math.abs(diff) <= 2 ? null : diff;

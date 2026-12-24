@@ -66,6 +66,7 @@ const pl = {
     pricesUnsure: 'Te ceny odczytaliśmy dwa razy i wyszły różnie: %{names}. Porównaj je z paragonem.',
     priceNotRead: 'Cena nieczytelna',
     priceWorkedOut: 'Cena obliczona, nie odczytana',
+    priceDiscounted: '%{full} − %{off} rabatu',
     paid: 'Zapłacono',
     store: 'Sklep',
     storeChange: 'Zmień sklep tego paragonu',

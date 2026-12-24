@@ -96,7 +96,7 @@ export async function runScan(
   if (!scan.ok) return { ok: false, failure: scan.failure };
   const { receipt } = scan;
 
-  const purchases = groupLines(receipt.lines);
+  const purchases = groupLines(receipt.lines, receipt);
   const offline = matchPurchases(purchases, list);
 
   /*

@@ -56,6 +56,7 @@ const de = {
     pricesUnsure: 'Bei diesen Preisen kamen beim zweimaligen Lesen verschiedene Ergebnisse heraus: %{names}. Vergleich sie mit dem Bon.',
     priceNotRead: 'Preis nicht lesbar',
     priceWorkedOut: 'Preis errechnet, nicht gelesen',
+    priceDiscounted: '%{full} − %{off} Rabatt',
     paid: 'Bezahlt',
     store: 'Geschäft',
     storeChange: 'Geschäft dieses Kassenbons ändern',

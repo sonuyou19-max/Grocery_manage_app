@@ -65,6 +65,7 @@ const en = {
     pricesUnsure: 'These prices came out differently when we read them twice: %{names}. Check them against the receipt.',
     priceNotRead: 'Price not readable',
     priceWorkedOut: 'Price worked out, not read',
+    priceDiscounted: '%{full} − %{off} discount',
     paid: 'Paid',
     store: 'Shop',
     storeChange: 'Change the shop this receipt is from',

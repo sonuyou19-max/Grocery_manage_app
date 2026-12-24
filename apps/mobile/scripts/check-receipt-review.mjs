@@ -76,6 +76,7 @@ const {
   setUnitPrice,
   unclaimed,
   unitPriceOf,
+  withPaid,
 } = mod;
 
 /* --------------------------------------------------------------- fixtures */
@@ -553,6 +554,16 @@ console.log('\noffBy — the last comparison');
     'deposits and discounts are added back before comparing',
     offBy(delhaize, asRead, paid + 25 - 100, 25, -100),
     null,
+  );
+  // 50 of the 100 came off the first row and is in its price already.
+  const reduced = delhaize.map((p, i) => (i === 0 ? { ...p, priceCents: p.priceCents - 50, savedCents: 50 } : p));
+  const decided = initialDecisions(reduced, new Map());
+  eq('...but not one its item has already had', offBy(reduced, decided, paid - 100, 0, -100), null);
+  eq('...and typing the full price back in is noticed', offBy(reduced, setPrice(decided, 'd0', 89), paid - 100, 0, -100), 50);
+  eq(
+    'a total nobody could read counts it once too',
+    withPaid({ paidRead: false, paidCents: 0, depositCents: 0, discountCents: -100 }, reduced, decided).paidCents,
+    paid - 100,
   );
 }
 

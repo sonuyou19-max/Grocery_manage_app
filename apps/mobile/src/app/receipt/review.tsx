@@ -855,6 +855,17 @@ export default function ReceiptReviewScreen() {
             </Text>
           )}
 
+          {/* The paper prints the full price, so say how this one was reached.
+              Not beside a price the shopper has typed: that one is their own. */}
+          {p.savedCents != null && d.priceCents === p.priceCents && (
+            <Text style={[type.label, { color: colors.muted }]}>
+              {t('receipt.priceDiscounted', {
+                full: money(p.priceCents + p.savedCents),
+                off: money(p.savedCents),
+              })}
+            </Text>
+          )}
+
           {/* Brand and match sit together on a wrapping row UNDER the name.
               Beside it they were a third claimant on one line of a phone —
               `DOUWE EGBERTS oploskoffie dessert glas 200g` plus a chip plus a

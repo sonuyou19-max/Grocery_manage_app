@@ -269,6 +269,65 @@ const line = (raw, over = {}) => ({
   eq('only items become purchases', got.map((g) => g.name), ['Gold-Bier']);
 }
 
+/*
+ * A discount printed for one item is part of what that item cost. One for the
+ * whole shop is not, and a guess would sit in the price history unnoticed, so
+ * most of these are about when to leave a price alone.
+ */
+{
+  const off = (raw, totalCents) => line(raw, { kind: 'discount', totalCents });
+  const note = (raw, totalCents = 0) => line(raw, { kind: 'other', totalCents });
+  const it = (raw, totalCents, over) => line(raw, { totalCents, ...over });
+  const paid = (lines, paper) => groupLines(lines, paper).map((p) => [p.name, p.priceCents, p.savedCents ?? 0]);
+
+  console.log('\ndiscounts: off the item');
+  eq('printed under it', paid([it('KAAS', 238), off('KORTING', -50), it('MELK', 119)]), [['KAAS', 188, 50], ['MELK', 119, 0]]);
+  eq('two of them', paid([it('KAAS', 500), off('KORTING', -50), off('Xtra', -30), it('MELK', 119)])[0], ['KAAS', 420, 80]);
+  eq('with the weight or a deposit in between', [
+    paid([it('BANANEN', 241), note('1,211 Kg'), off('KORTING', -24), it('MELK', 119)])[0],
+    paid([it('COLA', 119), line('PFAND', { kind: 'deposit', totalCents: 25 }), off('Rabatt', -30), it('MELK', 119)])[0],
+  ], [['BANANEN', 217, 24], ['COLA', 89, 30]]);
+  eq('1+1 free is two packs for the money of one', groupLines([it('YOGHURT', 199), it('YOGHURT', 199), off('1+1 GRATIS', -199), it('MELK', 119)]).map((p) => [p.packs, p.priceCents])[0], [2, 199]);
+  eq('last on the receipt, with a percentage that fits', paid([it('MELK', 119), it('KAAS', 378), off('KORTING BON 50%', -189)])[1], ['KAAS', 189, 189]);
+  eq('last on the receipt, worded like the one before', paid([it('KAWA', 2499), off('OPUST', -500), it('CHLEB', 300), it('BANANY', 860), off('OPUST', -123)])[2], ['BANANY', 737, 123]);
+  eq('in a block at the end, by name', paid([it('KAAS JONG BELEGEN', 998), it('WIJN ROOD', 700), it('MELK 1L', 135), off('BONUS KAAS', -300), off('BONUS WIJN', -200)]),
+    [['KAAS JONG BELEGEN', 698, 300], ['WIJN ROOD', 500, 200], ['MELK 1L', 135, 0]]);
+
+  console.log('\ndiscounts: left on the receipt');
+  const untouched = (what, lines, paper) => eq(what, paid(lines, paper).map((p) => p[2]).filter(Boolean), []);
+  untouched('10% off the whole shop', [it('MELK', 119), it('KAAS', 881), off('10% KORTING', -100)]);
+  untouched('...with a carrier bag after it', [it('MELK', 119), it('KAAS', 881), off('10% KORTING', -100), it('TAS', 30)]);
+  untouched('a coupon after the last item, saying nothing', [it('MELK', 119), it('KAAS', 881), off('KORTING', -100)]);
+  untouched('a bonus after the subtotal, in the name of the shop', [it('CARREFOUR MELK', 519), it('KAAS', 881), note('S/Totaal FOOD', 1400), off('CARREFOUR BONUS', -281)], { discountCents: -281, store: 'Carrefour Market' });
+  untouched('a name two products share', [it('KAAS JONG', 500), it('KAAS OUD', 700), it('MELK', 119), off('BONUS KAAS', -100)]);
+  untouched('more than the item cost, or all of it', [it('MELK', 119), off('KORTING', -119), it('KAAS', 881), off('KORTING', -900), it('BROOD', 200)]);
+  untouched('an item whose price nobody could read', [it('MELK', 0, { amount: 'unread' }), off('KORTING', -50), it('KAAS', 881)]);
+  untouched('rows that do not come to the discount of the receipt', [it('MELK', 119), off('KORTING', -50), it('KAAS', 881)], { discountCents: -75, store: null });
+
+  // A Belgian till: at the item, as already in the price, and again in a block below.
+  eq('the same discount printed twice comes off once', paid([
+    it('KIWI', 315), off('Voordeel € 0,12 (in prijs verrekend)', -12), it('WASMIDDEL', 2398), off('Korting bon', -1199), it('BANANEN', 156),
+    off('Uw totale voordeel: € 0,12 (al verrekend)', -12), off('Totale korting: € 11,99', -1199),
+  ], { discountCents: -1199, store: 'Colruyt' }), [['KIWI', 315, 0], ['WASMIDDEL', 1199, 1199], ['BANANEN', 156, 0]]);
+
+  // Without the receipt beside them, twice-printed rows and shop names cannot be told apart.
+  eq('the scan hands the receipt over with its lines',
+    readFileSync(join(LIB, 'receipt-run.ts'), 'utf8').includes('groupLines(receipt.lines, receipt)'), true);
+
+  // Whatever is printed, no money appears or goes missing.
+  let seed = 7;
+  const dice = (k) => (seed = (seed * 48271) % 2147483647) % k;
+  let broken = null;
+  for (let n = 0; n < 3000 && !broken; n += 1) {
+    const lines = Array.from({ length: 2 + dice(9) }, () =>
+      dice(3) ? it(`P${dice(6)} ${['KAAS', 'MELK', 'WIJN'][dice(3)]}`, 1 + dice(900)) : off(['KORTING', 'BONUS KAAS', '10% KORTING', '50%'][dice(4)], -1 - dice(500)));
+    const got = groupLines(lines);
+    const goods = lines.reduce((s, l) => s + (l.kind === 'item' ? l.totalCents : 0), 0);
+    if (got.reduce((s, p) => s + p.priceCents + (p.savedCents ?? 0), 0) !== goods || got.some((p) => p.priceCents <= 0)) broken = lines.map((l) => `${l.raw} ${l.totalCents}`);
+  }
+  eq('3000 made-up receipts: price and discount always come to what was printed', broken, null);
+}
+
 /* The pack size from the name rides along, so the unit price can be derived. */
 {
   const got = groupLines([

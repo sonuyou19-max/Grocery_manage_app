@@ -56,6 +56,7 @@ const es = {
     pricesUnsure: 'Leímos estos precios dos veces y salieron distintos: %{names}. Compáralos con el tique.',
     priceNotRead: 'Precio ilegible',
     priceWorkedOut: 'Precio calculado, no leído',
+    priceDiscounted: '%{full} − %{off} de descuento',
     paid: 'Pagado',
     store: 'Tienda',
     storeChange: 'Cambiar la tienda de este ticket',

@@ -56,6 +56,7 @@ const it = {
     pricesUnsure: 'Abbiamo letto questi prezzi due volte, con risultati diversi: %{names}. Confrontali con lo scontrino.',
     priceNotRead: 'Prezzo non leggibile',
     priceWorkedOut: 'Prezzo calcolato, non letto',
+    priceDiscounted: '%{full} − %{off} di sconto',
     paid: 'Pagato',
     store: 'Negozio',
     storeChange: 'Cambia il negozio di questo scontrino',

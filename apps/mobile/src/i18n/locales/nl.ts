@@ -56,6 +56,7 @@ const nl = {
     pricesUnsure: 'Deze prijzen kwamen er bij twee keer lezen verschillend uit: %{names}. Vergelijk ze met het bonnetje.',
     priceNotRead: 'Prijs niet leesbaar',
     priceWorkedOut: 'Prijs berekend, niet gelezen',
+    priceDiscounted: '%{full} − %{off} korting',
     paid: 'Betaald',
     store: 'Winkel',
     storeChange: 'Winkel van dit bonnetje wijzigen',

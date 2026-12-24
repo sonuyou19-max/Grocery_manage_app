@@ -56,6 +56,7 @@ const fr = {
     pricesUnsure: 'Lus deux fois, ces prix n’ont pas donné le même résultat : %{names}. Compare-les avec le ticket.',
     priceNotRead: 'Prix illisible',
     priceWorkedOut: 'Prix calculé, non lu',
+    priceDiscounted: '%{full} − %{off} de remise',
     paid: 'Payé',
     store: 'Magasin',
     storeChange: 'Changer le magasin de ce ticket',
