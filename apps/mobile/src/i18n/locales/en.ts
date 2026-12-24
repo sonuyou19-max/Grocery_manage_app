@@ -315,10 +315,7 @@ const en = {
     // Adding a card
     addTitle: 'Add a card',
     addSubtitle: 'Which shop is it for?',
-    storeLabel: 'Supermarket',
-    otherStore: 'Another shop',
-    otherStorePlaceholder: 'e.g. Local bakery',
-    changeStore: 'Change shop',
+    findShop: 'Find or type a shop',
     scanCard: 'Scan the card',
     scanCardHint: 'Point the camera at the barcode on your card.',
     importScreenshot: 'Use a screenshot',

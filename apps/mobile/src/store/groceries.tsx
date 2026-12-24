@@ -12,6 +12,7 @@ import {
 
 import type { ItemCategory, ParsedItem } from '@korb/shared';
 
+import { canonicalStore } from '@/lib/supermarkets';
 import { categorizeSync, isKnown, learnCategory, resolveCategoryAsync } from '@/lib/categorize';
 import { unitFor } from '@/lib/item-unit';
 import { forgetHomeList, rememberItemList } from '@/lib/item-home-list';
@@ -754,7 +755,7 @@ const mapItem = (r: DbItem): Item => ({
   // produce a zero and divide the unit price by nothing.
   packs: r.packs ?? 1,
   priceCents: r.price_cents,
-  store: r.store,
+  store: canonicalStore(r.store),
   checked: r.checked,
   checkedAt: r.checked_at ? Date.parse(r.checked_at) : null,
   bio: r.bio ?? false,
@@ -765,7 +766,7 @@ const mapItem = (r: DbItem): Item => ({
 const mapList = (r: DbList): List => ({
   id: r.id,
   name: r.name,
-  store: r.store,
+  store: canonicalStore(r.store),
   items: [...(r.list_items ?? [])]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map(mapItem),

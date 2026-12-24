@@ -26,6 +26,7 @@ import { haptics } from '@/lib/haptics';
 import { useLastPresent } from '@/lib/motion';
 import { parseQuantity, totalFor } from '@/lib/purchase-log';
 import { orderedStoreOptions, recordStoreUse, useStorePrefs } from '@/lib/store-prefs';
+import { canonicalStore } from '@/lib/supermarkets';
 import { useLocale } from '@/store/locale';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
@@ -374,7 +375,7 @@ export function PurchaseSheet({
                 </Text>
               </StoreOption>
 
-              {orderedStoreOptions(storePrefs).map((entry) => (
+              {orderedStoreOptions(storePrefs, region, store).map((entry) => (
                 <StoreOption
                   key={entry.id}
                   active={store === entry.id}
@@ -430,7 +431,7 @@ export function PurchaseSheet({
         confirmLabel={t('itemSheet.customStoreConfirm')}
         onCancel={() => setCustomStore(false)}
         onSubmit={(value) => {
-          setStore(value);
+          setStore(canonicalStore(value));
           recordStoreUse(value);
           setCustomStore(false);
         }}

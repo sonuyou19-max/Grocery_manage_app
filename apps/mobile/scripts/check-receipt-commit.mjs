@@ -99,7 +99,10 @@ const { outputText } = ts.transpileModule(source, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
-const { planCommit, purchaseInstant, isFutureDay, storeIdFor, listAmount } = mod;
+const {
+  planCommit, purchaseInstant, isFutureDay, storeIdFor, listAmount,
+  canonicalStore, chainsFor, findShops, getSupermarket, shopColors, SUPERMARKETS,
+} = mod;
 
 /* --------------------------------------------------------------- fixtures */
 
@@ -681,6 +684,90 @@ eq(
   null,
 );
 eq('an unknown shop is null, not a guess', storeIdFor('EVEREST SUPERMARKT'), null);
+
+/*
+ * One line per country's worth of tills. A name that is an ordinary word or a
+ * surname has to be all there is, and the longest name wins, because each of
+ * these is a shop somebody's prices are filed under from then on.
+ */
+for (const [printed, id] of [
+  ['Carrefour Market Heverlee', 'carrefour'],
+  ['DELHAIZE HEVERLEE', 'delhaize'],
+  ['ALDI LEUVEN II', 'aldi'],
+  ['CADI HEVERLEE', null],
+  ['EVEREST BVBA', null],
+  ['dm-drogerie markt GmbH + Co. KG', 'dm'],
+  ['dm', 'dm'],
+  ['REWE Markt GmbH', 'rewe'],
+  ['Netto Marken-Discount', 'netto'],
+  ['PENNY-MARKT', 'penny'],
+  ['HOFER KG', 'hofer'],
+  ['Bäckerei Hofer', null],
+  ['INTERSPAR', 'spar'],
+  ['E.LECLERC', 'leclerc'],
+  ['Centre E. Leclerc Orvault', 'leclerc'],
+  ['HYPER U Vannes', 'super_u'],
+  ['SUPER U', 'super_u'],
+  ['Casino', 'casino'],
+  ['Restaurant du Casino', null],
+  ['Picard Surgelés', 'picard'],
+  ['Boucherie Picard', null],
+  ['MERCADONA S.A.', 'mercadona'],
+  ['DIA', 'dia'],
+  ['Supermercados DIA S.A.', 'dia'],
+  ['Farmacia Dia y Noche', null],
+  ['El Corte Inglés', 'corte_ingles'],
+  ['ESSELUNGA S.P.A.', 'esselunga'],
+  ['Pam', 'pam'],
+  ['Da Pam Parrucchiera', null],
+  ['Pingo Doce - Distribuição Alimentar', 'pingo_doce'],
+  ['JERONIMO MARTINS POLSKA S.A. Biedronka 1234', 'biedronka'],
+  ['ŻABKA POLSKA', 'zabka'],
+  ['Dino Polska S.A.', 'dino'],
+  ['PLUS', 'plus'],
+  ['Plus Punt Apotheek', null],
+  ['DIRK VAN DEN BROEK', 'dirk'],
+  ['Slagerij Dirk Janssen', null],
+  ['Albert', 'albert'],
+  ['Albert Heijn', 'albert_heijn'],
+  ['Kapsalon Albert', null],
+  ['REMA 1000', 'rema_1000'],
+  ['FØTEX', 'fotex'],
+  ["Sainsbury's Local", 'sainsburys'],
+  ['SAINSBURYS', 'sainsburys'],
+  ['M&S Simply Food', 'marks'],
+  ['ΣΚΛΑΒΕΝΙΤΗΣ', 'sklavenitis'],
+]) {
+  eq(`"${printed}" is ${id ?? 'nobody we know'}`, storeIdFor(printed), id);
+}
+
+console.log('\none shop, one name');
+eq('typed by hand is the same shop as picked', canonicalStore('Colruyt'), 'colruyt');
+eq('whatever the case', canonicalStore('ALBERT HEIJN'), 'albert_heijn');
+eq('an id stays the id', canonicalStore('albert_heijn'), 'albert_heijn');
+eq('two branches told apart stay two shops', canonicalStore('Rewe am Bahnhof'), 'Rewe am Bahnhof');
+eq('an own shop is left alone', canonicalStore('Indian Store'), 'Indian Store');
+eq('no shop is no shop', canonicalStore(null), null);
+
+/* The catalogue itself: a wrong id in a country's list is a hole in a picker, and
+   two shops answering to one spelling file under whichever comes first. */
+const everyCountry = readFileSync(join(SRC, 'i18n', 'regions.ts'), 'utf8').match(/code: '([A-Z]{2})'/g).map((m) => m.slice(7, 9));
+assert(everyCountry.length >= 20, 'every country of the app was read', `${everyCountry.length}`);
+const listed = supermarkets.slice(supermarkets.indexOf('const BY_COUNTRY'), supermarkets.indexOf('const BY_ID'));
+eq('no list names a chain that does not exist', [...listed.matchAll(/'([a-z][a-z0-9_]*)'/g)].map((m) => m[1]).filter((id) => !getSupermarket(id)), []);
+eq('every country has its own shops', everyCountry.filter((c) => !new RegExp(`\\b${c}: \\[`).test(listed) || chainsFor(c).length < 4), []);
+eq('no chain is there twice', SUPERMARKETS.map((s) => s.id).filter((id, i, all) => all.indexOf(id) !== i), []);
+eq('no two chains answer to one spelling', SUPERMARKETS.flatMap((s) => [s.name, ...(s.also ?? [])].filter((n) => storeIdFor(n) !== s.id).map((n) => `${s.id}: ${n}`)), []);
+const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+eq('every name can be read on its own card', SUPERMARKETS.map((s) => ({ id: s.id, ...shopColors(s.id) })).filter((c) => contrast(c.bg, c.fg) < 3).map((c) => `${c.id} ${contrast(c.bg, c.fg).toFixed(1)}`), []);
+
+console.log('\nfinding a shop by typing');
+eq('the start of a name', findShops('mer', []), ['mercadona']);
+eq('a word further in', findShops('heij', []), ['albert_heijn']);
+eq('without the accent', findShops('zab', []), ['zabka']);
+eq('a shop typed before', findShops('ind', ['Indian Store']), ['Indian Store']);
+eq('nothing typed is nothing found', findShops('  ', ['Indian Store']), []);
 
 /* ---------------------------------------------------- the write, in order */
 

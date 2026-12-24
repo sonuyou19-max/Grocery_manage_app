@@ -9,9 +9,10 @@ import { SupermarketBadge } from '@/components/supermarket-badge';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { haptics } from '@/lib/haptics';
 import { storeChoices } from '@/lib/household-stores';
+import { canonicalStore, chainsFor, getSupermarket } from '@/lib/supermarkets';
 import { recordStoreUse, useStorePrefs } from '@/lib/store-prefs';
 import { usePantryIntel } from '@/store/pantry-intel';
-import { useT } from '@/store/locale';
+import { useLocale } from '@/store/locale';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
@@ -60,10 +61,14 @@ export function StorePickerSheet({
   const { height: windowHeight } = useWindowDimensions();
   const prefs = useStorePrefs();
   const { purchases } = usePantryIntel();
-  const t = useT();
+  const { t, region } = useLocale();
   const [adding, setAdding] = useState(false);
 
-  const choices = useMemo(() => storeChoices(purchases, prefs), [purchases, prefs]);
+  const choices = useMemo(() => {
+    // The one already chosen is always there to be seen as chosen, wherever it is from.
+    const picked = getSupermarket(value);
+    return storeChoices(purchases, prefs, [...(picked ? [picked] : []), ...chainsFor(region)]);
+  }, [purchases, prefs, region, value]);
 
   const choose = (id: string | null) => {
     haptics.tick();
@@ -157,7 +162,7 @@ export function StorePickerSheet({
         onSubmit={(name) => {
           setAdding(false);
           const clean = name.trim();
-          if (clean) choose(clean);
+          if (clean) choose(canonicalStore(clean));
         }}
       />
     </Sheet>

@@ -80,7 +80,7 @@ function Option({
       <Ionicons name={icon} size={18} color={active ? colors.accent : colors.muted} />
       {/* Icon plus word: the two formats must never be distinguished by shape
           alone, and the words are what a user matches against their card. */}
-      <Text style={[type.sub, { color: active ? colors.accent : colors.ink }]} numberOfLines={1}>
+      <Text style={[type.sub, styles.text, { color: active ? colors.accent : colors.ink }]} numberOfLines={2}>
         {text}
       </Text>
     </Pressable>
@@ -102,4 +102,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     minWidth: 0,
   },
+  text: { flexShrink: 1, textAlign: 'center' },
 });

@@ -1,12 +1,10 @@
 import type { ItemCategory } from '@korb/shared';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
+import { Door, DoorPair } from '@/components/door';
 import { GlassView } from '@/components/glass';
-import { PressScale } from '@/components/press-scale';
 import { SourceArt } from '@/components/receipt-paper';
 import { Sheet, SheetHandle, useSheetDismiss } from '@/components/sheet';
-import { aisleTint } from '@/lib/aisle';
-import { haptics } from '@/lib/haptics';
 import { MAX_SHOTS } from '@/lib/receipt-capture';
 import type { ReceiptSource } from '@/lib/receipt-source';
 import { useLocale } from '@/store/locale';
@@ -66,38 +64,25 @@ export function ReceiptSourceSheet({
  * it cannot be called in the component that renders the Sheet.
  */
 function Body({ onPick }: { onPick: (source: ReceiptSource) => void }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const { t } = useLocale();
   const dismiss = useSheetDismiss();
 
   const tint: Record<ReceiptSource, ItemCategory> = { camera: 'fruit_veg', photos: 'dairy_eggs', file: 'bakery' };
 
-  const door = (source: ReceiptSource) => {
-    const wide = source === 'camera';
-    const aisle = aisleTint(tint[source], scheme);
-    return (
-      <PressScale
-        key={source}
-        onPress={() => {
-          haptics.tick();
-          // Closed FIRST, and the navigation runs once the window is really
-          // gone. Every branch here leaves this screen.
-          dismiss(() => onPick(source));
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={`${t(`receiptSource.${source}Title`)}. ${t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}`}
-        style={[styles.door, wide ? styles.wide : styles.half, { backgroundColor: aisle.bg }]}
-      >
-        <SourceArt source={source} size={wide ? 104 : 84} />
-        <View style={wide ? styles.grow : styles.under}>
-          <Text style={[wide ? type.h2 : type.h3, { color: aisle.fg }]}>{t(`receiptSource.${source}Title`)}</Text>
-          <Text style={[type.sub, { color: colors.ink }]}>
-            {t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}
-          </Text>
-        </View>
-      </PressScale>
-    );
-  };
+  const door = (source: ReceiptSource) => (
+    <Door
+      key={source}
+      tint={tint[source]}
+      wide={source === 'camera'}
+      title={t(`receiptSource.${source}Title`)}
+      hint={t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}
+      art={<SourceArt source={source} size={source === 'camera' ? 104 : 84} />}
+      // Closed FIRST, and the navigation runs once the window is really gone.
+      // Every branch here leaves this screen.
+      onPress={() => dismiss(() => onPick(source))}
+    />
+  );
 
   return (
     /* GlassView, not Card: a Card is translucent on purpose, and on a sheet that
@@ -109,10 +94,10 @@ function Body({ onPick }: { onPick: (source: ReceiptSource) => void }) {
       </Text>
       {/* Paper in your hand is most of them, so it gets the most room. */}
       {door('camera')}
-      <View style={styles.pair}>
+      <DoorPair>
         {door('photos')}
         {door('file')}
-      </View>
+      </DoorPair>
     </GlassView>
   );
 }
@@ -124,10 +109,4 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
   },
-  door: { borderRadius: radii.lg, padding: spacing.md },
-  wide: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  pair: { flexDirection: 'row', gap: spacing.md },
-  half: { flex: 1, flexBasis: 0, alignItems: 'center', gap: spacing.sm },
-  under: { alignSelf: 'stretch', gap: 2 },
-  grow: { flex: 1, minWidth: 0, gap: 2 },
 });

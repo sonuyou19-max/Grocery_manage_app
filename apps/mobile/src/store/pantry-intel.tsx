@@ -12,6 +12,7 @@ import {
 
 import type { ItemCategory } from '@korb/shared';
 
+import { canonicalStore } from '@/lib/supermarkets';
 import { categorizeSync } from '@/lib/categorize';
 import { singularKey } from '@/lib/item-plural';
 import { recallItemList } from '@/lib/item-home-list';
@@ -615,7 +616,7 @@ const mapPriceRow = (r: DbPriceRow): Purchase => ({
   id: r.id,
   key: r.item_key ?? normalizeKey(r.item_name),
   name: r.item_name,
-  store: r.store,
+  store: canonicalStore(r.store),
   priceCents: r.price_cents,
   bio: r.bio ?? false,
   at: Date.parse(r.recorded_at),

@@ -1,11 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { goBack } from '@/lib/navigate';
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Alert,
-  Modal,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -16,13 +15,17 @@ import Animated, {
   interpolate,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSpring,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
 import { Sheet } from "@/components/sheet";
-import { CardCode } from "@/components/card-code";
 import { CardsSignInGate } from "@/components/cards-sign-in-gate";
 import { EmptyState } from "@/components/empty-state";
 import { FormatToggle } from "@/components/format-toggle";
@@ -31,15 +34,13 @@ import { GlassView } from "@/components/glass";
 import { MeshBackground } from "@/components/mesh-background";
 import { formatCardValue, formatOf } from "@/lib/barcode";
 import { haptics } from "@/lib/haptics";
+import { DURATION, SPRING } from "@/lib/motion";
 import { useLoyaltyCards, type LoyaltyCard } from "@/lib/loyalty-cards";
-import {
-  customInitials,
-  getSupermarket,
-  supermarketLabel,
-} from "@/lib/supermarkets";
+import { shopColors, supermarketLabel } from "@/lib/supermarkets";
+import { CARD_ASPECT, CardStock, SampleCards, TillCard, TillNote } from "@/components/store-card";
 import { useAuth } from "@/store/auth";
 import { useT } from "@/store/locale";
-import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { DISPLAY_FONT, palette, radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
  * The card wallet — every loyalty card, stacked.
@@ -68,29 +69,8 @@ import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 const STEP = 66;
 /** Gap between cards once pinned at the top — a tight, overlapping pile. */
 const PIN_STEP = 10;
-/** Credit-card proportions, so it reads as a card at a glance. */
-const CARD_ASPECT = 1.6;
-
-/**
- * Shift a hex colour towards black by `amount` (0–1); a negative amount
- * lightens it instead. Out-of-range channels clamp, so extremes stay valid.
- *
- * Card faces are a gradient of the chain's own colour rather than two picked
- * shades, so a new chain added to lib/supermarkets gets a correct-looking card
- * with only its one brand colour — no second colour to choose, and no chance of
- * the pair being chosen badly.
- */
-function shade(hex: string, amount: number): string {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return hex;
-  const n = parseInt(m[1], 16);
-  const mix = (c: number) =>
-    Math.max(0, Math.min(255, Math.round(c * (1 - amount))));
-  const r = mix((n >> 16) & 0xff);
-  const g = mix((n >> 8) & 0xff);
-  const b = mix(n & 0xff);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, "0")}`;
-}
+/** How long after saving a card still counts as the one just saved. */
+const JUST_SAVED_MS = 4000;
 
 export default function CardsScreen() {
   const { colors } = useTheme();
@@ -101,7 +81,8 @@ export default function CardsScreen() {
   // signed in never gets flashed the sign-in prompt on the way in.
   const { cards, loading, needsSignIn, removeCard, setCardFormat } =
     useLoyaltyCards(initializing ? undefined : (user?.id ?? null));
-  const { width } = useWindowDimensions();
+  const { width, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [openId, setOpenId] = useState<string | null>(null);
 
   const cardWidth = width - spacing.lg * 2;
@@ -169,17 +150,15 @@ export default function CardsScreen() {
             cards.length > 0 && { height: stackHeight + spacing.xxl * 3 },
           ]}
         >
-          {needsSignIn ? (
-            <CardsSignInGate />
-          ) : (
-            cards.length === 0 &&
-            !loading && (
-              <EmptyState
-                icon="card-outline"
-                title={t("cards.emptyTitle")}
-                body={t("cards.emptyBody")}
-              />
-            )
+          {(needsSignIn || (cards.length === 0 && !loading)) && (
+            <View style={styles.none}>
+              <SampleCards width={cardWidth} />
+              {needsSignIn ? (
+                <CardsSignInGate />
+              ) : (
+                <EmptyState title={t("cards.emptyTitle")} body={t("cards.emptyBody")} />
+              )}
+            </View>
           )}
 
           <View>
@@ -226,80 +205,62 @@ export default function CardsScreen() {
             the barcode, which is not a styling problem — it is a barcode that
             may not read. */}
         {open && (
-          <GlassView over="content" radius={radii.lg} style={styles.openCard}>
-            <View style={styles.openHead}>
-              <BrandMark store={open.store} size={38} onColor={false} />
-              <Text
-                style={[type.h2, { color: colors.ink, flex: 1 }]}
-                numberOfLines={2}
-              >
-                {supermarketLabel(open.store) ?? open.store}
-              </Text>
-            </View>
+          /* Scrolls where it has to: a large code and large text on a small
+             phone are taller than the phone. */
+          <ScrollView
+            style={{ width: cardWidth, maxHeight: windowHeight - insets.top - insets.bottom - spacing.lg }}
+            contentContainerStyle={styles.open}
+            showsVerticalScrollIndicator={false}
+            alwaysBounceVertical={false}
+          >
+            <TillCard store={open.store} symbology={open.symbology} value={open.value} width={cardWidth}>
+              <TillNote text={t("cards.showAtTill")} />
+              {/* A QR built from a number somebody typed rather than scanned.
+                  It is well-formed and it may still hold the wrong payload —
+                  see LoyaltyCard.scanned. Said here as well as at setup because
+                  this is the screen held up to the scanner, and the moment it is
+                  refused is the moment the reason matters. */}
+              {open.symbology === "qr" && open.scanned !== true && (
+                <TillNote text={t("cards.typedQrBadge")} color={palette.light.warn} />
+              )}
+            </TillCard>
 
-            <CardCode
-              symbology={open.symbology}
-              value={open.value}
-              width={cardWidth - spacing.lg}
-            />
+            <GlassView over="content" radius={radii.lg} style={styles.openMore}>
+              {/* Fixable at the till, which is the point. Whether a chain reads
+                  1D or 2D isn't in the number, so the first sign of a wrong
+                  guess is usually a scanner refusing the card — and standing at
+                  a checkout is the worst possible moment to have to re-add it. */}
+              <FormatToggle
+                label={t("cards.wontScanLabel")}
+                value={formatOf(open.symbology)}
+                onChange={(format) => {
+                  haptics.tick();
+                  setCardFormat(open.id, format);
+                }}
+              />
 
-            <Text
-              style={[type.sub, { color: colors.muted, textAlign: "center" }]}
-            >
-              {t("cards.showAtTill")}
-            </Text>
-
-            {/* A QR built from a number somebody typed rather than scanned.
-                It is well-formed and it may still hold the wrong payload —
-                see LoyaltyCard.scanned. Said here as well as at setup because
-                this is the screen held up to the scanner, and the moment it is
-                refused is the moment the reason matters. */}
-            {open.symbology === "qr" && open.scanned !== true && (
-              <Text
-                style={[
-                  type.sub,
-                  { color: colors.warn, textAlign: "center" },
-                ]}
-              >
-                {t("cards.typedQrBadge")}
-              </Text>
-            )}
-
-            {/* Fixable at the till, which is the point. Whether a chain reads
-                    1D or 2D isn't in the number, so the first sign of a wrong
-                    guess is usually a scanner refusing the card — and standing at
-                    a checkout is the worst possible moment to have to re-add it. */}
-            <FormatToggle
-              label={t("cards.wontScanLabel")}
-              value={formatOf(open.symbology)}
-              onChange={(format) => {
-                haptics.tick();
-                setCardFormat(open.id, format);
-              }}
-            />
-
-            <View style={styles.openActions}>
-              <Pressable
-                onPress={() => confirmRemove(open)}
-                hitSlop={8}
-                style={styles.openAction}
-              >
-                <Ionicons name="trash-outline" size={18} color={colors.crit} />
-                <Text style={[type.sub, { color: colors.crit }]}>
-                  {t("cards.remove")}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => setOpenId(null)}
-                hitSlop={8}
-                style={styles.openAction}
-              >
-                <Text style={[type.body, { color: colors.accent }]}>
-                  {t("common.done")}
-                </Text>
-              </Pressable>
-            </View>
-          </GlassView>
+              <View style={styles.openActions}>
+                {/* Not in red: it asks before it does anything. */}
+                <Pressable
+                  onPress={() => confirmRemove(open)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={styles.openAction}
+                >
+                  <Ionicons name="trash-outline" size={18} color={colors.muted} />
+                  <Text style={[type.sub, { color: colors.muted }]}>{t("cards.remove")}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setOpenId(null)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  style={styles.openAction}
+                >
+                  <Text style={[type.body, { color: colors.accent }]}>{t("common.done")}</Text>
+                </Pressable>
+              </View>
+            </GlassView>
+          </ScrollView>
         )}
       </Sheet>
     </View>
@@ -330,15 +291,17 @@ function StackedCard({
 }) {
   const { colors } = useTheme();
   const t = useT();
-  const chain = getSupermarket(card.store);
   const label = supermarketLabel(card.store) ?? card.store;
-  // A card the user typed a store name for has no brand colour, so it wears the
-  // app's own green. That keeps an unbranded card a first-class card rather than
-  // a grey placeholder among coloured ones.
-  const base = chain?.color ?? colors.accent;
-  const ink = chain?.darkText ? "#1B2417" : "#FFFFFF";
-  // Light diagonal wash: the brand colour into a deeper version of itself.
-  const gradient = [shade(base, -0.06), base, shade(base, 0.28)] as const;
+  const { fg: ink } = shopColors(card.store);
+
+  /* A card saved a moment ago falls into the wallet, once the page it was made on
+     has moved out of the way. Every other one is simply there. */
+  const still = useReducedMotion();
+  const [fresh] = useState(() => Date.now() - card.createdAt < JUST_SAVED_MS);
+  const above = useSharedValue(fresh && !still ? 1 : 0);
+  useEffect(() => {
+    if (above.value !== 0) above.value = withDelay(DURATION.travel, withSpring(0, SPRING.drop));
+  }, [above]);
 
   const animated = useAnimatedStyle(() => {
     const rest = index * STEP;
@@ -354,7 +317,13 @@ function StackedCard({
       [0.96, 1],
       Extrapolation.CLAMP,
     );
-    return { transform: [{ translateY: y }, { scale }] };
+    return {
+      transform: [
+        { translateY: y - above.value * (rest + height * 1.3) },
+        { scale },
+        { rotate: `${above.value * -7}deg` },
+      ],
+    };
   });
 
   return (
@@ -362,16 +331,10 @@ function StackedCard({
       style={[styles.stacked, { width, height, zIndex: index }, animated]}
     >
       <Pressable onPress={onPress} style={styles.fill}>
-        <LinearGradient
-          colors={gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.face}
-        >
+        <CardStock store={card.store} size={height * 0.95} style={styles.face}>
           {/* Everything above the fold — this strip is all you see of a card
               that isn't the bottom one, so it carries the whole identity. */}
           <View style={styles.faceHead}>
-            <BrandMark store={card.store} size={38} />
             <View style={styles.grow}>
               <Text style={[styles.faceName, { color: ink }]} numberOfLines={1}>
                 {label}
@@ -418,68 +381,9 @@ function StackedCard({
               { backgroundColor: colors.bg },
             ]}
           />
-        </LinearGradient>
+        </CardStock>
       </Pressable>
     </Animated.View>
-  );
-}
-
-/**
- * Brand monogram on a plate that works on top of the brand colour itself —
- * SupermarketBadge fills with the brand colour, which would vanish against a
- * card face painted the same colour.
- *
- * A rounded square rather than a circle: it echoes the card's own corner radius
- * and gives the monogram more room, which matters for the two-letter chains
- * ("AH", "Im") that a circle crops tight.
- */
-function BrandMark({
-  store,
-  size,
-  /**
-   * True on a coloured card face, false on the pale glass of the open-card
-   * modal. A near-white plate is right on colour and invisible on glass, so the
-   * caller has to say which surface it's landing on.
-   */
-  onColor = true,
-}: {
-  store: string;
-  size: number;
-  onColor?: boolean;
-}) {
-  const { colors } = useTheme();
-  const chain = getSupermarket(store);
-  const initials = chain?.initials ?? customInitials(store);
-  const plate = onColor
-    ? "rgba(255,255,255,0.92)"
-    : (chain?.color ?? colors.accentSoft);
-  const text = onColor
-    ? "#1B2417"
-    : chain
-      ? chain.darkText
-        ? "#1B2417"
-        : "#FFFFFF"
-      : colors.accent;
-
-  return (
-    <View
-      style={[
-        styles.mark,
-        {
-          width: size,
-          height: size,
-          borderRadius: size * 0.3,
-          backgroundColor: plate,
-        },
-      ]}
-    >
-      <Text
-        style={[styles.markText, { fontSize: size * 0.4, color: text }]}
-        numberOfLines={1}
-      >
-        {initials}
-      </Text>
-    </View>
   );
 }
 
@@ -506,9 +410,6 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.lg,
     justifyContent: "space-between",
-    // Clips the notches to the rounded rectangle, so the one on a card's edge
-    // can't paint outside the corner radius.
-    overflow: "hidden",
     // A real shadow is what separates one card from the next in the pile.
     shadowColor: "#000000",
     shadowOpacity: 0.22,
@@ -517,7 +418,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   faceHead: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  faceName: { fontSize: 17, fontWeight: "700", letterSpacing: -0.2 },
+  faceName: { fontFamily: DISPLAY_FONT, fontWeight: "normal", fontSize: 21, lineHeight: 25 },
   // Nudged down so it optically centres against the two-line block beside it.
   faceChevron: { opacity: 0.6 },
   // Monospaced-ish spacing so a long card number reads in groups rather than as
@@ -528,9 +429,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.4,
     opacity: 0.9,
   },
-  mark: { alignItems: "center", justifyContent: "center" },
-  markText: { fontWeight: "800" },
-
   // Half of each circle hangs outside the card and is clipped away by the
   // face's overflow:hidden, leaving a clean bite in the edge.
   notch: {
@@ -543,20 +441,9 @@ const styles = StyleSheet.create({
   notchLeft: { left: -9 },
   notchRight: { right: -9 },
 
-  backdrop: {
-    flex: 1,
-    backgroundColor: "rgba(12,18,10,0.6)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: spacing.lg,
-  },
-  openCard: { padding: spacing.lg, gap: spacing.md, alignItems: "center" },
-  openHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    alignSelf: "stretch",
-  },
+  none: { gap: spacing.lg, paddingTop: spacing.sm },
+  open: { gap: spacing.md },
+  openMore: { padding: spacing.lg, gap: spacing.sm },
   openActions: {
     flexDirection: "row",
     alignItems: "center",

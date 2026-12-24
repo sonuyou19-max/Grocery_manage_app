@@ -12,16 +12,18 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 
 import { Card } from '@/components/card';
-import { CardCode } from '@/components/card-code';
 import { CardsSignInGate } from '@/components/cards-sign-in-gate';
+import { Door, DoorPair } from '@/components/door';
 import { PrimaryButton } from '@/components/form';
+import { PressScale } from '@/components/press-scale';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { Screen } from '@/components/screen';
-import { SupermarketBadge } from '@/components/supermarket-badge';
+import { CardStock, MiniCard, TillCard } from '@/components/store-card';
 import { useToast } from '@/components/toast';
 import {
   diagnoseValue,
@@ -34,10 +36,11 @@ import {
 import { haptics } from '@/lib/haptics';
 import { useLoyaltyCards } from '@/lib/loyalty-cards';
 import { orderedStoreOptions, recordStoreUse, useStorePrefs } from '@/lib/store-prefs';
-import { getSupermarket, supermarketLabel } from '@/lib/supermarkets';
+import { FAINT, PAPER, PRINT } from '@/lib/receipt-paper';
+import { canonicalStore, findShops, getSupermarket, supermarketLabel } from '@/lib/supermarkets';
 import { useAuth } from '@/store/auth';
-import { useT } from '@/store/locale';
-import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { useLocale, useT } from '@/store/locale';
+import { DISPLAY_FONT, radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
  * Add a loyalty card.
@@ -139,6 +142,7 @@ function isScannerCancellation(error: unknown): boolean {
 
 export default function AddCardScreen() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const t = useT();
   const { user, initializing } = useAuth();
   // undefined while auth resolves — addCard refuses until the scope is known,
@@ -186,7 +190,7 @@ export default function AddCardScreen() {
       : null;
 
   const chooseStore = (name: string) => {
-    setStore(name);
+    setStore(canonicalStore(name));
     setStep('method');
   };
 
@@ -320,7 +324,7 @@ export default function AddCardScreen() {
   // deep link) must not leave a form that silently refuses to save.
   if (needsSignIn) {
     return (
-      <Screen title={t('cards.addTitle')} subtitle={t('cards.signInTitle')}>
+      <Screen title={t('cards.addTitle')} subtitle={t('cards.signInTitle')} onBack={goBack}>
         <CardsSignInGate />
       </Screen>
     );
@@ -335,40 +339,44 @@ export default function AddCardScreen() {
 
   /* ------------------------------------------------------- everything else */
 
+  const contentW = width - spacing.lg * 2;
   const storeName = store ? supermarketLabel(store) ?? store : null;
 
   return (
     <Screen
       title={t('cards.addTitle')}
       subtitle={storeName ?? t('cards.addSubtitle')}
+      onBack={() => (step === 'store' ? goBack() : setStep(step === 'method' ? 'store' : 'method'))}
     >
       {step === 'store' && <StoreStep onPick={chooseStore} />}
 
       {step === 'method' && (
         <>
-          <MethodRow
-            icon="camera-outline"
+          <Door
+            wide
+            tint="fruit_veg"
             title={t('cards.scanCard')}
-            body={t('cards.scanCardHint')}
+            hint={t('cards.scanCardHint')}
+            art={<CardArt how="scan" store={store ?? ''} />}
             onPress={() => void startScan()}
           />
-          <MethodRow
-            icon="images-outline"
-            title={t('cards.importScreenshot')}
-            body={t('cards.importScreenshotHint')}
-            onPress={importFromLibrary}
-            loading={importing}
-          />
-          <MethodRow
-            icon="keypad-outline"
-            title={t('cards.enterManually')}
-            body={t('cards.enterManuallyHint')}
-            onPress={startManual}
-          />
-          <Pressable onPress={() => setStep('store')} style={styles.backRow} hitSlop={8}>
-            <Ionicons name="chevron-back" size={18} color={colors.muted} />
-            <Text style={[type.sub, { color: colors.muted }]}>{t('cards.changeStore')}</Text>
-          </Pressable>
+          <DoorPair>
+            <Door
+              tint="dairy_eggs"
+              title={t('cards.importScreenshot')}
+              hint={t('cards.importScreenshotHint')}
+              art={<CardArt how="picture" store={store ?? ''} />}
+              onPress={() => void importFromLibrary()}
+              loading={importing}
+            />
+            <Door
+              tint="bakery"
+              title={t('cards.enterManually')}
+              hint={t('cards.enterManuallyHint')}
+              art={<CardArt how="type" store={store ?? ''} />}
+              onPress={startManual}
+            />
+          </DoorPair>
         </>
       )}
 
@@ -382,29 +390,32 @@ export default function AddCardScreen() {
               </View>
             </Card>
           )}
-          <Card>
-            <Text style={[type.label, { color: colors.muted }]}>{t('cards.numberLabel')}</Text>
-            <TextInput
-              value={value}
-              onChangeText={setValue}
-              placeholder={t('cards.numberPlaceholder')}
-              placeholderTextColor={colors.muted}
-              autoFocus
-              // Not "characters": Code 128 is case-sensitive, so force-upper
-              // -casing a number that legitimately contains lowercase would
-              // encode a different value than the card carries.
-              autoCapitalize="none"
-              autoCorrect={false}
-              // Not numeric-only: some loyalty numbers carry letters, and the
-              // encoder handles both.
-              keyboardType="default"
-              onSubmitEditing={confirmManual}
-              returnKeyType="done"
-              style={[
-                styles.input,
-                { color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line },
-              ]}
-            />
+          <CardStock store={store ?? ''} size={190} style={styles.typed}>
+            <View style={styles.plate}>
+              <Text style={[type.label, { color: FAINT }]}>{t('cards.numberLabel')}</Text>
+              <TextInput
+                value={value}
+                onChangeText={setValue}
+                placeholder={t('cards.numberPlaceholder')}
+                placeholderTextColor={FAINT}
+                accessibilityLabel={t('cards.numberLabel')}
+                autoFocus
+                // Not "characters": Code 128 is case-sensitive, so force-upper
+                // -casing a number that legitimately contains lowercase would
+                // encode a different value than the card carries.
+                autoCapitalize="none"
+                autoCorrect={false}
+                // Not numeric-only: some loyalty numbers carry letters, and the
+                // encoder handles both.
+                keyboardType="default"
+                onSubmitEditing={confirmManual}
+                returnKeyType="done"
+                maxFontSizeMultiplier={1.2}
+                style={styles.plateInput}
+              />
+            </View>
+          </CardStock>
+          <View style={styles.formatBlock}>
             <Text style={[type.sub, { color: colors.muted }]}>{t('cards.numberHint')}</Text>
             {/* Live diagnosis. The point is to catch, before saving, the two
                 cases that otherwise only surface as a refused card at the till:
@@ -435,27 +446,24 @@ export default function AddCardScreen() {
                 <Text style={[type.sub, { color: colors.ink, flex: 1 }]}>{storeExpectation}</Text>
               </View>
             )}
-          </Card>
+          </View>
           <PrimaryButton
             label={t('common.continue')}
             onPress={confirmManual}
             disabled={!normalizeCardValue(value)}
           />
-          <Pressable onPress={() => setStep('method')} style={styles.backRow} hitSlop={8}>
-            <Ionicons name="chevron-back" size={18} color={colors.muted} />
-            <Text style={[type.sub, { color: colors.muted }]}>{t('common.back')}</Text>
-          </Pressable>
         </>
       )}
 
       {step === 'confirm' && (
         <>
-          <Card>
-            <Text style={[type.label, { color: colors.muted }]}>{t('cards.checkTitle')}</Text>
+          <View>
+            <Text style={[type.h2, { color: colors.ink }]}>{t('cards.checkTitle')}</Text>
             <Text style={[type.sub, { color: colors.muted }]}>{t('cards.checkBody')}</Text>
-            <View style={styles.preview}>
-              <CardCode symbology={symbology} value={value} width={280} />
-            </View>
+          </View>
+          {/* As it will be at the till, so what is compared is what is scanned. */}
+          <TillCard store={store ?? ''} symbology={symbology} value={value} width={contentW} />
+          <Card>
             {/* The exact symbology, not just barcode-vs-QR. A till expecting
                 EAN-13 rejects the same digits drawn as Code 128, so when a value
                 qualifies for a retail format the user has to be able to say so.
@@ -533,65 +541,93 @@ export default function AddCardScreen() {
 /* ---------------------------------------------------------------- store step */
 
 /**
- * Which chain is this card for. Reuses the same recency-ordered catalogue as
- * the per-item store picker, so a shop you use often is near the top here too.
+ * Which shop is this card for: a wall of cards, the shops you use first and then
+ * the country's own. Typing looks through every shop Korb knows, wherever it is,
+ * and whatever it does not know becomes a card with a colour of its own.
  */
 function StoreStep({ onPick }: { onPick: (store: string) => void }) {
   const { colors } = useTheme();
-  const t = useT();
+  const { width } = useWindowDimensions();
+  const { t, region } = useLocale();
   const prefs = useStorePrefs();
-  const [custom, setCustom] = useState('');
-  const options = orderedStoreOptions(prefs);
+  const [query, setQuery] = useState('');
 
-  const clean = custom.trim();
+  const clean = query.trim();
+  const found = clean ? findShops(clean, prefs.custom) : orderedStoreOptions(prefs, region).map((o) => o.id);
+  // Typed in full it is one of the cards already.
+  const own = clean && !found.includes(canonicalStore(clean)) ? clean : null;
+  const across = width >= 700 ? 4 : 2;
+  const cardW = Math.floor((width - spacing.lg * 2 - spacing.md * (across - 1)) / across);
+  const card = (id: string) => (
+    <PressScale
+      key={id}
+      onPress={() => {
+        haptics.tick();
+        onPick(id);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={supermarketLabel(id) ?? id}
+    >
+      <MiniCard store={id} width={cardW} />
+    </PressScale>
+  );
 
   return (
     <>
-      <Card>
-        <Text style={[type.label, { color: colors.muted }]}>{t('cards.storeLabel')}</Text>
-        <View style={styles.chips}>
-          {options.map((option) => {
-            const id = option.id;
-            const label = option.kind === 'chain' ? option.chain.name : id;
-            return (
-              <Pressable
-                key={`${option.kind}:${id}`}
-                onPress={() => onPick(id)}
-                style={[styles.chip, { borderColor: colors.line, backgroundColor: colors.surface }]}
-              >
-                <SupermarketBadge store={id} size={20} />
-                <Text style={[type.sub, { color: colors.ink }]} numberOfLines={1}>
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
-
-      <Card>
-        <Text style={[type.label, { color: colors.muted }]}>{t('cards.otherStore')}</Text>
+      <View style={[styles.find, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+        <Ionicons name="search" size={20} color={colors.muted} />
         <TextInput
-          value={custom}
-          onChangeText={setCustom}
-          placeholder={t('cards.otherStorePlaceholder')}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('cards.findShop')}
           placeholderTextColor={colors.muted}
+          accessibilityLabel={t('cards.findShop')}
           autoCorrect={false}
           returnKeyType="done"
-          onSubmitEditing={() => clean && onPick(clean)}
-          style={[
-            styles.input,
-            { color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line },
-          ]}
+          // Half a name is not a shop: with cards to choose from, Done only
+          // puts the keyboard away.
+          onSubmitEditing={() => own && found.length === 0 && onPick(own)}
+          style={[styles.findInput, { color: colors.ink }]}
         />
-      </Card>
-
-      <PrimaryButton
-        label={t('common.continue')}
-        onPress={() => clean && onPick(clean)}
-        disabled={!clean}
-      />
+      </View>
+      <View style={styles.wall}>
+        {found.map(card)}
+        {own && card(own)}
+      </View>
     </>
+  );
+}
+
+/** The card in hand, the card in a picture, and its number: one for each way in. */
+function CardArt({ how, store }: { how: 'scan' | 'picture' | 'type'; store: string }) {
+  const { colors } = useTheme();
+  if (how === 'scan') {
+    return (
+      <View style={styles.art}>
+        <MiniCard store={store} width={88} blank />
+        {(['tl', 'tr', 'bl', 'br'] as const).map((at) => (
+          <View key={at} style={[styles.corner, styles[at], { borderColor: colors.ink }]} />
+        ))}
+      </View>
+    );
+  }
+  if (how === 'picture') {
+    return (
+      <View style={[styles.phone, { borderColor: colors.ink, backgroundColor: colors.surface }]}>
+        <MiniCard store={store} width={52} blank />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.keys}>
+      {['1', '2', '3', '4', '5', '6'].map((n) => (
+        <View key={n} style={[styles.key, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+          <Text style={[styles.keyText, { color: colors.ink }]} allowFontScaling={false}>
+            {n}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -677,52 +713,7 @@ function ScanStep({
   );
 }
 
-/* --------------------------------------------------------------- method rows */
-
-function MethodRow({
-  icon,
-  title,
-  body,
-  onPress,
-  loading = false,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  body: string;
-  onPress: () => void;
-  loading?: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable dim={false} onPress={onPress} disabled={loading}>
-      <Card>
-        <View style={styles.methodRow}>
-          <Ionicons name={icon} size={24} color={colors.accent} />
-          <View style={styles.grow}>
-            <Text style={[type.body, { color: colors.ink }]}>{title}</Text>
-            <Text style={[type.sub, { color: colors.muted }]}>{body}</Text>
-          </View>
-          {loading ? (
-            <ActivityIndicator color={colors.accent} />
-          ) : (
-            <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-          )}
-        </View>
-      </Card>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  grow: { flex: 1, minWidth: 0 },
-  input: {
-    height: 50,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    fontSize: 16,
-    letterSpacing: 1,
-  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     flexDirection: 'row',
@@ -736,7 +727,30 @@ const styles = StyleSheet.create({
     // wrap to its own row rather than overflow.
     maxWidth: '100%',
   },
-  methodRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  find: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    height: 50,
+    borderWidth: 1,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+  },
+  findInput: { flex: 1, minWidth: 0, height: 48, fontSize: 16 },
+  wall: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  typed: { borderRadius: radii.lg, padding: spacing.lg, paddingTop: spacing.xxl },
+  plate: { backgroundColor: PAPER, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  plateInput: { color: PRINT, fontFamily: DISPLAY_FONT, fontSize: 24, letterSpacing: 1.5, height: 48, padding: 0 },
+  art: { width: 112, height: 84, alignItems: 'center', justifyContent: 'center' },
+  corner: { position: 'absolute', width: 18, height: 18 },
+  tl: { left: 0, top: 0, borderLeftWidth: 3, borderTopWidth: 3, borderTopLeftRadius: 8 },
+  tr: { right: 0, top: 0, borderRightWidth: 3, borderTopWidth: 3, borderTopRightRadius: 8 },
+  bl: { left: 0, bottom: 0, borderLeftWidth: 3, borderBottomWidth: 3, borderBottomLeftRadius: 8 },
+  br: { right: 0, bottom: 0, borderRightWidth: 3, borderBottomWidth: 3, borderBottomRightRadius: 8 },
+  phone: { width: 66, height: 84, borderWidth: 3, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  keys: { width: 96, height: 84, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignContent: 'center', justifyContent: 'center' },
+  key: { width: 28, height: 28, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  keyText: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 21 },
   noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   backRow: {
     flexDirection: 'row',
@@ -745,7 +759,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.md,
   },
-  preview: { alignItems: 'center', paddingTop: spacing.sm },
   formatBlock: { gap: spacing.sm, paddingTop: spacing.sm },
 
   camRoot: { flex: 1, backgroundColor: '#000000' },

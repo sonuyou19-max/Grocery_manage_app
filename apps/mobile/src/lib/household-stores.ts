@@ -1,6 +1,6 @@
 import type { Purchase } from '@/lib/purchase-log';
 import type { StorePrefs } from '@/lib/store-prefs';
-import { SUPERMARKETS, supermarketLabel } from '@/lib/supermarkets';
+import { supermarketLabel } from '@/lib/supermarkets';
 
 /**
  * The shops this household actually uses, most recent first.
@@ -50,7 +50,8 @@ export interface StoreChoice {
 export function storeChoices(
   purchases: readonly Purchase[],
   prefs: StorePrefs,
-  catalogue: readonly { id: string }[] = SUPERMARKETS,
+  /** The chains to offer behind the shops already used: see chainsFor. */
+  catalogue: readonly { id: string }[],
 ): StoreChoice[] {
   const seen = new Map<string, { lastUsed: number; used: boolean }>();
 

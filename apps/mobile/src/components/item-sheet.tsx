@@ -28,7 +28,7 @@ import { UNITS } from '@korb/shared';
 import { Frosted } from '@/components/frosted';
 import { Pressable } from '@/components/pressable';
 import { SupermarketBadge } from '@/components/supermarket-badge';
-import { supermarketLabel } from '@/lib/supermarkets';
+import { canonicalStore, supermarketLabel } from '@/lib/supermarkets';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { currencySymbolFor } from '@/i18n';
 import { categoryLabel, CATEGORY_ORDER } from '@/lib/categorize';
@@ -518,7 +518,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                   </Text>
                 </StoreOption>
 
-                {orderedStoreOptions(storePrefs).map((entry) => (
+                {orderedStoreOptions(storePrefs, region, itemObj.store).map((entry) => (
                   <StoreOption
                     key={entry.id}
                     active={itemObj.store === entry.id}
@@ -591,7 +591,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
         confirmLabel={t('itemSheet.customStoreConfirm')}
         onCancel={() => setCustomStore(false)}
         onSubmit={(value) => {
-          patch({ store: value });
+          patch({ store: canonicalStore(value) });
           recordStoreUse(value);
           setCustomStore(false);
         }}

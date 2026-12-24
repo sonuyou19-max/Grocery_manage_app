@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import type { PropsWithChildren, ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -12,7 +13,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FAB_GAP, FAB_HEIGHT } from '@/components/fab';
 import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/components/floating-tab-bar';
 import { MeshBackground } from '@/components/mesh-background';
+import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
+import { useT } from '@/store/locale';
 import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 interface ScreenProps extends PropsWithChildren {
@@ -38,6 +41,8 @@ interface ScreenProps extends PropsWithChildren {
   hasFab?: boolean;
   /** Control placed at the top-right of the header, e.g. the card wallet. */
   headerAction?: ReactNode;
+  /** Set on a page that is not a tab: an arrow back, in front of the title. */
+  onBack?: () => void;
 }
 
 /**
@@ -58,8 +63,9 @@ const COLLAPSE_DISTANCE = 72;
  * Both properties are composited on the UI thread, which is what keeps this
  * free on the low-end hardware the Android build has to run on.
  */
-export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, children }: ScreenProps) {
+export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, onBack, children }: ScreenProps) {
   const { colors } = useTheme();
+  const t = useT();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
 
@@ -117,6 +123,9 @@ export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, childre
         <Animated.ScrollView
           onScroll={onScroll}
           scrollEventThrottle={16}
+          // With the keyboard up, the first tap is a tap and not a way to put
+          // the keyboard down.
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: bottomClearance }]}
           {...scrollIndicator}
           // Stop the indicator above the floating tab bar rather than letting
@@ -129,6 +138,17 @@ export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, childre
                 a long translated greeting wraps within its own column instead
                 of pushing the control off-screen. */}
             <View style={styles.headerRow}>
+              {onBack ? (
+                <Pressable
+                  onPress={onBack}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('common.back')}
+                  style={styles.back}
+                >
+                  <Ionicons name="chevron-back" size={26} color={colors.ink} />
+                </Pressable>
+              ) : null}
               <View style={styles.headerText}>
                 {/* Eyebrow and title scale together, from the same left origin,
                     so the two lines stay locked to each other and to the
@@ -175,6 +195,8 @@ const styles = StyleSheet.create({
   },
   header: { gap: spacing.xs, marginBottom: spacing.sm },
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  // Level with the first line of the title, its point on the margin.
+  back: { marginLeft: -6, marginRight: -spacing.sm, height: 46, justifyContent: 'center' },
   // minWidth 0 lets the title actually wrap instead of forcing the row wide.
   headerText: { flex: 1, minWidth: 0, gap: spacing.xs },
   // Anchors the shrink to the left margin. Without it the block scales about
