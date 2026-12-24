@@ -167,6 +167,24 @@ if (bare.length) {
   console.log(`ok   all surfaces inside a <Modal> are over="content" (${modalFiles.length} files)`);
 }
 
+/*
+ * The same fault with a different spelling: <Card> is a GlassView that never
+ * says `over`, so a sheet built from one is see-through and the check above
+ * never saw it. The receipt source sheet shipped that way, with the list
+ * legible behind its three rows.
+ */
+const cardSheets = files.filter(
+  (f) => /<Sheet\b/.test(f.src) && /\bscrim\b/.test(f.src) && /<Card\b/.test(f.src) && !/<GlassView\b/.test(f.src),
+);
+if (cardSheets.length) {
+  fail('a sheet is built from <Card>, which is translucent', [
+    ...cardSheets.map((f) => `  ${f.rel}`),
+    'Use <GlassView over="content"> for the panel of a sheet.',
+  ]);
+} else {
+  console.log('ok   no sheet uses a translucent Card as its panel');
+}
+
 /* ---------------- 4. the always-on background stays free ------------------ */
 
 const mesh = files.find((f) => f.rel === 'components/mesh-background.tsx');

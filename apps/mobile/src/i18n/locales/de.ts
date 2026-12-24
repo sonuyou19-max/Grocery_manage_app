@@ -645,6 +645,8 @@ const de = {
     nothingLost: 'Wenn du aufhörst, wird nichts gelöscht – dein Verlauf wird jederzeit wieder vollständig angezeigt.',
     unavailableTitle: 'Store nicht erreichbar',
     unavailableBody: 'Korb konnte gerade keine Preise von Google Play laden. Bitte versuche es gleich noch einmal.',
+    notHereTitle: 'Noch nicht auf dem iPhone',
+    notHereBody: 'In der iPhone-App kannst du Plus noch nicht kaufen. Alles, was du schon nutzt, bleibt kostenlos.',
     retry: 'Erneut versuchen',
   },
   household: {

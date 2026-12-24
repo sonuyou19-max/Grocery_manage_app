@@ -644,6 +644,8 @@ const it = {
     nothingLost: 'Se smetti non viene cancellato nulla: il tuo storico torna visibile per intero quando vuoi.',
     unavailableTitle: 'Store non raggiungibile',
     unavailableBody: 'Korb non è riuscito a caricare i prezzi da Google Play. Riprova tra un momento.',
+    notHereTitle: 'Non ancora su iPhone',
+    notHereBody: 'Per ora non puoi acquistare Plus nell’app per iPhone. Tutto quello che usi già resta gratuito.',
     retry: 'Riprova',
   },
   household: {

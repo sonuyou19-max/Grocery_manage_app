@@ -644,6 +644,8 @@ const es = {
     nothingLost: 'Si lo dejas, no se borra nada: tu historial vuelve a mostrarse completo cuando regreses.',
     unavailableTitle: 'No se puede conectar con la tienda',
     unavailableBody: 'Korb no ha podido cargar los precios de Google Play ahora mismo. Inténtalo de nuevo en un momento.',
+    notHereTitle: 'Aún no está en iPhone',
+    notHereBody: 'Todavía no puedes comprar Plus en la app para iPhone. Todo lo que ya usas sigue siendo gratis.',
     retry: 'Reintentar',
   },
   household: {

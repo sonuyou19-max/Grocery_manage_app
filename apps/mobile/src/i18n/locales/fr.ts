@@ -645,6 +645,8 @@ const fr = {
     nothingLost: 'Si tu arrêtes, rien n’est supprimé — ton historique s’affiche à nouveau en entier à ton retour.',
     unavailableTitle: 'Boutique injoignable',
     unavailableBody: 'Korb n’a pas pu charger les prix depuis Google Play. Réessaie dans un instant.',
+    notHereTitle: 'Pas encore sur iPhone',
+    notHereBody: 'Plus n’est pas encore en vente dans l’app iPhone. Tout ce que tu utilises déjà reste gratuit.',
     retry: 'Réessayer',
   },
   household: {

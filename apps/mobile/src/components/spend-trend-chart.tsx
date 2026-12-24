@@ -121,7 +121,7 @@ export function SpendTrendChart({
           )}
         </Svg>
 
-        {weeks.map((w) => {
+        {weeks.map((w, i) => {
           const isCurrent = w.weekStart === currentWeekStart;
           const isPeak = w.weekStart === peakWeekStart && w.cents > 0;
           const height = w.cents > 0 ? Math.max(EMPTY_STUB, (w.cents / max) * PLOT_HEIGHT) : EMPTY_STUB;
@@ -131,7 +131,15 @@ export function SpendTrendChart({
               {/* The peak's value sits above its bar — the one number worth
                   reading without tapping anything. */}
               {isPeak && (
-                <Text style={[type.sub, styles.peakLabel, { color: colors.muted }]}>
+                <Text
+                  style={[
+                    type.sub,
+                    styles.peakLabel,
+                    i === 0 && styles.peakFirst,
+                    i === weeks.length - 1 && styles.peakLast,
+                    { color: colors.muted },
+                  ]}
+                >
                   {money(w.cents)}
                 </Text>
               )}
@@ -189,6 +197,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
   },
+  // Centred over an end bar, half the figure hung outside the card.
+  peakFirst: { alignSelf: 'flex-start', marginLeft: 0, marginRight: -100, textAlign: 'left' },
+  peakLast: { alignSelf: 'flex-end', marginRight: 0, marginLeft: -100, textAlign: 'right' },
   // Rounded data-end anchored to the baseline: square where it meets the axis.
   bar: {
     borderTopLeftRadius: 4,

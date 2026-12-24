@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
-import { MemberAvatars } from '@/components/member-avatars';
+import { initials, memberColors, MemberAvatars } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
@@ -14,8 +14,6 @@ import { useAuth } from '@/store/auth';
 import { useHousehold, type Member } from '@/store/household';
 import { useT } from '@/store/locale';
 import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
-
-const AVATAR_COLORS = ['#4C8A5C', '#B97F14', '#8A5A44', '#3B6EA5', '#8455A0'];
 
 /**
  * One household: rename it, see who's in it, invite someone, leave.
@@ -63,6 +61,7 @@ export default function HouseholdScreen() {
   }
 
   const members = membersOf(household.id);
+  const tints = memberColors(members.map((m) => m.user_id));
   const iAmOwner = members.find((m) => m.user_id === user?.id)?.role === 'owner';
   const isActive = active?.id === household.id;
 
@@ -182,11 +181,11 @@ export default function HouseholdScreen() {
                   <View
                     style={[
                       styles.avatar,
-                      { backgroundColor: AVATAR_COLORS[i % AVATAR_COLORS.length] },
+                      { backgroundColor: tints.get(m.user_id) },
                     ]}
                   >
                     <Text style={styles.avatarText}>
-                      {m.display_name.slice(0, 2).toUpperCase()}
+                      {initials(m.display_name)}
                     </Text>
                   </View>
                   <Text style={[type.body, styles.grow, { color: colors.ink }]} numberOfLines={1}>

@@ -182,6 +182,7 @@ export default function CardsScreen() {
             )
           )}
 
+          <View>
           {cards.map((card, index) => (
             <StackedCard
               key={card.id}
@@ -196,6 +197,7 @@ export default function CardsScreen() {
               }}
             />
           ))}
+          </View>
         </Animated.ScrollView>
       </Safe>
 
@@ -494,9 +496,10 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
   },
   scrollContent: { paddingHorizontal: spacing.lg, flexGrow: 1 },
-  // left: 0 is the *padding* edge, not the border edge — absolute children are
-  // positioned inside the container's padding. Adding spacing.lg again here
-  // would double the inset and push each card off the right side.
+  // Positioned inside a plain wrapper that has no padding of its own, so left: 0
+  // is the page inset everywhere. Straight inside the scroll view it was the
+  // inset on a phone and the screen edge in a browser, because the two count an
+  // absolute child from different sides of the padding.
   stacked: { position: "absolute", left: 0, top: 0 },
   face: {
     flex: 1,

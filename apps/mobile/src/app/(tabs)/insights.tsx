@@ -1082,19 +1082,20 @@ function MoveRow({ move }: { move: PriceMove }) {
           as the staples card does — these are items, and a row of them should
           read the same wherever it appears. */}
       <ItemEmoji name={move.name} category={move.category ?? "other"} />
-      <Text
-        style={[type.body, styles.grow, { color: colors.ink }]}
-        numberOfLines={1}
-      >
-        {move.name}
-      </Text>
-      <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-        {t(up ? "insights.moveUp" : "insights.moveDown", {
-          percent: Math.abs(Math.round(move.change * 100)),
-          price: money(move.latestCents),
-          usual,
-        })}
-      </Text>
+      {/* Two lines. On one, "18% up · €2.49 vs €2.11 / kg" took the room and the
+          name was what gave way: "Appl…", "Tomat…", in every language. */}
+      <View style={styles.grow}>
+        <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
+          {move.name}
+        </Text>
+        <Text style={[type.sub, { color: colors.muted }]}>
+          {t(up ? "insights.moveUp" : "insights.moveDown", {
+            percent: Math.abs(Math.round(move.change * 100)),
+            price: money(move.latestCents),
+            usual,
+          })}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -1217,16 +1218,18 @@ function CardHead({
   return (
     <View style={styles.cardHead}>
       <Ionicons name={icon} size={20} color={colors.accent} />
-      <Text
-        accessibilityRole="header"
-        style={[type.h3, styles.grow, { color: colors.ink }]}
-      >
-        {title}
-      </Text>
-      {action ??
-        (hint ? (
+      {/* The hint sits under the title, never beside it. Beside it, the two
+          fought over one line and the title lost: "Preisänderungen" came out
+          two letters wide and eight lines tall next to its own explanation. */}
+      <View style={styles.grow}>
+        <Text accessibilityRole="header" style={[type.h3, { color: colors.ink }]}>
+          {title}
+        </Text>
+        {hint && !action ? (
           <Text style={[type.sub, { color: colors.muted }]}>{hint}</Text>
-        ) : null)}
+        ) : null}
+      </View>
+      {action}
     </View>
   );
 }

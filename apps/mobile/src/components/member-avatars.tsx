@@ -8,8 +8,8 @@ import { useTheme } from '@/theme';
  *
  * Initials rather than photos: there is no avatar storage in the schema, so a
  * coloured circle with initials is the honest version. The colour is derived
- * from the member's id so a person keeps the same colour everywhere (matching
- * how Settings already renders members).
+ * from the member's id so a person keeps the same colour everywhere; see
+ * memberColors below, which the household page uses too.
  *
  * Renders nothing for a single member — a lone avatar of yourself is noise.
  */
@@ -19,17 +19,39 @@ export interface AvatarMember {
   displayName: string;
 }
 
-/** Same palette Settings uses, so a person looks identical in both places. */
 const AVATAR_COLORS = ['#4C8A5C', '#B97F14', '#8A5A44', '#3B6EA5', '#8455A0'];
 
-/** Stable per-person colour: hash the id rather than use list position. */
-const colorFor = (id: string): string => {
+const hashOf = (id: string): number => {
   let hash = 0;
   for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+  return hash;
 };
 
-const initials = (name: string): string => {
+/**
+ * One colour per person, the same on every screen and different from everyone
+ * else in the household while there are colours left.
+ *
+ * The id decides where a person starts, not their place in the list: the
+ * household page used to colour by position and the list cards by id, so the
+ * same person was green on one and blue on the other. Going by id alone then
+ * left two people sharing a colour as often as not in a home of three. So a
+ * taken colour moves the next person along, in id order, which gives the same
+ * answer whichever screen asks as long as it asks about the whole household.
+ */
+export function memberColors(ids: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const used = new Set<number>();
+  for (const id of [...new Set(ids)].sort()) {
+    const start = hashOf(id) % AVATAR_COLORS.length;
+    let at = start;
+    while (used.has(at) && used.size < AVATAR_COLORS.length) at = (at + 1) % AVATAR_COLORS.length;
+    used.add(at);
+    out.set(id, AVATAR_COLORS[at]);
+  }
+  return out;
+}
+
+export const initials = (name: string): string => {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return '?';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -48,6 +70,7 @@ export function MemberAvatars({ members, size = 26, max = 4 }: MemberAvatarsProp
   const { colors } = useTheme();
   if (members.length < 2) return null;
 
+  const tints = memberColors(members.map((m) => m.id));
   const shown = members.slice(0, max);
   const overflow = members.length - shown.length;
   // Overlap by a third so a group reads as a cluster, not a row.
@@ -80,7 +103,7 @@ export function MemberAvatars({ members, size = 26, max = 4 }: MemberAvatarsProp
   return (
     <View style={styles.row}>
       {shown.map((m, i) =>
-        bubble(m.id, colorFor(m.id), initials(m.displayName), '#FFFFFF', i === 0),
+        bubble(m.id, tints.get(m.id) ?? AVATAR_COLORS[0], initials(m.displayName), '#FFFFFF', i === 0),
       )}
       {overflow > 0 &&
         bubble('overflow', colors.line, `+${overflow}`, colors.muted, false)}

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MeshBackground } from '@/components/mesh-background';
 import { PlusFeatures } from '@/components/plus-features';
@@ -21,6 +21,13 @@ import { haptics } from '@/lib/haptics';
 import { useEntitlement } from '@/store/entitlement';
 import { useT } from '@/store/locale';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+
+/**
+ * Plus is sold through Google Play only, so far. An iPhone used to be told Korb
+ * "couldn't reach Google Play" and to try again, which could never work: it is
+ * not a fault there, it is simply not for sale yet, and the page says so.
+ */
+const SOLD_HERE = Platform.OS !== 'ios';
 
 type Phase = 'loading' | 'ready' | 'unavailable' | 'working';
 
@@ -193,14 +200,16 @@ export default function PaywallScreen() {
           {phase === 'unavailable' && (
             <View style={styles.unavailable}>
               <Text style={[type.body, styles.centred, { color: colors.ink }]}>
-                {t('paywall.unavailableTitle')}
+                {t(SOLD_HERE ? 'paywall.unavailableTitle' : 'paywall.notHereTitle')}
               </Text>
               <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-                {t('paywall.unavailableBody')}
+                {t(SOLD_HERE ? 'paywall.unavailableBody' : 'paywall.notHereBody')}
               </Text>
-              <Pressable onPress={() => void load()} hitSlop={8}>
-                <Text style={[type.body, { color: colors.accent }]}>{t('paywall.retry')}</Text>
-              </Pressable>
+              {SOLD_HERE && (
+                <Pressable onPress={() => void load()} hitSlop={8}>
+                  <Text style={[type.body, { color: colors.accent }]}>{t('paywall.retry')}</Text>
+                </Pressable>
+              )}
             </View>
           )}
 
@@ -264,9 +273,11 @@ export default function PaywallScreen() {
             </View>
           )}
 
-          <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-            {t('paywall.renewNote')}
-          </Text>
+          {SOLD_HERE && (
+            <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
+              {t('paywall.renewNote')}
+            </Text>
+          )}
           <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
             {t('paywall.nothingLost')}
           </Text>

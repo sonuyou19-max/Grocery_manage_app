@@ -155,19 +155,21 @@ const { formatMoney: fmt, assembleMoney: asm, moneyParts: parts } = mod;
  * shapes, in countries the app ships to.
  */
 check('IE/EUR', fmt(1250, 'EUR', 'IE'), '€12.50');
-check('DE/EUR uses a decimal comma and a space', fmt(1250, 'EUR', 'DE'), '€ 12,50');
-check('FR/EUR', fmt(1250, 'EUR', 'FR'), '€ 12,50');
-check('NL/EUR', fmt(1250, 'EUR', 'NL'), '€ 12,50');
-check('PL/PLN puts the symbol after', fmt(1250, 'PLN', 'PL'), '12,50 zł');
+// The space is a no-break one: a line ending in "contre €" with "12,50" on the
+// next is what an ordinary space did to the price changes card in French.
+check('DE/EUR uses a decimal comma and a no-break space', fmt(1250, 'EUR', 'DE'), '€\u00A012,50');
+check('FR/EUR', fmt(1250, 'EUR', 'FR'), '€\u00A012,50');
+check('NL/EUR', fmt(1250, 'EUR', 'NL'), '€\u00A012,50');
+check('PL/PLN puts the symbol after', fmt(1250, 'PLN', 'PL'), '12,50\u00A0zł');
 check('GB/GBP', fmt(1250, 'GBP', 'GB'), '£12.50');
 /*
  * The case the language lookup got wrong, pinned directly: same money, same
  * country, and it must not matter what language the app is being read in.
  */
-check('BE/EUR is Belgian however the app is read', fmt(1250, 'EUR', 'BE'), '€ 12,50');
+check('BE/EUR is Belgian however the app is read', fmt(1250, 'EUR', 'BE'), '€\u00A012,50');
 // It fell back to €, which put a euro price on a receipt that had none.
-check('an unknown currency shows its code', fmt(100, 'XYZ', 'GB'), 'XYZ 1.00');
-check('...and francs keep their distance', fmt(730, 'CHF', 'CH'), 'CHF 7.30');
+check('an unknown currency shows its code', fmt(100, 'XYZ', 'GB'), 'XYZ\u00A01.00');
+check('...and francs keep their distance', fmt(730, 'CHF', 'CH'), 'CHF\u00A07.30');
 check('zero', fmt(0, 'EUR', 'GB'), '€0.00');
 check('a negative amount keeps its sign', fmt(-550, 'EUR', 'GB'), '€-5.50');
 check('rounding is to two places', fmt(1, 'EUR', 'GB'), '€0.01');

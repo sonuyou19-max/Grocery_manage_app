@@ -644,6 +644,8 @@ const nl = {
     nothingLost: 'Als je stopt wordt er niets verwijderd — je geschiedenis is meteen weer volledig te zien als je terugkomt.',
     unavailableTitle: 'Store niet bereikbaar',
     unavailableBody: 'Korb kon de prijzen nu niet bij Google Play ophalen. Probeer het zo nog eens.',
+    notHereTitle: 'Nog niet op iPhone',
+    notHereBody: 'Je kunt Plus nog niet kopen in de iPhone-app. Alles wat je al gebruikt, blijft gratis.',
     retry: 'Opnieuw proberen',
   },
   household: {

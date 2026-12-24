@@ -656,6 +656,8 @@ const en = {
     nothingLost: 'If you stop, nothing is deleted — your history is shown again in full whenever you come back.',
     unavailableTitle: 'Can’t reach the store',
     unavailableBody: 'Korb couldn’t load prices from Google Play just now. Please try again in a moment.',
+    notHereTitle: 'Not on iPhone yet',
+    notHereBody: 'You can’t buy Plus in the iPhone app yet. Everything you already use stays free.',
     retry: 'Try again',
   },
   household: {

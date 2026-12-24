@@ -151,7 +151,9 @@ export function assembleMoney(minor: number, p: MoneyParts): string {
   const amount = (minor / 100).toFixed(2);
   const shown = p.comma ? amount.replace('.', ',') : amount;
   const space = p.comma || p.symbol.length > 1;
-  return p.suffix ? `${shown} ${p.symbol}` : `${p.symbol}${space ? ' ' : ''}${shown}`;
+  // No-break spaces: "contre €" at the end of a line with "2,25" starting the
+  // next is a price nobody reads as one.
+  return p.suffix ? `${shown}\u00A0${p.symbol}` : `${p.symbol}${space ? '\u00A0' : ''}${shown}`;
 }
 
 /**

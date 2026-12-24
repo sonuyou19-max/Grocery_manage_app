@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/card';
+import { GlassView } from '@/components/glass';
 import { PressScale } from '@/components/press-scale';
 import { Sheet, SheetHandle, useSheetDismiss } from '@/components/sheet';
 import { haptics } from '@/lib/haptics';
@@ -75,7 +75,9 @@ function Body({ onPick }: { onPick: (source: ReceiptSource) => void }) {
   ];
 
   return (
-    <Card style={styles.card}>
+    /* GlassView, not Card: a Card is translucent on purpose, and on a sheet that
+       means the list underneath reads straight through the three rows. */
+    <GlassView over="content" radius={radii.lg} style={styles.card}>
       <SheetHandle />
       <Text style={[type.h2, { color: colors.ink }]}>{t('receiptSource.title')}</Text>
       <Text style={[type.sub, { color: colors.muted }]}>{t('receiptSource.hint')}</Text>
@@ -106,12 +108,17 @@ function Body({ onPick }: { onPick: (source: ReceiptSource) => void }) {
           <Ionicons name="chevron-forward" size={18} color={colors.muted} />
         </PressScale>
       ))}
-    </Card>
+    </GlassView>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, gap: spacing.sm },
+  card: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

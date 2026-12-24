@@ -60,6 +60,7 @@ import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { cutGroups, sameRow, useEvent, useGrowing } from "@/lib/row";
 import { settleLayout } from "@/lib/settle-layout";
+import { supermarketLabel } from "@/lib/supermarkets";
 import { useAuth } from "@/store/auth";
 import { useGroceries, useList, type Item } from "@/store/groceries";
 import { HoldStill } from "@/store/hold-still";
@@ -671,7 +672,7 @@ function ListDetail() {
                         : leftCount > 0
                           ? t("lists.leftToBuy", { count: leftCount })
                           : t("lists.allBought")}
-                      {list.store ? `, ${list.store}` : ""}
+                      {list.store ? `, ${supermarketLabel(list.store)}` : ""}
                     </Text>
                   </View>
                   {budget.hasPrices && (

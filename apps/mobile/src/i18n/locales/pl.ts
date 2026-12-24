@@ -711,6 +711,8 @@ const pl = {
     nothingLost: 'Jeśli zrezygnujesz, nic nie zostanie usunięte — historia znów pokaże się w całości, gdy wrócisz.',
     unavailableTitle: 'Brak połączenia ze sklepem',
     unavailableBody: 'Korb nie mógł teraz pobrać cen z Google Play. Spróbuj ponownie za chwilę.',
+    notHereTitle: 'Jeszcze nie na iPhonie',
+    notHereBody: 'W aplikacji na iPhone’a nie można jeszcze kupić Plus. Wszystko, z czego już korzystasz, pozostaje bezpłatne.',
     retry: 'Spróbuj ponownie',
   },
   household: {
