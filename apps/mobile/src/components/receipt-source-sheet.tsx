@@ -1,9 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
+import type { ItemCategory } from '@korb/shared';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GlassView } from '@/components/glass';
 import { PressScale } from '@/components/press-scale';
+import { SourceArt } from '@/components/receipt-paper';
 import { Sheet, SheetHandle, useSheetDismiss } from '@/components/sheet';
+import { aisleTint } from '@/lib/aisle';
 import { haptics } from '@/lib/haptics';
 import { MAX_SHOTS } from '@/lib/receipt-capture';
 import type { ReceiptSource } from '@/lib/receipt-source';
@@ -24,14 +26,14 @@ import { radii, spacing, type, useTheme } from '@/theme';
  * workaround — it is a moiré pattern with prices in it.
  *
  * So the button asks first. Three answers, and the order is the frequency: most
- * receipts are still paper and in your hand, so the camera stays the top row
- * and the one a thumb reaches without reading.
+ * receipts are still paper and in your hand, so the camera is the big door on
+ * top and the other two share the row under it.
  *
  * ---------------------------------------------------------------------------
  * The sheet decides nothing
  * ---------------------------------------------------------------------------
  *
- * Every row hands off to the same route with a different `source`, and the
+ * Every door hands off to the same route with a different `source`, and the
  * picking happens there. That is deliberate: the intake screen already owns the
  * progress overlay, the one-message-for-every-failure rule, and the hand-off to
  * the review sheet. A picker launched from here would need all three again, and
@@ -64,50 +66,53 @@ export function ReceiptSourceSheet({
  * it cannot be called in the component that renders the Sheet.
  */
 function Body({ onPick }: { onPick: (source: ReceiptSource) => void }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const { t } = useLocale();
   const dismiss = useSheetDismiss();
 
-  const rows: { source: ReceiptSource; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { source: 'camera', icon: 'camera-outline' },
-    { source: 'photos', icon: 'images-outline' },
-    { source: 'file', icon: 'document-text-outline' },
-  ];
+  const tint: Record<ReceiptSource, ItemCategory> = { camera: 'fruit_veg', photos: 'dairy_eggs', file: 'bakery' };
+
+  const door = (source: ReceiptSource) => {
+    const wide = source === 'camera';
+    const aisle = aisleTint(tint[source], scheme);
+    return (
+      <PressScale
+        key={source}
+        onPress={() => {
+          haptics.tick();
+          // Closed FIRST, and the navigation runs once the window is really
+          // gone. Every branch here leaves this screen.
+          dismiss(() => onPick(source));
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${t(`receiptSource.${source}Title`)}. ${t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}`}
+        style={[styles.door, wide ? styles.wide : styles.half, { backgroundColor: aisle.bg }]}
+      >
+        <SourceArt source={source} size={wide ? 104 : 84} />
+        <View style={wide ? styles.grow : styles.under}>
+          <Text style={[wide ? type.h2 : type.h3, { color: aisle.fg }]}>{t(`receiptSource.${source}Title`)}</Text>
+          <Text style={[type.sub, { color: colors.ink }]}>
+            {t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}
+          </Text>
+        </View>
+      </PressScale>
+    );
+  };
 
   return (
     /* GlassView, not Card: a Card is translucent on purpose, and on a sheet that
-       means the list underneath reads straight through the three rows. */
+       means the list underneath reads straight through it. */
     <GlassView over="content" radius={radii.lg} style={styles.card}>
       <SheetHandle />
-      <Text style={[type.h2, { color: colors.ink }]}>{t('receiptSource.title')}</Text>
-      <Text style={[type.sub, { color: colors.muted }]}>{t('receiptSource.hint')}</Text>
-
-      {rows.map(({ source, icon }) => (
-        <PressScale
-          key={source}
-          onPress={() => {
-            haptics.tick();
-            // Closed FIRST, and the navigation runs once the window is really
-            // gone. Every branch here leaves this screen.
-            dismiss(() => onPick(source));
-          }}
-          accessibilityRole="button"
-          style={[styles.row, { borderColor: colors.line }]}
-        >
-          <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-            <Ionicons name={icon} size={20} color={colors.accent} />
-          </View>
-          <View style={styles.grow}>
-            <Text style={[type.body, { color: colors.ink }]}>
-              {t(`receiptSource.${source}Title`)}
-            </Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t(`receiptSource.${source}Hint`, { max: MAX_SHOTS })}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-        </PressScale>
-      ))}
+      <Text style={[type.h2, { color: colors.ink }]} accessibilityRole="header">
+        {t('receiptSource.title')}
+      </Text>
+      {/* Paper in your hand is most of them, so it gets the most room. */}
+      {door('camera')}
+      <View style={styles.pair}>
+        {door('photos')}
+        {door('file')}
+      </View>
     </GlassView>
   );
 }
@@ -117,22 +122,12 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
     gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.md,
   },
-  badge: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  door: { borderRadius: radii.lg, padding: spacing.md },
+  wide: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  pair: { flexDirection: 'row', gap: spacing.md },
+  half: { flex: 1, flexBasis: 0, alignItems: 'center', gap: spacing.sm },
+  under: { alignSelf: 'stretch', gap: 2 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
 });

@@ -405,7 +405,7 @@ export function listCard(l: StageLayout, cast: readonly Good[]) {
   };
 }
 
-export function receiptPaper(l: StageLayout, cast: readonly Good[]) {
+export function receiptPaper(l: Pick<StageLayout, 'set' | 'tight'>, cast: readonly Good[]) {
   const w = Math.min(l.set.w * 0.8, 300);
   const headH = 40;
   const totalH = l.tight ? 50 : 62;

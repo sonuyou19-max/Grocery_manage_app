@@ -19,15 +19,18 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import { PrimaryButton } from '@/components/form';
 import { PressScale } from '@/components/press-scale';
 import { Pressable } from '@/components/pressable';
+import { SampleReceipt, SourceArt } from '@/components/receipt-paper';
 import { ScanOverlay } from '@/components/scan-overlay';
 import { Safe } from '@/components/safe';
 import { ScreenNoticeView, useScreenNotice } from '@/components/screen-notice';
+import { aisleTint } from '@/lib/aisle';
 import { haptics } from '@/lib/haptics';
 import {
   CAPTURE_QUALITY,
@@ -100,7 +103,8 @@ function refusedMessage(status: number): string | null {
 }
 
 export default function ReceiptCaptureScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const window = useWindowDimensions();
   const { t, language } = useLocale();
   /*
    * This screen is a fullScreenModal, so the root toast renders BEHIND it and
@@ -486,20 +490,28 @@ export default function ReceiptCaptureScreen() {
     return (
       <Safe style={[styles.fallback, { backgroundColor: colors.bg }]}>
         <ScrollView {...scrollIndicator} contentContainerStyle={styles.permWrap}>
-          <Ionicons name="camera-outline" size={44} color={colors.muted} />
-          <Text style={[type.h2, { color: colors.ink, textAlign: 'center' }]}>
-            {t('receipt.cameraNeededTitle')}
-          </Text>
-          <Text style={[type.sub, { color: colors.muted, textAlign: 'center' }]}>
-            {mountFailed ? t('receipt.cameraUnavailable') : t('receipt.cameraNeededBody')}
-          </Text>
+          {/* The thing being asked for, doing what it is asked for. */}
+          <SampleReceipt
+            width={Math.min(window.width - spacing.xl * 2, 320)}
+            height={Math.min(Math.max(window.height * 0.46, 210), 360)}
+          />
+          <View style={styles.permText}>
+            <Text style={[type.h1, { color: colors.ink, textAlign: 'center' }]} accessibilityRole="header">
+              {t('receipt.cameraNeededTitle')}
+            </Text>
+            <Text style={[type.sub, { color: colors.muted, textAlign: 'center' }]}>
+              {mountFailed ? t('receipt.cameraUnavailable') : t('receipt.cameraNeededBody')}
+            </Text>
+          </View>
           {/* `canAskAgain` false means the OS will not show the prompt again,
               so an Allow button would do nothing at all. */}
           {!mountFailed && permission?.canAskAgain && (
-            <PrimaryButton
-              label={t('receipt.allowCamera')}
-              onPress={() => void requestPermission()}
-            />
+            <View style={styles.permAction}>
+              <PrimaryButton
+                label={t('receipt.allowCamera')}
+                onPress={() => void requestPermission()}
+              />
+            </View>
           )}
           <Pressable onPress={() => goBack()} style={styles.backRow} hitSlop={8}>
             <Text style={[type.sub, { color: colors.muted }]}>{t('common.cancel')}</Text>
@@ -577,12 +589,15 @@ export default function ReceiptCaptureScreen() {
           {shots.length === 0 ? (
             /* Nothing chosen yet — ask, and give a way out. */
             <View style={styles.pickBody}>
-              <Ionicons
-                name={source === 'photos' ? 'images-outline' : 'document-text-outline'}
-                size={40}
-                color={colors.muted}
-              />
-              <Text style={[type.h2, styles.pickText, { color: colors.ink }]}>
+              <View
+                style={[
+                  styles.pickArt,
+                  { backgroundColor: aisleTint(source === 'photos' ? 'dairy_eggs' : 'bakery', scheme).bg },
+                ]}
+              >
+                <SourceArt source={source} size={148} />
+              </View>
+              <Text style={[type.h1, styles.pickText, { color: colors.ink }]}>
                 {t(`receiptSource.${source}Title`)}
               </Text>
               <Text style={[type.sub, styles.pickText, { color: colors.muted }]}>
@@ -897,6 +912,9 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     padding: spacing.xl,
   },
+  permText: { gap: spacing.xs, maxWidth: 340 },
+  permAction: { alignSelf: 'stretch', maxWidth: 420 },
+  pickArt: { borderRadius: radii.lg, padding: spacing.xl, alignSelf: 'stretch', alignItems: 'center' },
   overlay: { flex: 1, justifyContent: 'space-between' },
   top: {
     flexDirection: 'row',

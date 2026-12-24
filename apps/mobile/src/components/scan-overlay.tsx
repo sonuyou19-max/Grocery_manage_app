@@ -1,8 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -10,10 +9,14 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withRepeat,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
-import { DURATION } from '@/lib/motion';
+import { CORNERS } from '@/components/first-run/sets';
+import { Paper } from '@/components/receipt-paper';
+import { DURATION, SPRING } from '@/lib/motion';
+import { FAINT, PRINT } from '@/lib/receipt-paper';
 import type { ScanPhase } from '@/lib/receipt-run';
 import { useLocale } from '@/store/locale';
 import { radii, spacing, type, useTheme } from '@/theme';
@@ -73,8 +76,8 @@ import { radii, spacing, type, useTheme } from '@/theme';
 
 /** How long one pass down the receipt takes. */
 const SWEEP_MS = DURATION.sweep;
-/** The preview's height. Fixed, so the sweep has a distance before layout. */
-const PREVIEW_H = 260;
+/** The light: a line with its glow above and below. */
+const BEAM_H = 80;
 
 export function ScanOverlay({
   uris,
@@ -96,6 +99,10 @@ export function ScanOverlay({
   const { colors } = useTheme();
   const { t } = useLocale();
   const reduced = useReducedMotion();
+  // Worked out rather than measured, so the sweep has a distance before layout.
+  const window = useWindowDimensions();
+  const frameW = Math.min(window.width * 0.72, 300);
+  const frameH = Math.round(Math.min(window.height * 0.46, frameW * 1.35));
 
   const travel = useSharedValue(0);
   const [shown, setShown] = useState(0);
@@ -151,13 +158,14 @@ export function ScanOverlay({
 
   const line = useAnimatedStyle(() =>
     reduced
-      ? { top: PREVIEW_H / 2 - 40, opacity: 0.35 + travel.value * 0.5 }
-      : { top: travel.value * (PREVIEW_H - 80), opacity: 1 },
+      ? { transform: [{ translateY: (frameH - BEAM_H) / 2 }], opacity: 0.35 + travel.value * 0.5 }
+      : { transform: [{ translateY: travel.value * frameH - BEAM_H / 2 }], opacity: 1 },
   );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
-      <View style={[styles.frame, { borderColor: colors.line }]}>
+      <View style={{ width: frameW, height: frameH, marginBottom: spacing.xl }}>
+        <View style={styles.frame}>
         {/* The photograph, dimmed so the line reads over it. `contentFit`
             top-anchored: a receipt's identity is its header, and centring a
             long one crops away the shop's name. */}
@@ -170,25 +178,32 @@ export function ScanOverlay({
             transition={300}
           />
         ) : (
+          /* A file has nothing to photograph, so the paper is drawn and its own
+             name is printed at the head of it. */
           <View style={[styles.shot, styles.fileShot, { backgroundColor: colors.surface }]}>
-            <Ionicons name="document-text-outline" size={40} color={colors.muted} />
-            {label ? (
-              <Text
-                style={[type.sub, styles.fileName, { color: colors.muted }]}
-                numberOfLines={2}
-              >
-                {label}
-              </Text>
-            ) : null}
+            <Paper width={frameW * 0.74} style={styles.filePaper}>
+              {label ? (
+                <Text style={styles.fileName} numberOfLines={3}>
+                  {label}
+                </Text>
+              ) : null}
+              {[0.62, 0.48, 0.7, 0.4, 0.56].map((w, i) => (
+                <View key={i} style={styles.fileLine}>
+                  <View style={[styles.ink, { width: `${w * 100}%`, backgroundColor: FAINT, opacity: 0.35 }]} />
+                  <View style={[styles.ink, { width: '18%', backgroundColor: PRINT, opacity: 0.7 }]} />
+                </View>
+              ))}
+            </Paper>
           </View>
         )}
-        <View style={styles.dim} pointerEvents="none" />
+        {uri ? <View style={styles.dim} pointerEvents="none" /> : null}
 
         <Animated.View style={[styles.line, line]} pointerEvents="none">
           <LinearGradient
-            colors={['transparent', colors.accent, 'transparent']}
+            colors={['transparent', colors.accent + '88', 'transparent']}
             style={StyleSheet.absoluteFill}
           />
+          <View style={[styles.beam, { backgroundColor: colors.accent }]} />
         </Animated.View>
 
         {/* Only when there is more than one, and deliberately just the
@@ -200,11 +215,14 @@ export function ScanOverlay({
             </Text>
           </View>
         )}
+        </View>
+        <Corners />
       </View>
 
-      <Text style={[type.h2, { color: colors.ink }]}>
+      <Text style={[type.h2, styles.hint, { color: colors.ink }]} accessibilityLiveRegion="polite">
         {t(phase === 'reading' ? 'receipt.phaseReading' : 'receipt.phaseMatching')}
       </Text>
+      <Steps phase={phase} />
       <Text style={[type.sub, styles.hint, { color: colors.muted }]}>
         {t('receipt.phaseHint')}
       </Text>
@@ -212,10 +230,51 @@ export function ScanOverlay({
   );
 }
 
+/**
+ * Two bars for two round trips. The first fills when the reading really is done
+ * and the second is the matching, so this says how far along it is without
+ * guessing how long is left.
+ */
+function Steps({ phase }: { phase: ScanPhase }) {
+  const { colors } = useTheme();
+  const done = useSharedValue(phase === 'reading' ? 0 : 1);
+  useEffect(() => {
+    done.value = withSpring(phase === 'reading' ? 0 : 1, SPRING.gentle);
+    return () => cancelAnimation(done);
+  }, [done, phase]);
+  // The step you are on is half way along: under way, and no more claimed.
+  const first = useAnimatedStyle(() => ({ transform: [{ scaleX: 0.5 + done.value * 0.5 }] }));
+  const second = useAnimatedStyle(() => ({ transform: [{ scaleX: done.value * 0.5 }] }));
+  return (
+    <View style={styles.steps} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[first, second].map((style, i) => (
+        <View key={i} style={[styles.step, { backgroundColor: colors.line }]}>
+          <Animated.View style={[styles.stepFill, { backgroundColor: colors.accent }, style]} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The viewfinder's corners: the same four the first run draws round its receipt. */
+function Corners() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.corners} pointerEvents="none">
+      {CORNERS.map((corner, i) => (
+        <View key={i} style={[styles.corner, corner, { borderColor: colors.accent }]} />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   // The stand-in for a photograph, when what is being read is a file.
-  fileShot: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.lg },
-  fileName: { textAlign: 'center' },
+  fileShot: { alignItems: 'center', justifyContent: 'center' },
+  filePaper: { paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md },
+  fileName: { fontSize: 13, lineHeight: 17, fontWeight: '700', color: PRINT, textAlign: 'center' },
+  fileLine: { flexDirection: 'row', justifyContent: 'space-between' },
+  ink: { height: 7, borderRadius: 4 },
   root: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -223,17 +282,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     padding: spacing.xl,
   },
-  frame: {
-    width: '78%',
-    height: PREVIEW_H,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    overflow: 'hidden',
-    marginBottom: spacing.lg,
-  },
+  frame: { flex: 1, borderRadius: radii.md, overflow: 'hidden' },
   shot: { ...StyleSheet.absoluteFill },
-  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
-  line: { position: 'absolute', left: 0, right: 0, height: 80 },
+  dim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.2)' },
+  line: { position: 'absolute', left: 0, right: 0, top: 0, height: BEAM_H, justifyContent: 'center' },
+  beam: { height: 4, borderRadius: 2 },
+  corners: { position: 'absolute', left: -14, right: -14, top: -14, bottom: -14 },
+  corner: { position: 'absolute', width: 30, height: 30 },
+  steps: { flexDirection: 'row', gap: spacing.sm, width: 132, marginVertical: spacing.sm },
+  step: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
+  stepFill: { ...StyleSheet.absoluteFill, borderRadius: 3, transformOrigin: 'left center' },
   count: {
     position: 'absolute',
     right: spacing.sm,

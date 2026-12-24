@@ -30,6 +30,7 @@ import {
   type StageLayout,
 } from '@/lib/first-run';
 import { DURATION, SPRING } from '@/lib/motion';
+import { FAINT, PAPER, PRINT, TOOTH, torn } from '@/lib/receipt-paper';
 import { useLocale, useT } from '@/store/locale';
 import { DISPLAY_FONT, type, useTheme } from '@/theme';
 
@@ -270,23 +271,6 @@ function PartnerFace({ partner, card }: { partner: Partner | null; card: ReturnT
 
 /* ------------------------------------------------------------- the receipt */
 
-/** Paper is paper: it stays white with dark print on it in the dark, too. */
-const PAPER = '#FFFFFF';
-const PRINT = '#1B1F17';
-const FAINT = '#6A7163';
-const TOOTH = 9;
-
-const torn = (w: number, down: boolean): string => {
-  const n = Math.round(w / (TOOTH * 1.6));
-  const step = w / n;
-  let d = down ? 'M 0 0' : `M 0 ${TOOTH}`;
-  for (let i = 0; i < n; i += 1) {
-    const mid = (i + 0.5) * step;
-    d += down ? ` L ${mid} ${TOOTH} L ${(i + 1) * step} 0` : ` L ${mid} 0 L ${(i + 1) * step} ${TOOTH}`;
-  }
-  return `${d} Z`;
-};
-
 export function Receipt({
   paper,
   cast,
@@ -440,7 +424,8 @@ function LowTag({ drain }: { drain: SharedValue<number> }) {
   return <Animated.View style={[styles.lowTag, { backgroundColor: colors.yolk + '66' }, style]} />;
 }
 
-const CORNERS = [
+/** A viewfinder, as its four corners. */
+export const CORNERS = [
   { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 12 },
   { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 12 },
   { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 12 },
