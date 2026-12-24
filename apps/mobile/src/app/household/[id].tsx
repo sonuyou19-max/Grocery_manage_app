@@ -1,22 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useState } from 'react';
-import { Alert, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Card } from '@/components/card';
-import { initials, memberColors, MemberAvatars } from '@/components/member-avatars';
+import { PrimaryButton } from '@/components/form';
+import { InviteTag } from '@/components/invite-tag';
+import { memberColors } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
+import { NameTag } from '@/components/name-tag';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
+import { SharedBasket } from '@/components/shared-basket';
 import { TextPromptModal } from '@/components/text-prompt-modal';
+import { haptics } from '@/lib/haptics';
+import { inviteText } from '@/lib/invite';
 import { useAuth } from '@/store/auth';
 import { useHousehold, type Member } from '@/store/household';
 import { useT } from '@/store/locale';
-import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
- * One household: rename it, see who's in it, invite someone, leave.
+ * One household: a basket with a name tag on it for everybody who shops into it,
+ * and the tag that lets somebody else in. Rename it, take somebody off, leave.
  *
  * Lifted out of Settings when a user could hold several households — repeating
  * all of this inline per household made that screen unscannable.
@@ -24,6 +31,9 @@ import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
 export default function HouseholdScreen() {
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const basketW = Math.min(width - spacing.lg * 2, 440);
   const t = useT();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { user } = useAuth();
@@ -71,13 +81,10 @@ export default function HouseholdScreen() {
     if (error) Alert.alert(t('settings.renameFailTitle'), error);
   };
 
-  const shareInvite = () =>
-    void Share.share({
-      message: t('settings.shareInvite', {
-        name: household.name,
-        code: household.invite_code,
-      }),
-    });
+  const shareInvite = () => {
+    haptics.tick();
+    void Share.share({ message: inviteText(t, household) });
+  };
 
   const confirmRemove = (member: Member) =>
     Alert.alert(
@@ -128,100 +135,82 @@ export default function HouseholdScreen() {
       <MeshBackground />
       <Safe style={styles.safe} edges={['top']}>
         <View style={styles.header}>
-          <Pressable onPress={() => goBack()} hitSlop={12}>
+          <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.back')}>
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} {...scrollIndicator}>
-          <View style={styles.titleRow}>
-            <View style={styles.grow}>
-              <Text style={[type.display, { color: colors.ink }]}>{household.name}</Text>
-              <Text style={[type.sub, { color: colors.muted }]}>
-                {t('settings.codeLabel', { code: household.invite_code })}
-              </Text>
+        <ScrollView
+          contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + spacing.xxl }]}
+          {...scrollIndicator}
+        >
+          <View>
+            <View style={styles.titleRow}>
+              <Text style={[type.display, styles.grow, { color: colors.ink }]}>{household.name}</Text>
+              {iAmOwner && (
+                <Pressable
+                  onPress={() => setRenaming(true)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('settings.renameTitle')}
+                  style={styles.rename}
+                >
+                  <Ionicons name="pencil-outline" size={22} color={colors.accent} />
+                </Pressable>
+              )}
             </View>
-            {iAmOwner && (
-              <Pressable onPress={() => setRenaming(true)} hitSlop={10}>
-                <Ionicons name="pencil-outline" size={22} color={colors.accent} />
-              </Pressable>
-            )}
+            <Text style={[type.sub, { color: colors.muted }]}>
+              {t('household.sharedBy', { count: members.length })}
+            </Text>
           </View>
 
           {/* Switching normally happens from the dashboard, but offering it here
               stops a household reached from Settings being a dead end. */}
-          {isActive ? (
-            <View style={styles.activeRow}>
-              <Ionicons name="checkmark-circle" size={18} color={colors.accent} />
-              <Text style={[type.sub, { color: colors.accent }]}>
-                {t('settings.activeHousehold')}
-              </Text>
-            </View>
-          ) : (
-            <Pressable dim={false} onPress={() => setActiveHousehold(household.id)}>
-              <Card accented>
-                <View style={styles.row}>
-                  <Ionicons name="swap-horizontal-outline" size={22} color={colors.accent} />
-                  <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-                    {t('settings.makeActive')}
-                  </Text>
-                </View>
-              </Card>
+          {!isActive && (
+            <Pressable
+              onPress={() => {
+                haptics.tick();
+                void setActiveHousehold(household.id);
+              }}
+              accessibilityRole="button"
+              style={[styles.pill, { backgroundColor: colors.ink }]}
+            >
+              <Ionicons name="swap-horizontal" size={18} color={colors.bg} />
+              <Text style={[type.body, styles.shrink, { color: colors.bg }]}>{t('settings.makeActive')}</Text>
             </Pressable>
           )}
 
-          <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-            {t('settings.membersSection')}
-          </Text>
-          <Card>
-            {members.map((m, i) => (
-              <View key={m.user_id}>
-                {i > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-                <View style={styles.row}>
-                  <View
-                    style={[
-                      styles.avatar,
-                      { backgroundColor: tints.get(m.user_id) },
-                    ]}
-                  >
-                    <Text style={styles.avatarText}>
-                      {initials(m.display_name)}
-                    </Text>
-                  </View>
-                  <Text style={[type.body, styles.grow, { color: colors.ink }]} numberOfLines={1}>
-                    {m.display_name}
-                    {m.user_id === user?.id ? ` ${t('settings.you')}` : ''}
-                  </Text>
-                  {m.role === 'owner' && (
-                    <Text style={[type.sub, { color: colors.muted }]}>{t('settings.owner')}</Text>
-                  )}
-                  {iAmOwner && m.user_id !== user?.id && m.role !== 'owner' && (
-                    <Pressable onPress={() => confirmRemove(m)} hitSlop={8}>
-                      <Ionicons name="remove-circle-outline" size={22} color={colors.crit} />
-                    </Pressable>
-                  )}
-                </View>
+          <View>
+            <SharedBasket own={isActive} width={basketW} size={46}>
+              <View style={styles.tags}>
+                {members.map((m, i) => (
+                  <NameTag
+                    key={m.user_id}
+                    order={i}
+                    color={tints.get(m.user_id) ?? colors.accent}
+                    name={m.display_name}
+                    suffix={m.user_id === user?.id ? t('settings.you') : undefined}
+                    note={m.role === 'owner' ? t('settings.owner') : undefined}
+                    {...(iAmOwner && m.user_id !== user?.id && m.role !== 'owner'
+                      ? {
+                          onRemove: () => confirmRemove(m),
+                          removeLabel: `${t('settings.remove')}: ${m.display_name}`,
+                        }
+                      : null)}
+                  />
+                ))}
               </View>
-            ))}
-          </Card>
+            </SharedBasket>
+            <InviteTag code={household.invite_code} />
+          </View>
 
-          <Card>
-            <Pressable onPress={shareInvite} style={styles.row}>
-              <Ionicons name="share-outline" size={20} color={colors.accent} />
-              <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-                {t('settings.inviteSomeone')}
-              </Text>
-              <MemberAvatars members={members.map((m) => ({ id: m.user_id, displayName: m.display_name }))} size={22} />
-              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-            </Pressable>
-            <View style={[styles.divider, { backgroundColor: colors.line }]} />
-            <Pressable onPress={confirmLeave} style={styles.row}>
-              <Ionicons name="exit-outline" size={20} color={colors.crit} />
-              <Text style={[type.body, styles.grow, { color: colors.crit }]}>
-                {t('settings.leaveHousehold')}
-              </Text>
-            </Pressable>
-          </Card>
+          <PrimaryButton label={t('settings.inviteSomeone')} onPress={shareInvite} />
+
+          {/* Quiet, and at the end: it asks before it does anything. */}
+          <Pressable onPress={confirmLeave} accessibilityRole="button" style={styles.leave}>
+            <Ionicons name="exit-outline" size={18} color={colors.muted} />
+            <Text style={[type.body, { color: colors.muted }]}>{t('settings.leaveHousehold')}</Text>
+          </Pressable>
         </ScrollView>
       </Safe>
 
@@ -241,13 +230,28 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   safe: { flex: 1, backgroundColor: 'transparent' },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  body: { padding: spacing.lg, gap: spacing.md },
+  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.lg },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   grow: { flex: 1, minWidth: 0 },
-  divider: { height: 1, marginVertical: spacing.xs },
-  activeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  shrink: { flexShrink: 1 },
+  rename: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.pill,
+  },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.md },
+  leave: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 48,
+  },
   gone: { textAlign: 'center', marginTop: spacing.xl },
-  avatar: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
 });

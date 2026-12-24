@@ -194,7 +194,6 @@ const pl = {
     yourName: 'Twoje imię',
     activeHousehold: 'Aktywne gospodarstwo',
     makeActive: 'Przełącz na to gospodarstwo',
-    membersSection: 'Członkowie',
     householdGone: 'To gospodarstwo nie jest już dostępne.',
     memberCount: {
       one: '%{count} członek',
@@ -203,7 +202,6 @@ const pl = {
       other: '%{count} członków',
     },
     inviteSomeone: 'Zaproś kogoś',
-    codeLabel: 'Kod: %{code}',
     leaveHousehold: 'Opuść gospodarstwo',
     setUpHousehold: 'Skonfiguruj swoje gospodarstwo',
     setUpHouseholdHint: 'Utwórz je lub dołącz za pomocą kodu.',
@@ -252,7 +250,6 @@ const pl = {
     leaveMember: 'Stracisz dostęp do udostępnionych list tego gospodarstwa.',
     leave: 'Opuść',
     leaveFailTitle: 'Nie udało się opuścić',
-    shareInvite: 'Dołącz do naszej listy zakupów „%{name}” w Korb. Kod zaproszenia: %{code}',
   },
   lists: {
     vibeListedTitle: 'Już ogarnięte 🧺',
@@ -738,6 +735,10 @@ const pl = {
     retry: 'Spróbuj ponownie',
   },
   household: {
+    copy: 'Kopiuj',
+    copied: 'Skopiowano',
+    copyHint: 'Dotknij, aby skopiować kod',
+    sharedBy: { one: 'Na razie tylko ty', few: '%{count} osoby korzystają z tego koszyka', many: '%{count} osób korzysta z tego koszyka', other: '%{count} osób korzysta z tego koszyka' },
     defaultName: 'Dom – %{name}',
     nudgeTitle: 'Twoje zakupy nie są zapisywane w chmurze',
     nudgeBody: 'Jesteś zalogowany, ale nie masz jeszcze domu — wszystko zapisuje się tylko na tym telefonie. Dotknij, aby to naprawić.',

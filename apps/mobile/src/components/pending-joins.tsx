@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
+import { BasketIcon } from '@/components/basket-icon';
 import { Card } from '@/components/card';
 import { Pressable } from '@/components/pressable';
 import { useToast } from '@/components/toast';
@@ -49,14 +49,13 @@ export function PendingJoins() {
   return (
     <Card>
       <View style={styles.head}>
-        <Ionicons name="hourglass-outline" size={20} color={colors.muted} />
-        <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-          {t('join.waitingTitle')}
-        </Text>
+        <Text style={[type.h2, styles.grow, { color: colors.ink }]}>{t('join.waitingTitle')}</Text>
       </View>
 
       {outgoingRequests.map((r) => (
         <View key={r.id} style={[styles.row, { borderColor: colors.line }]}>
+          {/* Their basket. It is empty until somebody says yes. */}
+          <BasketIcon listId={r.household_id} items={[]} />
           <View style={styles.grow}>
             <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
               {r.household_name}

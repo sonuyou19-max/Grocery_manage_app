@@ -43,6 +43,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
+
 const here = dirname(fileURLToPath(import.meta.url));
 const SRC = join(here, '..', 'src');
 const MIGRATIONS = join(here, '..', '..', '..', 'supabase', 'migrations');
@@ -280,6 +282,30 @@ assert(
  * from the auth context would be a second source of truth for "who am I".
  */
 assert('the button check asks the store', /isOwnerOf\(r\.household_id\)/.test(queue));
+
+/* ------------------------------------------------ a whole message, pasted */
+
+{
+  const src = readFileSync(join(SRC, 'lib', 'invite.ts'), 'utf8');
+  const { outputText } = ts.transpileModule(src, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  });
+  const { codeFrom, inviteText } = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+  assert('a code is read as it is typed', codeFrom('kor') === 'KOR' && codeFrom('korb42') === 'KORB42');
+  assert('...with the spaces it was read out in', codeFrom('KOR B42 ') === 'KORB42');
+  assert('...and no further than a code goes', codeFrom('korb42x') === 'KORB42');
+  for (const lang of ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl']) {
+    const locale = readFileSync(join(SRC, 'i18n', 'locales', `${lang}.ts`), 'utf8');
+    const detail = locale.slice(locale.indexOf('\n  listDetail: {'));
+    const t = (key, o = {}) => {
+      const m = detail.match(new RegExp(`\\n    ${key.split('.')[1]}:\\s*'([^\\n]*)',\\n`));
+      return (m?.[1] ?? '').replace(/%\{(\w+)\}/g, (_, k) => o[k]);
+    };
+    const sent = inviteText(t, { name: 'FAMILY', invite_code: 'WWMMQ8' });
+    assert(`the ${lang} invitation carries the code`, sent.includes('WWMMQ8'));
+    assert(`...and pasted whole gives it back`, codeFrom(sent) === 'WWMMQ8');
+  }
+}
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

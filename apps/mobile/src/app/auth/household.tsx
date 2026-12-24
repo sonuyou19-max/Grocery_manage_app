@@ -1,19 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 
 import { FormField, PrimaryButton } from '@/components/form';
+import { memberColors } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
+import { NameTag } from '@/components/name-tag';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { ScreenNoticeView, useScreenNotice } from '@/components/screen-notice';
+import { Segmented } from '@/components/segmented';
+import { SharedBasket } from '@/components/shared-basket';
+import { CODE_LENGTH, codeFrom } from '@/lib/invite';
 import { useProfileName } from '@/lib/profile-name';
+import { FAINT, PAPER, PRINT } from '@/lib/receipt-paper';
+import { useAuth } from '@/store/auth';
 import { useHousehold } from '@/store/household';
 import { useT } from '@/store/locale';
-import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import { DISPLAY_FONT, radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
  * Create a new household or join an existing one with an invite code.
@@ -27,6 +33,8 @@ export default function HouseholdSetupScreen() {
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const { createHousehold, requestJoin, myName } = useHousehold();
+  const { user } = useAuth();
+  const { width } = useWindowDimensions();
   const { name: savedName, ready: nameReady, remember } = useProfileName();
   // A modal presentation: the root toast renders behind this screen and is
   // never seen while it is up. See components/screen-notice.
@@ -55,6 +63,10 @@ export default function HouseholdSetupScreen() {
   // Only ask once storage has answered — otherwise the field flashes in and
   // out for the common case where we do know the name.
   const askName = nameReady && !knownName;
+  const me = knownName || displayName.trim();
+  const myId = user?.id ?? '';
+  const myColor = memberColors([myId]).get(myId) ?? colors.accent;
+  const basketW = Math.min(width - spacing.lg * 2, 420);
 
   const submit = async () => {
     const finalName = knownName || displayName.trim();
@@ -155,8 +167,14 @@ export default function HouseholdSetupScreen() {
             </Pressable>
           </View>
           <View style={styles.body}>
-            <View style={[styles.sentBadge, { backgroundColor: colors.accentSoft }]}>
-              <Ionicons name="paper-plane-outline" size={30} color={colors.accent} />
+            {/* Their basket, with your tag beside it and not on it yet. */}
+            <View style={styles.sent}>
+              <SharedBasket own={false} width={Math.min(basketW, 260)} size={40}>
+                <View style={[styles.space, { borderColor: '#FFFFFF' }]} />
+              </SharedBasket>
+              <View style={styles.sentTag}>
+                <NameTag name={me} color={myColor} />
+              </View>
             </View>
             <Text style={[type.h1, { color: colors.ink }]}>{t('join.sentTitle')}</Text>
             <Text style={[type.bodyRegular, { color: colors.muted }]}>
@@ -184,30 +202,17 @@ export default function HouseholdSetupScreen() {
             once the keyboard has taken its share of the height. */}
         <ScrollView {...scrollIndicator} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
           <Text style={[type.h1, { color: colors.ink }]}>{t('auth.householdTitle')}</Text>
-          <Text style={[type.bodyRegular, { color: colors.muted }]}>
-            {t('auth.householdIntro')}
-          </Text>
-
-          {/* Mode toggle */}
-          <View style={[styles.toggle, { borderColor: colors.line }]}>
-            {(['create', 'join'] as const).map((m) => {
-              const active = mode === m;
-              return (
-                <Pressable
-                  key={m}
-                  onPress={() => {
-                    setMode(m);
-                    setError(null);
-                  }}
-                  style={[styles.toggleBtn, active && { backgroundColor: colors.accentSoft }]}
-                >
-                  <Text style={[type.body, { color: active ? colors.accent : colors.muted }]}>
-                    {m === 'create' ? t('auth.create') : t('auth.join')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <Segmented
+            segments={[
+              { key: 'create', label: t('auth.create') },
+              { key: 'join', label: t('auth.join') },
+            ]}
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
+              setError(null);
+            }}
+          />
 
           {askName && (
             <FormField
@@ -218,30 +223,34 @@ export default function HouseholdSetupScreen() {
               autoCapitalize="words"
             />
           )}
-          {knownName ? (
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t('auth.joiningAs', { name: knownName })}
-            </Text>
-          ) : null}
 
+          {/* The answer is written on the thing it is for: a name on the front of
+              the basket, a code on the tag that opens somebody else's. */}
           {mode === 'create' ? (
-            <FormField
-              label={t('auth.householdName')}
-              value={householdName}
-              onChangeText={setHouseholdName}
-              placeholder={t('auth.householdNamePlaceholder')}
-              autoCapitalize="words"
-            />
+            <SharedBasket own={false} width={basketW} size={40}>
+              <View style={styles.plate}>
+                <Text style={[type.label, { color: FAINT }]}>{t('auth.householdName')}</Text>
+                <TextInput
+                  value={householdName}
+                  onChangeText={setHouseholdName}
+                  placeholder={t('auth.householdNamePlaceholder')}
+                  placeholderTextColor={FAINT}
+                  accessibilityLabel={t('auth.householdName')}
+                  autoCapitalize="words"
+                  returnKeyType="go"
+                  onSubmitEditing={submit}
+                  maxFontSizeMultiplier={1.2}
+                  style={styles.plateInput}
+                />
+              </View>
+              {me ? (
+                <View style={styles.mine}>
+                  <NameTag name={me} color={myColor} />
+                </View>
+              ) : null}
+            </SharedBasket>
           ) : (
-            <FormField
-              label={t('auth.inviteCode')}
-              value={code}
-              onChangeText={(v) => setCode(v.toUpperCase())}
-              placeholder={t('auth.inviteCodePlaceholder')}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={6}
-            />
+            <CodeTag code={code} onChange={(text) => setCode(codeFrom(text))} onSubmit={submit} />
           )}
 
           {error ? <Text style={[type.sub, { color: colors.crit }]}>{error}</Text> : null}
@@ -251,6 +260,11 @@ export default function HouseholdSetupScreen() {
             onPress={submit}
             loading={busy}
           />
+
+          <Text style={[type.sub, { color: colors.muted }]}>
+            {t('auth.householdIntro')}
+            {knownName ? ` ${t('auth.joiningAs', { name: knownName })}` : ''}
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
       </Safe>
@@ -262,31 +276,99 @@ export default function HouseholdSetupScreen() {
   );
 }
 
+/**
+ * The yellow tag the other household read out, with a place for each letter.
+ *
+ * One field, laid over the boxes and invisible, rather than six: a code is
+ * pasted at least as often as it is typed, and six fields each take one letter
+ * of a paste.
+ */
+function CodeTag({
+  code,
+  onChange,
+  onSubmit,
+}: {
+  code: string;
+  onChange: (text: string) => void;
+  onSubmit: () => void;
+}) {
+  const { colors } = useTheme();
+  const t = useT();
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={[styles.tag, { backgroundColor: colors.yolk }]}>
+      <View style={[styles.hole, { backgroundColor: colors.yolkInk }]} />
+      <View style={styles.fill}>
+        <Text style={[type.label, { color: colors.yolkInk }]}>{t('auth.inviteCode')}</Text>
+        <View style={styles.boxes}>
+          {Array.from({ length: CODE_LENGTH }, (_, i) => (
+            <View
+              key={i}
+              style={[
+                styles.box,
+                {
+                  borderBottomColor: colors.yolkInk,
+                  borderBottomWidth: focused && i === Math.min(code.length, CODE_LENGTH - 1) ? 4 : 1.5,
+                },
+              ]}
+            >
+              <Text style={[styles.letter, { color: colors.yolkInk }]} allowFontScaling={false}>
+                {code[i] ?? ''}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+      <TextInput
+        value={code}
+        onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        accessibilityLabel={t('auth.inviteCode')}
+        accessibilityHint={t('auth.inviteCodePlaceholder')}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        autoComplete="off"
+        caretHidden
+        returnKeyType="go"
+        onSubmitEditing={onSubmit}
+        style={styles.over}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  sentBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
+  sent: { alignSelf: 'center', alignItems: 'center' },
+  sentTag: { marginTop: -spacing.lg, marginLeft: 150, maxWidth: 200 },
+  space: { height: 40, width: 120, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', opacity: 0.7 },
+  plate: {
+    backgroundColor: PAPER,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
   },
+  plateInput: { color: PRINT, fontFamily: DISPLAY_FONT, fontSize: 21, height: 44, padding: 0 },
+  mine: { alignItems: 'flex-start' },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingLeft: 18,
+    paddingRight: spacing.lg,
+    paddingVertical: spacing.lg,
+    borderRadius: 14,
+    borderTopLeftRadius: 46,
+    borderBottomLeftRadius: 46,
+  },
+  hole: { width: 16, height: 16, borderRadius: 8, opacity: 0.6 },
+  boxes: { flexDirection: 'row', gap: spacing.sm },
+  box: { flex: 1, minWidth: 0, height: 50, alignItems: 'center', justifyContent: 'center' },
+  letter: { fontFamily: DISPLAY_FONT, fontSize: 32, lineHeight: 40 },
+  over: { ...StyleSheet.absoluteFill, color: 'transparent', opacity: 0.02, fontSize: 32 },
   root: { flex: 1 },
   rootTransparent: { flex: 1, backgroundColor: 'transparent' },
   fill: { flex: 1 },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  body: { padding: spacing.lg, gap: spacing.lg, marginTop: spacing.md },
-  toggle: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: 3,
-    gap: 3,
-  },
-  toggleBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  body: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg, marginTop: spacing.sm },
 });

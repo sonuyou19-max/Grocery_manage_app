@@ -4,6 +4,7 @@ import { Alert, Linking, Share, StyleSheet } from "react-native";
 
 import { Pressable } from "@/components/pressable";
 import { haptics } from "@/lib/haptics";
+import { inviteText } from "@/lib/invite";
 import { useAuth } from "@/store/auth";
 import { useHousehold } from "@/store/household";
 import { useT } from "@/store/locale";
@@ -23,14 +24,6 @@ import { radii, spacing, useTheme } from "@/theme";
  * back to the system share sheet. The code is what the other person types in;
  * no email lookup, no account enumeration (see docs/PER_LIST_ACCESS_DESIGN.md).
  */
-
-/**
- * Set to the store listing once the app is public (task #117).
- *
- * While empty the invitation tells the recipient to join by code inside the
- * app, which is true and useless-but-honest; a link to nothing would be worse.
- */
-const APP_DOWNLOAD_URL = "";
 
 export function InviteButton() {
   const { colors } = useTheme();
@@ -72,15 +65,7 @@ export function InviteButton() {
       return;
     }
 
-    const message = [
-      t("listDetail.inviteIntro", { name: household.name }),
-      "",
-      t("listDetail.inviteCode", { code: household.invite_code }),
-      "",
-      APP_DOWNLOAD_URL
-        ? t("listDetail.inviteGetApp", { url: APP_DOWNLOAD_URL })
-        : t("listDetail.inviteInApp"),
-    ].join("\n");
+    const message = inviteText(t, household);
 
     const whatsappUrl = `whatsapp://send?text=${encodeURIComponent(message)}`;
     try {

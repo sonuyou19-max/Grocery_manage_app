@@ -179,11 +179,9 @@ const fr = {
     yourName: 'Ton nom',
     activeHousehold: 'Foyer actif',
     makeActive: 'Passer à ce foyer',
-    membersSection: 'Membres',
     householdGone: 'Ce foyer n’est plus disponible.',
     memberCount: { one: '%{count} membre', other: '%{count} membres' },
     inviteSomeone: 'Inviter quelqu’un',
-    codeLabel: 'Code : %{code}',
     leaveHousehold: 'Quitter le foyer',
     setUpHousehold: 'Configure ton foyer',
     setUpHouseholdHint: 'Crée-en un ou rejoins-en un avec un code.',
@@ -229,8 +227,6 @@ const fr = {
     leaveMember: 'Tu perdras l’accès aux listes partagées de ce foyer.',
     leave: 'Quitter',
     leaveFailTitle: 'Impossible de quitter',
-    shareInvite:
-      'Rejoins notre liste de courses « %{name} » sur Korb. Code d’invitation : %{code}',
   },
   lists: {
     vibeListedTitle: 'Déjà réglé 🧺',
@@ -662,6 +658,10 @@ const fr = {
     retry: 'Réessayer',
   },
   household: {
+    copy: 'Copier',
+    copied: 'Copié',
+    copyHint: 'Touche pour copier le code',
+    sharedBy: { one: 'Toi pour l’instant', other: '%{count} personnes partagent ce panier' },
     defaultName: 'Chez %{name}',
     nudgeTitle: 'Tes courses ne sont pas sauvegardées',
     nudgeBody: 'Tu es connecté, mais il n’y a pas encore de foyer — tout est enregistré sur ce téléphone uniquement. Appuie pour corriger.',

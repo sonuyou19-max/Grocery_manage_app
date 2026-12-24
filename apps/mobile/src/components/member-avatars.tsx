@@ -19,7 +19,8 @@ export interface AvatarMember {
   displayName: string;
 }
 
-const AVATAR_COLORS = ['#4C8A5C', '#B97F14', '#8A5A44', '#3B6EA5', '#8455A0'];
+/** White initials clear 4.5:1 on every one. */
+const AVATAR_COLORS = ['#3F7A4E', '#96660F', '#8A5A44', '#3B6EA5', '#8455A0'];
 
 const hashOf = (id: string): number => {
   let hash = 0;

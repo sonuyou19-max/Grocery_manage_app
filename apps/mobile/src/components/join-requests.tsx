@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { memberColors } from '@/components/member-avatars';
+import { NameTag } from '@/components/name-tag';
 import { Pressable } from '@/components/pressable';
 import { useToast } from '@/components/toast';
 import { haptics } from '@/lib/haptics';
@@ -79,12 +81,9 @@ export function JoinRequests() {
 
   return (
     <Card>
-      <View style={styles.head}>
-        <Ionicons name="person-add-outline" size={20} color={colors.accent} />
-        <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-          {t('join.queueTitle', { count: incomingRequests.length })}
-        </Text>
-      </View>
+      <Text style={[type.h2, { color: colors.ink }]}>
+        {t('join.queueTitle', { count: incomingRequests.length })}
+      </Text>
       <Text style={[type.sub, { color: colors.muted }]}>{t('join.queueHint')}</Text>
 
       {incomingRequests.map((r) => (
@@ -138,17 +137,16 @@ function Row({
 
   return (
     <View style={[styles.row, { borderColor: colors.line }]}>
-      <View style={styles.grow}>
-        <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
-          {request.display_name}
-        </Text>
+      <View style={[styles.grow, styles.who]}>
+        {/* The tag that goes on the basket if the answer is yes. */}
+        <NameTag name={request.display_name} color={memberColors([request.user_id]).get(request.user_id) ?? colors.accent} />
         {/*
           The household is named on every row, not just when there are several.
           An owner of one household knows which one this is; an owner of three
           does not, and a row that only sometimes says would be a row you cannot
           learn to read.
         */}
-        <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
+        <Text style={[type.sub, { color: colors.muted }]} numberOfLines={2}>
           {t('join.wantsToJoin', { household: request.household_name })}
         </Text>
       </View>
@@ -192,19 +190,19 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   grow: { flex: 1, minWidth: 0 },
+  who: { alignItems: 'flex-start', gap: spacing.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   actions: { flexDirection: 'row', gap: spacing.sm },
   btn: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: radii.pill,
     borderWidth: 1,
     alignItems: 'center',
