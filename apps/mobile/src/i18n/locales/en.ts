@@ -217,11 +217,11 @@ const en = {
     signOutMessagePhoneOnly: 'Your lists are only on this phone. They stay here after you sign out.',
     deleteFailTitle: 'Couldn’t delete',
     deleteAccountTitle: 'Delete account?',
-    deleteDetailOwner:
-      'If you own this household, ownership passes to another member and your shared lists stay with them.',
-    deleteDetailSolo:
-      'Your household — including all its lists and pantry history — is permanently deleted.',
-    deleteCantUndo: 'This can’t be undone. %{detail}',
+    deleteGone: 'Deleted for good, with all lists, pantry and receipts:',
+    deleteKept: 'Stays for the other members:',
+    deleteHandover: 'If nobody else is the owner, the member who joined first takes over.',
+    deleteUnsure: 'Deleted too, if nobody else is in it:',
+    deleteCantUndo: 'This can’t be undone.',
     delete: 'Delete',
     areYouSure: 'Are you sure?',
     deleteFinal: 'This permanently deletes your account and all your data.',

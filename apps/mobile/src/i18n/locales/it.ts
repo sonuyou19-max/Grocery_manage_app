@@ -208,11 +208,11 @@ const it = {
     signOutMessagePhoneOnly: 'Le tue liste sono solo su questo telefono. Restano qui anche dopo l’uscita.',
     deleteFailTitle: 'Impossibile eliminare',
     deleteAccountTitle: 'Eliminare l’account?',
-    deleteDetailOwner:
-      'Se questa famiglia è tua, la proprietà passa a un altro membro e le liste condivise restano a lui.',
-    deleteDetailSolo:
-      'La tua famiglia — comprese tutte le liste e la cronologia della dispensa — viene eliminata definitivamente.',
-    deleteCantUndo: 'Questa azione è irreversibile. %{detail}',
+    deleteGone: 'Eliminazione definitiva, con liste, dispensa e scontrini:',
+    deleteKept: 'Resta agli altri membri:',
+    deleteHandover: 'Se nessun altro è proprietario, subentra chi ne fa parte da più tempo.',
+    deleteUnsure: 'Si elimina anche, se non c’è nessun altro:',
+    deleteCantUndo: 'Questa azione è irreversibile.',
     delete: 'Elimina',
     areYouSure: 'Sei sicuro?',
     deleteFinal: 'Questo elimina definitivamente il tuo account e tutti i tuoi dati.',

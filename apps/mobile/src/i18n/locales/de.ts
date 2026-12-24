@@ -208,11 +208,12 @@ const de = {
     signOutMessagePhoneOnly: 'Deine Listen gibt es nur auf diesem Handy. Sie bleiben hier, wenn du dich abmeldest.',
     deleteFailTitle: 'Löschen fehlgeschlagen',
     deleteAccountTitle: 'Konto löschen?',
-    deleteDetailOwner:
-      'Wenn dir dieser Haushalt gehört, geht die Eigentümerschaft an ein anderes Mitglied über und deine geteilten Listen bleiben dort.',
-    deleteDetailSolo:
-      'Dein Haushalt — samt allen Listen und dem Vorratsverlauf — wird dauerhaft gelöscht.',
-    deleteCantUndo: 'Das lässt sich nicht rückgängig machen. %{detail}',
+    deleteGone: 'Wird endgültig gelöscht, samt Listen, Vorrat und Kassenbons:',
+    deleteKept: 'Bleibt für die anderen Mitglieder:',
+    deleteHandover:
+      'Gibt es sonst niemanden mit Eigentümerschaft, übernimmt das Mitglied, das am längsten dabei ist.',
+    deleteUnsure: 'Wird auch gelöscht, falls sonst niemand darin ist:',
+    deleteCantUndo: 'Das lässt sich nicht rückgängig machen.',
     delete: 'Löschen',
     areYouSure: 'Bist du sicher?',
     deleteFinal: 'Damit werden dein Konto und alle deine Daten dauerhaft gelöscht.',

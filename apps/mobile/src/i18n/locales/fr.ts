@@ -208,11 +208,12 @@ const fr = {
     signOutMessagePhoneOnly: 'Tes listes n’existent que sur ce téléphone. Elles y restent après la déconnexion.',
     deleteFailTitle: 'Suppression impossible',
     deleteAccountTitle: 'Supprimer le compte ?',
-    deleteDetailOwner:
-      'Si tu possèdes ce foyer, la propriété passe à un autre membre et tes listes partagées restent chez lui.',
-    deleteDetailSolo:
-      'Ton foyer — y compris toutes ses listes et l’historique du garde-manger — est supprimé définitivement.',
-    deleteCantUndo: 'C’est irréversible. %{detail}',
+    deleteGone: 'Supprimé définitivement, avec les listes, le garde-manger et les tickets :',
+    deleteKept: 'Conservé pour les autres membres :',
+    deleteHandover:
+      'Si personne d’autre n’est propriétaire, le plus ancien membre prend le relais.',
+    deleteUnsure: 'Supprimé aussi, si personne d’autre n’en fait partie :',
+    deleteCantUndo: 'C’est irréversible.',
     delete: 'Supprimer',
     areYouSure: 'Tu es sûr ?',
     deleteFinal: 'Cela supprime définitivement ton compte et toutes tes données.',

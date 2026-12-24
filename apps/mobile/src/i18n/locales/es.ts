@@ -208,11 +208,11 @@ const es = {
     signOutMessagePhoneOnly: 'Tus listas solo están en este teléfono. Se quedan aquí al cerrar sesión.',
     deleteFailTitle: 'No se pudo eliminar',
     deleteAccountTitle: '¿Eliminar la cuenta?',
-    deleteDetailOwner:
-      'Si este hogar es tuyo, la propiedad pasa a otro miembro y tus listas compartidas se quedan con él.',
-    deleteDetailSolo:
-      'Tu hogar — incluidas todas sus listas y el historial de la despensa — se elimina de forma permanente.',
-    deleteCantUndo: 'Esto no se puede deshacer. %{detail}',
+    deleteGone: 'Se elimina para siempre, con sus listas, despensa y tickets:',
+    deleteKept: 'Se conserva para los demás miembros:',
+    deleteHandover: 'Si no hay nadie más como propietario, pasa al miembro más antiguo.',
+    deleteUnsure: 'También se elimina, si no hay nadie más:',
+    deleteCantUndo: 'Esto no se puede deshacer.',
     delete: 'Eliminar',
     areYouSure: '¿Seguro?',
     deleteFinal: 'Esto elimina de forma permanente tu cuenta y todos tus datos.',

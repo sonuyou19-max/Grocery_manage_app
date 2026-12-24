@@ -228,11 +228,12 @@ const pl = {
     signOutMessagePhoneOnly: 'Twoje listy są tylko na tym telefonie. Zostaną tu po wylogowaniu.',
     deleteFailTitle: 'Nie udało się usunąć',
     deleteAccountTitle: 'Usunąć konto?',
-    deleteDetailOwner:
-      'Jeśli jesteś właścicielem tego gospodarstwa, własność przejdzie na innego członka, a udostępnione listy zostaną u niego.',
-    deleteDetailSolo:
-      'Twoje gospodarstwo — wraz ze wszystkimi listami i historią spiżarni — zostanie trwale usunięte.',
-    deleteCantUndo: 'Tego nie da się cofnąć. %{detail}',
+    deleteGone: 'Usuwane na zawsze, z listami, spiżarnią i paragonami:',
+    deleteKept: 'Zostaje dla pozostałych członków:',
+    deleteHandover:
+      'Jeśli nikt inny nie jest właścicielem, przejmuje osoba, która dołączyła najwcześniej.',
+    deleteUnsure: 'Też usuwane, jeśli nie ma tam nikogo innego:',
+    deleteCantUndo: 'Tego nie da się cofnąć.',
     delete: 'Usuń',
     areYouSure: 'Na pewno?',
     deleteFinal: 'To trwale usunie Twoje konto i wszystkie Twoje dane.',

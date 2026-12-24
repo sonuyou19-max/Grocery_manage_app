@@ -208,11 +208,12 @@ const nl = {
     signOutMessagePhoneOnly: 'Je lijsten staan alleen op deze telefoon. Ze blijven hier als je uitlogt.',
     deleteFailTitle: 'Verwijderen mislukt',
     deleteAccountTitle: 'Account verwijderen?',
-    deleteDetailOwner:
-      'Als jij dit huishouden bezit, gaat het eigenaarschap naar een ander lid en blijven je gedeelde lijsten bij hen.',
-    deleteDetailSolo:
-      'Je huishouden — inclusief alle lijsten en voorraadgeschiedenis — wordt definitief verwijderd.',
-    deleteCantUndo: 'Dit kan niet ongedaan worden gemaakt. %{detail}',
+    deleteGone: 'Definitief verwijderd, met lijsten, voorraad en bonnen:',
+    deleteKept: 'Blijft bestaan voor de andere leden:',
+    deleteHandover:
+      'Is niemand anders eigenaar, dan neemt het lid dat er het langst bij is het over.',
+    deleteUnsure: 'Ook verwijderd, als er niemand anders in zit:',
+    deleteCantUndo: 'Dit kan niet ongedaan worden gemaakt.',
     delete: 'Verwijderen',
     areYouSure: 'Weet je het zeker?',
     deleteFinal: 'Hiermee verwijder je je account en al je gegevens definitief.',

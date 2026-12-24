@@ -13,6 +13,7 @@ import { SharedBasket } from '@/components/shared-basket';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { languageByCode, regionByCode } from '@/i18n';
 import { billingAvailable } from '@/lib/billing';
+import { householdsAfterDeletion } from '@/lib/delete-warning';
 import { collectMyData, shareMyData } from '@/lib/export-data';
 import { PRIVACY_URL, TERMS_URL } from '@/lib/legal';
 import { outboxStatus } from '@/lib/outbox';
@@ -112,14 +113,26 @@ function Settings() {
   const [deleting, setDeleting] = useState(false);
 
   // Permanent account + data deletion (GDPR erasure / App Store requirement).
-  // Two-step confirm since it can't be undone and may delete a shared household.
+  // Two-step confirm since it can't be undone. The first step names every
+  // household that goes and every one that stays: see lib/delete-warning.
   const confirmDeleteAccount = () => {
-    // Warn about handover only if some household actually has other members.
-    const others = households.some((h) => membersOf(h.id).length > 1);
-    const detail = others
-      ? t('settings.deleteDetailOwner')
-      : t('settings.deleteDetailSolo');
-    Alert.alert(t('settings.deleteAccountTitle'), t('settings.deleteCantUndo', { detail }), [
+    const { gone, kept, unsure, handover } = householdsAfterDeletion(households, membersOf, user?.id ?? '');
+    const block = (title: string, names: string[]) =>
+      names.length > 0 ? [title, ...names.map((name) => `• ${name}`)].join('\n') : null;
+    const message = [
+      block(t('settings.deleteGone'), gone.map((h) => h.name)),
+      block(t('settings.deleteUnsure'), unsure.map((h) => h.name)),
+      // The count tells two households called "Home" apart.
+      block(
+        t('settings.deleteKept'),
+        kept.map((h) => `${h.name} (${t('settings.memberCount', { count: membersOf(h.id).length })})`),
+      ),
+      handover ? t('settings.deleteHandover') : null,
+      t('settings.deleteCantUndo'),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    Alert.alert(t('settings.deleteAccountTitle'), message, [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('settings.delete'),
