@@ -5,7 +5,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   interpolate,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -14,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
+import { GlassJar, LOW } from '@/components/glass-jar';
 import { KorbMark } from '@/components/korb-mark';
 import { Pressable } from '@/components/pressable';
 import { aisleTint } from '@/lib/aisle';
@@ -406,7 +406,15 @@ export function JarShelf({
       />
       {goods.map((good, i) => (
         <View key={i} style={[styles.placed, { left: box.x + i * (jar.w + jar.gap), top: box.y }]}>
-          <Jar good={good} jar={jar} level={JARS[i]} drain={drain} />
+          <GlassJar
+            category={good.category}
+            w={jar.w}
+            h={jar.h}
+            lid={jar.lid}
+            from={JARS[i].from}
+            to={JARS[i].to}
+            drain={drain}
+          />
           <View style={[styles.days, { width: jar.w, height: plank.h - 3 }]}>
             {JARS[i].to < LOW && <LowTag drain={drain} />}
             <Text
@@ -425,58 +433,11 @@ export function JarShelf({
   );
 }
 
-/** Under this a jar is nearly out. */
-const LOW = 0.2;
-
 /** The label on the shelf turns yellow with the jar that stands on it. */
 function LowTag({ drain }: { drain: SharedValue<number> }) {
   const { colors } = useTheme();
   const style = useAnimatedStyle(() => ({ opacity: interpolate(drain.value, [0.45, 0.85], [0, 1], 'clamp') }));
   return <Animated.View style={[styles.lowTag, { backgroundColor: colors.yolk + '66' }, style]} />;
-}
-
-function Jar({
-  good,
-  jar,
-  level,
-  drain,
-}: {
-  good: Good;
-  jar: ReturnType<typeof jarShelf>['jar'];
-  level: (typeof JARS)[number];
-  drain: SharedValue<number>;
-}) {
-  const { colors, scheme } = useTheme();
-  const tint = aisleTint(good.category, scheme);
-  const glassH = jar.h - jar.lid;
-  const runsLow = level.to < LOW;
-  const full = colors.accent + '66';
-
-  const contents = useAnimatedStyle(() => {
-    const now = level.from + (level.to - level.from) * drain.value;
-    return {
-      transform: [{ translateY: (1 - now) * glassH }],
-      backgroundColor: runsLow
-        ? interpolateColor(drain.value, [0.45, 0.85], [full, colors.yolk])
-        : full,
-    };
-  });
-  // The one that is nearly out says so.
-  const shake = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: runsLow ? `${Math.sin(interpolate(drain.value, [0.8, 1], [0, Math.PI * 4], 'clamp')) * 3}deg` : '0deg' },
-    ],
-  }));
-
-  return (
-    <Animated.View style={[{ width: jar.w, height: jar.h }, shake]}>
-      <View style={[styles.lid, { height: jar.lid + 4, marginHorizontal: jar.w * 0.1, backgroundColor: tint.fg }]} />
-      <View style={[styles.glass, { height: glassH - 4, backgroundColor: colors.surface, borderColor: colors.line }]}>
-        <Animated.View style={[styles.contents, { height: glassH }, contents]} />
-        <View style={styles.shine} />
-      </View>
-    </Animated.View>
-  );
 }
 
 const CORNERS = [
@@ -547,10 +508,6 @@ const styles = StyleSheet.create({
   corner: { position: 'absolute', width: 26, height: 26 },
   beam: { height: 4, borderRadius: 2, shadowOpacity: 0.9, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
 
-  lid: { borderRadius: 7, zIndex: 1 },
-  glass: { borderWidth: 2, borderRadius: 22, marginTop: -4, overflow: 'hidden' },
-  contents: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  shine: { position: 'absolute', left: 9, top: 12, bottom: 18, width: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.45)' },
   plank: { borderRadius: 6, borderBottomWidth: 3 },
   days: { alignItems: 'center', justifyContent: 'center' },
   lowTag: { ...StyleSheet.absoluteFill, marginVertical: 3, borderRadius: 5 },

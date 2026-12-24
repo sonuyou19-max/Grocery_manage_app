@@ -658,10 +658,11 @@ const nl = {
   },
   teaser: {
     title: 'Zie waar je geld heen gaat',
-    body: 'Uitgaven per week, per winkel, per schap — uit wat je echt koopt. Log in om ze te zien.',
+    body: 'Per week, per winkel, per schap, uit wat je echt koopt.',
     pantryTitle: 'Nooit meer zonder zitten',
-    pantryBody: 'Korb leert hoe snel je door dingen heen gaat en zegt wat bijna op is voordat jij het merkt. Log in om te zien wat het weet.',
-    cta: 'Inloggen of account maken',
+    pantryBody: 'Korb leert hoe snel dingen thuis opgaan en zegt het voordat ze op zijn.',
+    example: 'Voorbeeld',
+    lasts: { one: '%{count} dag', other: '%{count} dagen' },
   },
   ledger: {
     openTitle: 'Aankoopgeschiedenis',

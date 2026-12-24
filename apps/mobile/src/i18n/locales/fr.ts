@@ -659,10 +659,11 @@ const fr = {
   },
   teaser: {
     title: 'Vois où part ton argent',
-    body: 'Les dépenses par semaine, par magasin, par rayon — à partir de ce que tu achètes vraiment. Connecte-toi pour les voir.',
+    body: 'Par semaine, par magasin, par rayon, à partir de tes vrais achats.',
     pantryTitle: 'Ne manque plus de rien',
-    pantryBody: 'Korb apprend à quelle vitesse tu consommes et te signale ce qui s’épuise avant que tu le remarques. Connecte-toi pour voir ce qu’il sait.',
-    cta: 'Se connecter ou créer un compte',
+    pantryBody: 'Korb apprend à quelle vitesse tout part chez toi et te prévient avant la fin.',
+    example: 'Exemple',
+    lasts: { one: '%{count} jour', other: '%{count} jours' },
   },
   ledger: {
     openTitle: 'Historique d’achats',

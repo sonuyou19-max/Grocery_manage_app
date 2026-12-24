@@ -658,10 +658,11 @@ const es = {
   },
   teaser: {
     title: 'Mira a dónde va tu dinero',
-    body: 'Gastos por semana, por tienda, por sección — a partir de lo que compras de verdad. Inicia sesión para verlos.',
+    body: 'Por semana, por tienda y por sección, a partir de lo que compras de verdad.',
     pantryTitle: 'Que no se te acabe nada',
-    pantryBody: 'Korb aprende a qué ritmo consumes y te avisa de lo que se está acabando antes de que lo notes. Inicia sesión para ver lo que sabe.',
-    cta: 'Inicia sesión o crea una cuenta',
+    pantryBody: 'Korb aprende cuánto dura cada cosa en casa y te avisa antes de que se acabe.',
+    example: 'Ejemplo',
+    lasts: { one: '%{count} día', other: '%{count} días' },
   },
   ledger: {
     openTitle: 'Historial de compras',

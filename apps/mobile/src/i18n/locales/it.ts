@@ -658,10 +658,11 @@ const it = {
   },
   teaser: {
     title: 'Scopri dove vanno i tuoi soldi',
-    body: 'Le spese per settimana, per negozio, per reparto — da quello che compri davvero. Accedi per vederle.',
+    body: 'Per settimana, per negozio, per reparto, da quello che compri davvero.',
     pantryTitle: 'Non restare mai senza',
-    pantryBody: 'Korb impara con che ritmo consumi e ti dice cosa sta finendo prima che te ne accorga. Accedi per vedere cosa sa.',
-    cta: 'Accedi o crea un account',
+    pantryBody: 'Korb impara quanto durano le cose a casa e ti avvisa prima che finiscano.',
+    example: 'Esempio',
+    lasts: { one: '%{count} giorno', other: '%{count} giorni' },
   },
   ledger: {
     openTitle: 'Cronologia acquisti',

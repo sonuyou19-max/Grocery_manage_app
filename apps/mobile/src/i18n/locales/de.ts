@@ -659,10 +659,11 @@ const de = {
   },
   teaser: {
     title: 'Sieh, wohin dein Geld geht',
-    body: 'Ausgaben nach Woche, Laden und Regal – aus dem, was du wirklich kaufst. Melde dich an, um sie zu sehen.',
+    body: 'Nach Woche, Laden und Regal, aus dem, was du wirklich kaufst.',
     pantryTitle: 'Damit nichts mehr ausgeht',
-    pantryBody: 'Korb lernt, wie schnell du Dinge verbrauchst, und sagt dir, was zur Neige geht, bevor du es merkst. Melde dich an, um zu sehen, was es weiß.',
-    cta: 'Anmelden oder Konto erstellen',
+    pantryBody: 'Korb lernt, wie schnell zu Hause etwas alle ist, und sagt dir vorher Bescheid.',
+    example: 'Beispiel',
+    lasts: { one: '%{count} Tag', other: '%{count} Tage' },
   },
   ledger: {
     openTitle: 'Kaufhistorie',

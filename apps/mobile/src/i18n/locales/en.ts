@@ -670,10 +670,11 @@ const en = {
   },
   teaser: {
     title: 'See where your money goes',
-    body: 'Spending by week, by shop, by aisle — built from what you actually buy. Sign in to see it.',
+    body: 'By week, by shop, by aisle, from what you really buy.',
     pantryTitle: 'Never run out again',
-    pantryBody: 'Korb learns how fast you get through things and tells you what’s low before you notice. Sign in to see what it knows.',
-    cta: 'Sign in or create an account',
+    pantryBody: 'Korb learns how fast things go at home and tells you before they run out.',
+    example: 'Example',
+    lasts: { one: '%{count} day', other: '%{count} days' },
   },
   ledger: {
     openTitle: 'Purchase history',

@@ -57,9 +57,8 @@ import { useTheme } from '@/theme';
  * and get an opaque fill. Legibility is not a thing to trade for a material
  * effect that Android cannot afford anyway.
  *
- * The one place a real blur is load-bearing is components/teaser.tsx, where it
- * exists to make invented sample figures unreadable. That one keeps its
- * BlurView on both platforms, and check-blur.mjs knows it is the exception.
+ * Nothing outside this file blurs. The signed-out tabs used to, to make invented
+ * figures unreadable; they label them as an example instead.
  *
  * ---------------------------------------------------------------------------
  * And `scrim`, which is the case iOS got wrong

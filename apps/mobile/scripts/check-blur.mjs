@@ -31,14 +31,13 @@
  * blur and nothing left to animate.
  *
  * ---------------------------------------------------------------------------
- * The one legitimate exception
+ * No exceptions
  * ---------------------------------------------------------------------------
  *
- * components/teaser.tsx blurs invented sample figures so a signed-out user
- * cannot read them as their own data. There the blur is the feature, not the
- * finish, and a translucent wash would not do the job. It is one view, on a
- * screen with nothing animating, so it is affordable — and it is the only
- * place that is.
+ * There was one: the signed-out Pantry and Insights blurred invented figures so
+ * nobody read them as their own. They show their samples in the open now, with a
+ * tag saying "Example" on each, so nothing outside Frosted needs a blur and this
+ * check allows none.
  *
  * Run with `pnpm --filter mobile check:blur`.
  */
@@ -50,8 +49,6 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 
-/** The single file allowed to hold a real blur, and why (see header). */
-const BLUR_EXEMPT = 'components/teaser.tsx';
 /** The wrapper that owns the platform decision. */
 const OWNER = 'components/frosted.tsx';
 
@@ -84,7 +81,7 @@ const files = walk(SRC).map((full) => ({
 
 /* ---------------- 1. nobody turns the Android blur back on ---------------- */
 
-const dimezis = files.filter((f) => f.rel !== BLUR_EXEMPT && /dimezisBlurView/.test(f.src));
+const dimezis = files.filter((f) => /dimezisBlurView/.test(f.src));
 if (dimezis.length) {
   fail('experimentalBlurMethod="dimezisBlurView" is back', [
     ...dimezis.map((f) => `  ${f.rel}`),
@@ -93,16 +90,16 @@ if (dimezis.length) {
     `<Frosted> from ${OWNER} instead — it keeps the real blur on iOS.`,
   ]);
 } else {
-  console.log(`ok   no Android real-time blur outside ${BLUR_EXEMPT}`);
+  console.log('ok   no Android real-time blur anywhere');
 }
 
-/* ---------------- 2. BlurView is reachable from two files only ------------ */
+/* ---------------- 2. BlurView is reachable from one file only ------------- */
 
 const importers = files.filter(
-  (f) => f.rel !== OWNER && f.rel !== BLUR_EXEMPT && /from 'expo-blur'/.test(f.src),
+  (f) => f.rel !== OWNER && /from 'expo-blur'/.test(f.src),
 );
 if (importers.length) {
-  fail('expo-blur is imported outside the two files allowed to', [
+  fail('expo-blur is imported outside the one file allowed to', [
     ...importers.map((f) => `  ${f.rel}`),
     `Frosted (${OWNER}) owns the platform decision so there is exactly one`,
     'place to make it. Importing BlurView directly routes around that, and on',
@@ -111,7 +108,7 @@ if (importers.length) {
     'loud failure.',
   ]);
 } else {
-  console.log('ok   expo-blur is imported only by Frosted and the teaser');
+  console.log('ok   expo-blur is imported only by Frosted');
 }
 
 /* ---------------- 3. overlays are opaque, not translucent ---------------- */
@@ -183,6 +180,19 @@ if (cardSheets.length) {
   ]);
 } else {
   console.log('ok   no sheet uses a translucent Card as its panel');
+}
+
+/*
+ * What replaced the blur: every invented scene says it is one. Without the tag a
+ * guest reads somebody else's spending chart as their own.
+ */
+for (const rel of ['components/pantry-teaser.tsx', 'components/insights-teaser.tsx']) {
+  const src = files.find((f) => f.rel === rel)?.src ?? '';
+  if (!/<ExampleTag \/>/.test(src)) {
+    fail('a signed-out page shows samples without saying so', [`  ${rel} has no <ExampleTag />`]);
+  } else {
+    console.log(`ok   ${rel} marks its samples as an example`);
+  }
 }
 
 /* ---------------- 4. the always-on background stays free ------------------ */

@@ -725,10 +725,11 @@ const pl = {
   },
   teaser: {
     title: 'Zobacz, gdzie idą Twoje pieniądze',
-    body: 'Wydatki tygodniowo, wg sklepu i działu — z tego, co naprawdę kupujesz. Zaloguj się, by je zobaczyć.',
+    body: 'Według tygodni, sklepów i działów, z tego, co naprawdę kupujesz.',
     pantryTitle: 'Nigdy więcej Ci nie zabraknie',
-    pantryBody: 'Korb uczy się, jak szybko zużywasz produkty, i mówi, czego zaraz zabraknie, zanim to zauważysz. Zaloguj się, by zobaczyć, co wie.',
-    cta: 'Zaloguj się lub załóż konto',
+    pantryBody: 'Korb uczy się, jak szybko coś znika w domu, i uprzedza, zanim się skończy.',
+    example: 'Przykład',
+    lasts: { one: '%{count} dzień', few: '%{count} dni', many: '%{count} dni', other: '%{count} dnia' },
   },
   ledger: {
     openTitle: 'Historia zakupów',
