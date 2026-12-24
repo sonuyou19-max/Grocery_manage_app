@@ -68,6 +68,7 @@ import { settleLayout } from "@/lib/settle-layout";
 import { supermarketLabel } from "@/lib/supermarkets";
 import { useLastPresent } from "@/lib/motion";
 import { usePlusGate } from "@/lib/plus-gate";
+import { PurchaseLedger } from "@/components/purchase-ledger";
 import { ReceiptSlip, SLIP_PICTURES } from "@/components/receipt-slip";
 import { useReceiptPictures } from "@/lib/use-receipt-pictures";
 import { useReceipts } from "@/lib/use-receipts";
@@ -162,6 +163,7 @@ function SignedInInsights() {
   const { t, money } = useLocale();
   const { lists } = useGroceries();
   const { stats, purchases } = usePantryIntel();
+  const [ledgerFor, setLedgerFor] = useState<{ name: string; category: ItemCategory } | null>(null);
   const { historyCutoff } = useEntitlement();
   // The one definition, shared with the Pantry, the dashboard and the Vibe
   // Check. See lib/plus-gate.ts for why it is not two lines written here.
@@ -232,6 +234,10 @@ function SignedInInsights() {
     [purchases, now, locked],
   );
   const moves = useMemo(() => priceMoves(purchases), [purchases]);
+  const openHistory = (name: string) => {
+    haptics.tick();
+    setLedgerFor({ name, category: purchases.find((p) => p.name === name)?.category ?? "other" });
+  };
   const hasTrend = trend.weeks.some((w) => w.count > 0);
 
   /**
@@ -783,7 +789,11 @@ function SignedInInsights() {
                 hint={t("insights.movesHint")}
               />
               {moves.slice(0, MOVES_SHOWN).map((m) => (
-                <MoveRow key={m.key} move={m} />
+                <MoveRow
+                  key={m.key}
+                  move={m}
+                  onPress={() => openHistory(m.name)}
+                />
               ))}
               {moves.length > MOVES_SHOWN && (
                 <ViewAllRow
@@ -809,7 +819,7 @@ function SignedInInsights() {
                 hint={t("insights.cheaperHint")}
               />
               {cheaper.slice(0, CHEAPER_SHOWN).map((h) => (
-                <CheaperRow key={h.name} hint={h} />
+                <CheaperRow key={h.name} hint={h} onPress={() => openHistory(h.name)} />
               ))}
               {cheaper.length > CHEAPER_SHOWN && (
                 <ViewAllRow
@@ -1036,6 +1046,13 @@ function SignedInInsights() {
         {showing === "cheaper" &&
           cheaper.map((h) => <CheaperRow key={h.name} hint={h} />)}
       </OverflowSheet>
+
+      <PurchaseLedger
+        name={ledgerFor?.name ?? null}
+        category={ledgerFor?.category ?? "other"}
+        purchases={purchases}
+        onClose={() => setLedgerFor(null)}
+      />
     </Screen>
   );
 }
@@ -1080,7 +1097,7 @@ function StapleRow({ staple }: { staple: StapleDatum }) {
   );
 }
 
-function MoveRow({ move }: { move: PriceMove }) {
+function MoveRow({ move, onPress }: { move: PriceMove; onPress?: () => void }) {
   const { colors } = useTheme();
   const { t, money } = useLocale();
   const up = move.change > 0;
@@ -1092,8 +1109,8 @@ function MoveRow({ move }: { move: PriceMove }) {
   const usual = move.unit
     ? `${money(move.baselineCents)} / ${move.unit}`
     : money(move.baselineCents);
-  return (
-    <View style={styles.row}>
+  const row = (
+    <>
       <Ionicons
         name={up ? "trending-up" : "trending-down"}
         size={18}
@@ -1117,7 +1134,16 @@ function MoveRow({ move }: { move: PriceMove }) {
           })}
         </Text>
       </View>
-    </View>
+      {onPress && <Ionicons name="chevron-forward" size={16} color={colors.muted} />}
+    </>
+  );
+  // Where the figure came from: every price paid for it, on a line.
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.row}>
+      {row}
+    </Pressable>
+  ) : (
+    <View style={styles.row}>{row}</View>
   );
 }
 
@@ -1146,12 +1172,12 @@ function StoreRow({ spend }: { spend: StoreSpend }) {
   );
 }
 
-function CheaperRow({ hint }: { hint: CheaperHint }) {
+function CheaperRow({ hint, onPress }: { hint: CheaperHint; onPress?: () => void }) {
   const { colors } = useTheme();
   const t = useT();
   const perUnitPrice = usePerUnitPrice();
-  return (
-    <View style={styles.hintRow}>
+  const row = (
+    <View style={[styles.hintRow, onPress && styles.grow]}>
       <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
         {hint.name}
       </Text>
@@ -1177,6 +1203,14 @@ function CheaperRow({ hint }: { hint: CheaperHint }) {
         </Text>
       </View>
     </View>
+  );
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.row}>
+      {row}
+      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
+    </Pressable>
+  ) : (
+    row
   );
 }
 

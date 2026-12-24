@@ -678,6 +678,13 @@ const de = {
     lasts: { one: '%{count} Tag', other: '%{count} Tage' },
   },
   ledger: {
+    byShop: 'Üblicher Preis je Laden',
+    cheapest: 'Am günstigsten',
+    all: 'Alle Käufe',
+    notInLine: {
+      one: '%{count} Kauf hat ein anderes Maß und fehlt deshalb in der Linie.',
+      other: '%{count} Käufe haben ein anderes Maß und fehlen deshalb in der Linie.',
+    },
     openTitle: 'Kaufhistorie',
     subtitle: { one: '%{count} Kauf', other: '%{count} Käufe' },
     noStore: 'Kein Laden gesetzt',

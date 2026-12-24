@@ -689,6 +689,13 @@ const en = {
     lasts: { one: '%{count} day', other: '%{count} days' },
   },
   ledger: {
+    byShop: 'Usual price by shop',
+    cheapest: 'Cheapest',
+    all: 'All purchases',
+    notInLine: {
+      one: '%{count} purchase was measured differently, so it is not in the line.',
+      other: '%{count} purchases were measured differently, so they are not in the line.',
+    },
     openTitle: 'Purchase history',
     subtitle: { one: '%{count} purchase', other: '%{count} purchases' },
     noStore: 'No store set',

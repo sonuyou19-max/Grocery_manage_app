@@ -99,7 +99,9 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
   useEffect(() => {
     if (!liveItem) return;
     setName(liveItem.name);
-    setQtyText(liveItem.quantity != null ? String(liveItem.quantity) : '');
+    // With the mark this region reads: "1.082" typed back in Germany is a thousand.
+    const mark = decimalMarkFor(region);
+    setQtyText(liveItem.quantity != null ? String(liveItem.quantity).replace('.', mark) : '');
     /*
      * The field shows the PER-PACK price, so what is stored (the total) has to
      * be divided back out by the count to seed it. Round to cents on the way in
@@ -108,7 +110,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
     const packs = liveItem.packs > 0 ? liveItem.packs : 1;
     setPriceText(
       liveItem.priceCents != null
-        ? (Math.round(liveItem.priceCents / packs) / 100).toFixed(2)
+        ? (Math.round(liveItem.priceCents / packs) / 100).toFixed(2).replace('.', mark)
         : '',
     );
     cancelAnimation(sheetY);

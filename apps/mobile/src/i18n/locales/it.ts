@@ -677,6 +677,13 @@ const it = {
     lasts: { one: '%{count} giorno', other: '%{count} giorni' },
   },
   ledger: {
+    byShop: 'Prezzo abituale per negozio',
+    cheapest: 'Il più economico',
+    all: 'Tutti gli acquisti',
+    notInLine: {
+      one: '%{count} acquisto è misurato in modo diverso e non è nella linea.',
+      other: '%{count} acquisti sono misurati in modo diverso e non sono nella linea.',
+    },
     openTitle: 'Cronologia acquisti',
     subtitle: { one: '%{count} acquisto', other: '%{count} acquisti' },
     noStore: 'Nessun negozio',

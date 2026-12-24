@@ -414,6 +414,46 @@ check('history is newest first', hist.map((p) => p.priceCents), [300, 200]);
 check('totalLogged sums', mod.totalLogged([buy('A', 100, '2026-07-01T10:00:00'), buy('B', 250, '2026-07-02T10:00:00')]), { cents: 350, count: 2 });
 check('totalLogged on empty', mod.totalLogged([]), { cents: 0, count: 0 });
 
+/* ----------------------------------------------- prices on one honest line */
+
+{
+  const src = readFileSync(join(here, '..', 'src', 'lib', 'price-history.ts'), 'utf8').replace(/^import\s[^;]*?;/gm, '');
+  const code = ts.transpileModule(src, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
+  globalThis.unitPriceParts = mod.unitPriceParts;
+  const { priceHistory, cheapestShop } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  let n = 0;
+  const paid = (cents, day, more = {}) => ({
+    id: String((n += 1)), key: 'milk', name: 'Milk', store: null, priceCents: cents, at: at(`2026-07-${day}T10:00:00`),
+    quantity: null, unit: null, packs: 1, ...more,
+  });
+  const line = (h) => h.points.map((p) => p.cents);
+
+  check('half a kilo and a kilo are drawn as kilos', line(priceHistory([
+    paid(249, '01', { quantity: 500, unit: 'g' }), paid(399, '08', { quantity: 1, unit: 'kg' }),
+  ])), [498, 399]);
+  check('...and it says what the line is in', priceHistory([paid(249, '01', { quantity: 500, unit: 'g' })]).unit, 'kg');
+  check('two packs at once are one pack each', line(priceHistory([paid(238, '01', { packs: 2 }), paid(119, '02')])), [119, 119]);
+  const mixed = priceHistory([
+    paid(119, '01', { quantity: 1, unit: 'l' }), paid(129, '05', { quantity: 1, unit: 'l' }), paid(300, '09'), paid(null, '10'), paid(0, '11'),
+  ]);
+  check('what was measured another way is off the line, and counted', [line(mixed), mixed.leftOut], [[119, 129], 1]);
+  check('a tie goes to the way it was measured last', priceHistory([paid(100, '01'), paid(119, '09', { quantity: 1, unit: 'l' })]).unit, 'l');
+  check('oldest first, however they arrive', line(priceHistory([paid(3, '20'), paid(1, '02'), paid(2, '10')])), [1, 2, 3]);
+  check('no price, no line', priceHistory([paid(null, '01')]), { points: [], unit: null, shops: [], leftOut: 0 });
+
+  const shops = priceHistory([
+    paid(119, '01', { store: 'rewe' }), paid(139, '03', { store: 'rewe' }), paid(129, '05', { store: 'rewe' }),
+    paid(99, '07', { store: 'aldi' }), paid(50, '08'),
+  ]).shops;
+  check('each shop by what it usually asks, cheapest first', shops.map((x) => [x.store, x.cents, x.count]), [['aldi', 99, 1], ['rewe', 129, 3]]);
+  check('the cheapest is named', cheapestShop(shops), 'aldi');
+  check('...unless there is one shop', cheapestShop(shops.slice(0, 1)), null);
+  check('...or two that ask the same', cheapestShop([{ store: 'a', cents: 99, count: 1 }, { store: 'b', cents: 99, count: 4 }]), null);
+  delete globalThis.unitPriceParts;
+}
+
 /* ------------------------------------------- unpriced purchases are invisible
  * to money, visible to history.
  *

@@ -677,6 +677,13 @@ const nl = {
     lasts: { one: '%{count} dag', other: '%{count} dagen' },
   },
   ledger: {
+    byShop: 'Gebruikelijke prijs per winkel',
+    cheapest: 'Goedkoopst',
+    all: 'Alle aankopen',
+    notInLine: {
+      one: '%{count} aankoop is anders gemeten en staat niet in de lijn.',
+      other: '%{count} aankopen zijn anders gemeten en staan niet in de lijn.',
+    },
     openTitle: 'Aankoopgeschiedenis',
     subtitle: { one: '%{count} aankoop', other: '%{count} aankopen' },
     noStore: 'Geen winkel ingesteld',

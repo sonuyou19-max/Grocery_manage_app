@@ -14,7 +14,9 @@ import { Pressable } from "@/components/pressable";
 import { Sheet } from "@/components/sheet";
 import { GlassView } from "@/components/glass";
 import { ItemEmoji } from "@/components/item-emoji";
+import { PriceLine } from "@/components/price-line";
 import { SupermarketBadge } from "@/components/supermarket-badge";
+import { cheapestShop, priceHistory } from "@/lib/price-history";
 import {
   amountLabel,
   historyFor,
@@ -22,6 +24,7 @@ import {
   type Purchase,
 } from "@/lib/purchase-log";
 import { useLastPresent } from "@/lib/motion";
+import { supermarketLabel } from "@/lib/supermarkets";
 import { useLocale } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
 
@@ -56,7 +59,7 @@ export function PurchaseLedger({
   const scrollIndicator = useScrollIndicator();
   const { t, money, language } = useLocale();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
   /*
    * Why the scroll cap is a MEASURED number, not a percentage on the card.
@@ -125,6 +128,10 @@ export function PurchaseLedger({
   const snapshot = useLastPresent(name ? { name, category } : null);
   if (!snapshot) return null;
   const rows = historyFor(purchases, snapshot.name);
+  const history = priceHistory(rows);
+  const cheapest = cheapestShop(history.shops);
+  // The sheet's own gutter and padding, on both sides.
+  const lineW = Math.min(windowWidth, 560) - spacing.md * 2 - spacing.lg * 2;
 
   const dateOf = (at: number) =>
     new Date(at).toLocaleDateString(language, {
@@ -152,7 +159,7 @@ export function PurchaseLedger({
         <View style={styles.head} onLayout={onHeaderLayout}>
           {/* Snapshot, not the live props: those go null on the closing
               frame and the title would blink out a beat before the sheet. */}
-          <ItemEmoji name={snapshot.name} category={snapshot.category} size={22} />
+          <ItemEmoji name={snapshot.name} category={snapshot.category} size={30} />
           <View style={styles.grow}>
             <Text style={[type.h2, { color: colors.ink }]} numberOfLines={1}>
               {snapshot.name}
@@ -184,6 +191,42 @@ export function PurchaseLedger({
           style={[styles.scroll, { maxHeight: scrollCap }]}
           bounces={false}
         >
+          {/* One price is a fact, not a line. It is in the list below. */}
+          {history.points.length > 1 && (
+            <View style={styles.block}>
+              {/* Keyed, so another item's line starts at its own latest. */}
+              <PriceLine key={snapshot.name} history={history} width={lineW} />
+              {history.leftOut > 0 && (
+                <Text style={[type.label, { color: colors.muted }]}>
+                  {t("ledger.notInLine", { count: history.leftOut })}
+                </Text>
+              )}
+            </View>
+          )}
+
+          {history.shops.length > 1 && (
+            <View style={styles.block}>
+              <Text style={[type.h3, { color: colors.ink }]}>{t("ledger.byShop")}</Text>
+              {history.shops.map((shop) => (
+                <View key={shop.store} style={styles.shop}>
+                  <SupermarketBadge store={shop.store} size={24} />
+                  <Text style={[type.body, styles.shopName, { color: colors.ink }]} numberOfLines={1}>
+                    {supermarketLabel(shop.store)}
+                  </Text>
+                  {shop.store === cheapest && (
+                    <View style={[styles.tag, { backgroundColor: colors.yolk }]}>
+                      <Text style={[type.label, { color: colors.yolkInk }]}>{t("ledger.cheapest")}</Text>
+                    </View>
+                  )}
+                  <Text style={[type.price, styles.shopPrice, { color: colors.ink }]}>{money(shop.cents)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+
+          {history.points.length > 1 && (
+            <Text style={[type.h3, { color: colors.ink }]}>{t("ledger.all")}</Text>
+          )}
           {rows.map((p, i) => {
             const brand = p.brand?.trim() || null;
             const desc = p.description?.trim() || null;
@@ -235,7 +278,12 @@ export function PurchaseLedger({
                 )}
                 <View style={styles.meta}>
                   {p.store != null ? (
-                    <SupermarketBadge store={p.store} size={16} />
+                    <>
+                      <SupermarketBadge store={p.store} size={16} />
+                      <Text style={[type.sub, styles.shrink, { color: colors.muted }]} numberOfLines={1}>
+                        {supermarketLabel(p.store)}
+                      </Text>
+                    </>
                   ) : (
                     <Text style={[type.sub, { color: colors.muted }]}>
                       {t("ledger.noStore")}
@@ -320,7 +368,14 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   // Generous at the bottom: this is the sheet's closing edge and the last row
   // needs room to breathe under it, not a hairline against the rim.
-  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xl },
+  block: { gap: spacing.sm, paddingBottom: spacing.lg },
+  shop: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 32 },
+  shopName: { flex: 1, minWidth: 0 },
+  shopPrice: { fontVariant: ["tabular-nums"] },
+  // The same yellow card a price hangs on, for the one shop worth pointing at.
+  tag: { borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, transform: [{ rotate: "-2deg" }] },
+  shrink: { flexShrink: 1, minWidth: 0 },
   row: {
     flexDirection: "row",
     // Top, not centre: the two columns are different heights now — three lines

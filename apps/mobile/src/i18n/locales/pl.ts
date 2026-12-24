@@ -754,6 +754,15 @@ const pl = {
     lasts: { one: '%{count} dzień', few: '%{count} dni', many: '%{count} dni', other: '%{count} dnia' },
   },
   ledger: {
+    byShop: 'Zwykła cena w sklepach',
+    cheapest: 'Najtaniej',
+    all: 'Wszystkie zakupy',
+    notInLine: {
+      one: '%{count} zakup mierzono inaczej, więc nie ma go na linii.',
+      few: '%{count} zakupy mierzono inaczej, więc nie ma ich na linii.',
+      many: '%{count} zakupów mierzono inaczej, więc nie ma ich na linii.',
+      other: '%{count} zakupów mierzono inaczej, więc nie ma ich na linii.',
+    },
     openTitle: 'Historia zakupów',
     subtitle: { one: '%{count} zakup', few: '%{count} zakupy', many: '%{count} zakupów', other: '%{count} zakupu' },
     noStore: 'Bez sklepu',

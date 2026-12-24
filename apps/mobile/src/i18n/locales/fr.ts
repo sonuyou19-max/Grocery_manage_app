@@ -678,6 +678,13 @@ const fr = {
     lasts: { one: '%{count} jour', other: '%{count} jours' },
   },
   ledger: {
+    byShop: 'Prix habituel par magasin',
+    cheapest: 'Le moins cher',
+    all: 'Tous les achats',
+    notInLine: {
+      one: '%{count} achat mesuré autrement n’est pas sur la courbe.',
+      other: '%{count} achats mesurés autrement ne sont pas sur la courbe.',
+    },
     openTitle: 'Historique d’achats',
     subtitle: { one: '%{count} achat', other: '%{count} achats' },
     noStore: 'Aucun magasin',
