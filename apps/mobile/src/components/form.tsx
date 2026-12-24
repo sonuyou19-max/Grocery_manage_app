@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import {
   ActivityIndicator,
   StyleSheet,
@@ -13,7 +14,7 @@ import { radii, spacing, type, useTheme } from '@/theme';
 export function FormField({
   label,
   ...inputProps
-}: { label: string } & TextInputProps) {
+}: { label: string; ref?: Ref<ComponentRef<typeof TextInput>> } & TextInputProps) {
   const { colors } = useTheme();
   return (
     <View style={styles.field}>
@@ -42,6 +43,8 @@ export function PrimaryButton({
   const off = disabled || loading;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading }}
       onPress={onPress}
       disabled={off}
       style={[styles.button, { backgroundColor: off ? colors.line : colors.accent }]}

@@ -1,19 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
- * First-run flag. The feature tour shows once per install: we set this the first
- * time the user finishes or skips it, and never show it again. Bump the version
- * suffix if we ever want everyone to see a refreshed tour.
+ * Whether the introduction (components/first-run) has been seen. Set on reaching
+ * its last question, answered or not, and never shown again after that. Bump the
+ * version suffix if everyone should ever see a new one.
  */
 const KEY = 'korb.onboarded.v1';
 
 /**
- * Cached answer, so the dashboard can decide on its first render.
- *
- * Reading this from storage *after* mounting is what made the tour appear a beat
- * late — the dashboard painted, the promise resolved, and only then did the tour
- * slide over the top of it. Hydrated at app start alongside the other on-device
- * caches; `null` means we haven't found out yet.
+ * Cached answer, so the launch cover can decide without asking storage again.
+ * components/boot-gate waits for this before it shows anything at all; `null`
+ * means we haven't found out yet.
  */
 let seenCache: boolean | null = null;
 
@@ -27,18 +24,12 @@ export async function hydrateOnboarding(): Promise<void> {
 }
 
 /**
- * Whether the tour is still owed, decided synchronously. `null` while the
+ * Whether the introduction has been seen, answered at once. `null` while the
  * hydration above is in flight; callers should do nothing until it resolves
- * rather than guessing, since guessing wrong shows the tour twice.
+ * rather than guessing, since guessing wrong shows it twice.
  */
 export function onboardingSeen(): boolean | null {
   return seenCache;
-}
-
-export async function hasSeenOnboarding(): Promise<boolean> {
-  if (seenCache !== null) return seenCache;
-  await hydrateOnboarding();
-  return seenCache ?? true;
 }
 
 export async function markOnboardingSeen(): Promise<void> {
@@ -56,56 +47,4 @@ export async function markOnboardingSeen(): Promise<void> {
     // best-effort: the in-memory answer is right for this session either way,
     // and a failed write only means the tour returns on the next cold start.
   }
-}
-
-/**
- * The "get started" prompt shown once, straight after the tour.
- *
- * A separate flag from the tour's, not a second meaning bolted onto it: the two
- * can be dismissed independently, and someone who skips the tour still deserves
- * to be told once that an account exists. Same cache-first shape as above so the
- * decision is available on the first render.
- */
-const START_KEY = 'korb.getStarted.v1';
-
-let startCache: boolean | null = null;
-
-export async function hydrateGetStarted(): Promise<void> {
-  try {
-    startCache = (await AsyncStorage.getItem(START_KEY)) === '1';
-  } catch {
-    // Fail closed — never nag on a device whose storage is unreadable.
-    startCache = true;
-  }
-}
-
-/** Whether the prompt is still owed. `null` while hydration is in flight. */
-export function getStartedSeen(): boolean | null {
-  return startCache;
-}
-
-export async function markGetStartedSeen(): Promise<void> {
-  // Synchronously first, for the same reason as markOnboardingSeen.
-  startCache = true;
-  try {
-    await AsyncStorage.setItem(START_KEY, '1');
-  } catch {
-    // best-effort
-  }
-}
-
-/**
- * Both first-run flags, read together.
- *
- * components/boot-gate holds the loading screen until this resolves, so the
- * dashboard's FIRST render already knows whether the tour is owed. Reading them
- * after the dashboard mounts is what made the tour slide in over an
- * already-painted empty screen.
- *
- * Neither call below can reject — each catches its own storage failure and
- * fails closed — so this settles unconditionally, which is what makes it safe
- * to wait on.
- */
-export async function hydrateFirstRunFlags(): Promise<void> {
-  await Promise.all([hydrateOnboarding(), hydrateGetStarted()]);
 }

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Modal, StyleSheet, Text, View } from 'react-native';
 
+import { useReplayFirstRun } from '@/components/boot-gate';
 import { Card } from '@/components/card';
 import { LocaleSetup } from '@/components/locale-setup';
 import { Pressable } from '@/components/pressable';
@@ -39,6 +40,7 @@ function Settings() {
   const { seedDemo } = usePantryIntel();
   const { lists, deleteItem } = useGroceries();
   const { region, language, setLocale, t } = useLocale();
+  const replayFirstRun = useReplayFirstRun();
   const [localeOpen, setLocaleOpen] = useState(false);
 
   /**
@@ -319,7 +321,7 @@ function Settings() {
             <Text style={[type.sub, { color: colors.muted }]}>
               {(languageByCode(language)?.endonym ?? language) +
                 ' · ' +
-                (regionByCode(region)?.name ?? region)}
+                (regionByCode(region)?.endonym ?? region)}
             </Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={colors.muted} />
@@ -377,11 +379,11 @@ function Settings() {
               </View>
             </Card>
           </Pressable>
-          <Pressable dim={false} onPress={() => router.push('/onboarding')}>
+          <Pressable dim={false} onPress={replayFirstRun}>
             <Card>
               <View style={styles.row}>
                 <Ionicons name="book-outline" size={22} color={colors.accent} />
-                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview tutorial</Text>
+                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview first run</Text>
                 <Ionicons name="chevron-forward" size={20} color={colors.muted} />
               </View>
             </Card>

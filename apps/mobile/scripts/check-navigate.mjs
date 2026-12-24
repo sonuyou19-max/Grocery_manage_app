@@ -14,7 +14,7 @@
  * In production that warning is silenced, so what ships is a dead button
  * thirty seconds into somebody's first use of the app.
  *
- * There was nothing to go back to. A first launch goes onboarding → REPLACE →
+ * There was nothing to go back to. A first launch went onboarding → REPLACE →
  * get-started → REPLACE → sign-in, and a replace swaps the screen rather than
  * stacking on it, so sign-in was the only entry in the history. The same
  * `back()` works perfectly when sign-in is opened from Settings — which is how
@@ -26,7 +26,7 @@
  *
  * The check already existed. `get-started` and `onboarding` both wrote
  * `if (router.canGoBack()) router.back(); else router.replace('/')` by hand —
- * and get-started is the file that navigates TO sign-in, with a comment
+ * and get-started was the file that navigated TO sign-in, with a comment
  * explaining that the replace is deliberate so that "sign-in's own back() lands
  * on the dashboard". Two files knew about the hazard and the screen they hand
  * off to did not. Nineteen files called `router.back()`; two guarded it.
@@ -139,12 +139,12 @@ assert(
 /* ------------------------------------ 3. the screens actually leave ------- */
 
 /*
- * A screen that can be the first route needs SOME way off it, and the two that
- * hand off to each other during sign-up are the ones the bug was reported on.
- * Asserted by name rather than inferred, because "is this reachable first" is
- * not a question a regex can answer, and these three are the sign-up path.
+ * A screen that can be the first route needs SOME way off it. Asserted by name
+ * rather than inferred, because "is this reachable first" is not a question a
+ * regex can answer. The two screens that used to hand off to sign-in are gone:
+ * the first run is not made of routes any more (see check-first-run).
  */
-for (const screen of ['app/auth/sign-in.tsx', 'app/get-started.tsx', 'app/onboarding.tsx']) {
+for (const screen of ['app/auth/sign-in.tsx']) {
   const text = code(readFileSync(join(SRC, screen), 'utf8'));
   assert(
     `${screen} can be left`,

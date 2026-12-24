@@ -9,8 +9,8 @@ import { View } from 'react-native';
  * Why these are not part of the welcome tour
  * ---------------------------------------------------------------------------
  *
- * app/onboarding.tsx already exists and does the job a card deck can do: it
- * says what Korb is for. What it cannot do is teach a gesture, because on first
+ * components/first-run already does the job an introduction can do: it shows
+ * what Korb is for. What it cannot do is teach a gesture, because on first
  * launch there is nothing to gesture at. No lists, no pantry rows, no purchase
  * history — a swipe demo at that moment is a drawing of a swipe, and a coach
  * mark is an arrow pointing at empty space.

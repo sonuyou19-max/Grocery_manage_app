@@ -132,6 +132,11 @@ export function pileCapacity(width: number, size: number): number {
   return cap * 2 - 1;
 }
 
+/** The big basket on Home, and the empty one there before there is a list. Named
+ *  because the introduction lands on them and has to be the same size. */
+export const HERO_GLYPH = 38;
+export const EMPTY_GLYPH = 34;
+
 /** How tall the pile stands above the rim for a given glyph size. */
 export const pileHeight = (size: number) => Math.round(size * 1.62);
 

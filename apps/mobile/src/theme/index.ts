@@ -33,9 +33,8 @@ export function useTheme(): Theme {
  * background — technically present, invisible in practice. Android draws its
  * own themed scrollbar and ignores the prop.
  *
- * Spread onto vertical scrollers only. Horizontal chip rows and the onboarding
- * pager deliberately keep theirs hidden: those scroll by a card at a time and a
- * bar under them is noise, not orientation.
+ * Spread onto vertical scrollers only. Horizontal chip rows deliberately
+ * keep theirs hidden: a bar under them is noise, not orientation.
  */
 export function useScrollIndicator() {
   const { scheme } = useTheme();

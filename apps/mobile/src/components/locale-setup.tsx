@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { MeshBackground } from '@/components/mesh-background';
 import { Pressable } from '@/components/pressable';
@@ -37,8 +37,10 @@ interface LocaleSetupProps {
  * every UI language, which matters on the one screen shown before a language
  * exists.
  *
- * Rendered outside the LocaleProvider (nothing is chosen yet), so it reads
- * strings straight from i18n with an explicit locale.
+ * For changing it later, from Settings. The first time it is asked on the stage
+ * (components/first-run), with the basket's price tag changing as you tap. It
+ * reads strings straight from i18n with an explicit locale, because the language
+ * being looked at here is not the app's until it is confirmed.
  */
 export function LocaleSetup({
   onDone,
@@ -112,7 +114,7 @@ export function LocaleSetup({
                       style={[type.sub, { color: active ? colors.accent : colors.ink }]}
                       numberOfLines={1}
                     >
-                      {r.name}
+                      {r.endonym}
                     </Text>
                   </Pressable>
                 );
@@ -176,48 +178,6 @@ export function LocaleSetup({
   );
 }
 
-/**
- * A held beat between choosing a language and the app appearing: the first
- * words Korb says, in the language just picked.
- *
- * It exists because the choice otherwise vanishes into a loading gap with no
- * acknowledgement. A greeting in the chosen language is the shortest possible
- * proof that the setting took effect — and it covers the moment the onboarding
- * tour is preparing, turning dead time into the app introducing itself.
- */
-export function LocaleGreeting({ language, onDone }: { language: string; onDone: () => void }) {
-  const { colors } = useTheme();
-
-  useEffect(() => {
-    const timer = setTimeout(onDone, 1400);
-    return () => clearTimeout(timer);
-  }, [onDone]);
-
-  // The greeting the dashboard would use at this hour, so the first words match
-  // the ones they'll see every morning after.
-  const hello = useMemo(() => {
-    const h = new Date().getHours();
-    const key = h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening';
-    return i18n.t(`greeting.${key}`, { locale: language });
-  }, [language]);
-
-  return (
-    <View style={styles.root}>
-      <MeshBackground />
-      <Animated.View
-        entering={FadeIn.duration(400)}
-        exiting={FadeOut.duration(200)}
-        style={styles.greetWrap}
-      >
-        <Text style={[type.display, { color: colors.ink, textAlign: 'center' }]}>{hello}</Text>
-        <Text style={[type.bodyRegular, { color: colors.muted, textAlign: 'center' }]}>
-          {i18n.t('setup.greetingSub', { locale: language })}
-        </Text>
-      </Animated.View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1, backgroundColor: 'transparent' },
@@ -241,11 +201,4 @@ const styles = StyleSheet.create({
   flag: { fontSize: 18 },
   footer: { padding: spacing.lg },
   cta: { height: 50, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
-  greetWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    padding: spacing.xl,
-  },
 });

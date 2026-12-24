@@ -137,7 +137,15 @@ export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, childre
                   {eyebrow ? (
                     <Text style={[type.h2, { color: colors.muted }]}>{eyebrow}</Text>
                   ) : null}
-                  <Text style={[type.display, { color: colors.ink }]}>{title}</Text>
+                  {/* One word has nowhere to break but inside itself, so it gets
+                      smaller instead: "Goedemorgen" came out as "Goedemorge"
+                      and an "n" on a narrow phone. */}
+                  <Text
+                    style={[type.display, { color: colors.ink }]}
+                    {...(/\s/.test(title.trim()) ? null : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}
+                  >
+                    {title}
+                  </Text>
                 </Animated.View>
                 <Animated.View style={subtitleStyle}>
                   {typeof subtitle === 'string' ? (

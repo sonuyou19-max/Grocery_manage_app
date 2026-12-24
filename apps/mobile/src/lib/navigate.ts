@@ -16,9 +16,9 @@ import { router } from 'expo-router';
  * and in production that warning is silenced, so what ships is a Done button
  * that does nothing to somebody thirty seconds into their first use of the app.
  *
- * There was nothing to go back to. A first launch goes onboarding → REPLACE →
+ * There was nothing to go back to. A first launch went onboarding → REPLACE →
  * get-started → REPLACE → sign-in, and each replace swaps the screen rather
- * than stacking on it, so sign-in is the only entry in the history. The same
+ * than stacking on it, so sign-in was the only entry in the history. The same
  * `back()` works perfectly when sign-in is opened from Settings, which is how
  * it was written and tested.
  *
@@ -28,7 +28,7 @@ import { router } from 'expo-router';
  *
  * The check already existed. `get-started` and `onboarding` both wrote
  * `if (router.canGoBack()) router.back(); else router.replace('/')` — and
- * get-started is the file that navigates TO sign-in, with a comment explaining
+ * get-started was the file that navigated TO sign-in, with a comment explaining
  * that the replace is deliberate so "sign-in's own back() lands on the
  * dashboard". Two files knew about the hazard, and the screen they hand off to
  * did not.

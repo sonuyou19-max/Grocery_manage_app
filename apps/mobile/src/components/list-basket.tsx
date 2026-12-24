@@ -9,7 +9,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
-import { Basket } from '@/components/basket';
+import { Basket, HERO_GLYPH } from '@/components/basket';
 import { PressScale } from '@/components/press-scale';
 import { Pressable } from '@/components/pressable';
 import { PriceTag } from '@/components/price-tag';
@@ -107,7 +107,7 @@ export const ListBasket = memo(function ListBasket({
           items={pile}
           tint={tint}
           width={width}
-          size={hero ? 38 : 25}
+          size={hero ? HERO_GLYPH : 25}
           hop={hop}
           style={[styles.fill, styles.through]}
         >

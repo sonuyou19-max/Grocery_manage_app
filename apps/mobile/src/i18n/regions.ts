@@ -24,6 +24,8 @@ export interface Region {
   /** ISO 3166-1 alpha-2 country code. */
   code: string;
   name: string;
+  /** What the country calls itself, so it needs no translating. */
+  endonym: string;
   /**
    * The decimal mark used here — a property of the COUNTRY, not the language.
    *
@@ -45,26 +47,26 @@ export interface Region {
 
 // Ordered roughly by population so the common cases are near the top.
 export const REGIONS: Region[] = [
-  { code: 'DE', name: 'Germany', suggestedLanguage: 'de', currency: 'EUR' , decimal: ',' },
-  { code: 'FR', name: 'France', suggestedLanguage: 'fr', currency: 'EUR' , decimal: ',' },
-  { code: 'IT', name: 'Italy', suggestedLanguage: 'it', currency: 'EUR' , decimal: ',' },
-  { code: 'ES', name: 'Spain', suggestedLanguage: 'es', currency: 'EUR' , decimal: ',' },
-  { code: 'PL', name: 'Poland', suggestedLanguage: 'pl', currency: 'PLN' , decimal: ',' },
-  { code: 'NL', name: 'Netherlands', suggestedLanguage: 'nl', currency: 'EUR' , decimal: ',' },
-  { code: 'BE', name: 'Belgium', suggestedLanguage: 'nl', currency: 'EUR' , decimal: ',' },
-  { code: 'AT', name: 'Austria', suggestedLanguage: 'de', currency: 'EUR' , decimal: ',' },
-  { code: 'PT', name: 'Portugal', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
-  { code: 'IE', name: 'Ireland', suggestedLanguage: 'en', currency: 'EUR' , decimal: '.' },
-  { code: 'GR', name: 'Greece', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
-  { code: 'CH', name: 'Switzerland', suggestedLanguage: 'de', currency: 'CHF' , decimal: '.' },
-  { code: 'SE', name: 'Sweden', suggestedLanguage: 'en', currency: 'SEK' , decimal: ',' },
-  { code: 'DK', name: 'Denmark', suggestedLanguage: 'en', currency: 'DKK' , decimal: ',' },
-  { code: 'NO', name: 'Norway', suggestedLanguage: 'en', currency: 'NOK' , decimal: ',' },
-  { code: 'FI', name: 'Finland', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
-  { code: 'CZ', name: 'Czechia', suggestedLanguage: 'en', currency: 'CZK' , decimal: ',' },
-  { code: 'RO', name: 'Romania', suggestedLanguage: 'en', currency: 'RON' , decimal: ',' },
-  { code: 'HU', name: 'Hungary', suggestedLanguage: 'en', currency: 'HUF' , decimal: ',' },
-  { code: 'GB', name: 'United Kingdom', suggestedLanguage: 'en', currency: 'GBP' , decimal: '.' },
+  { code: 'DE', name: 'Germany', endonym: 'Deutschland', suggestedLanguage: 'de', currency: 'EUR' , decimal: ',' },
+  { code: 'FR', name: 'France', endonym: 'France', suggestedLanguage: 'fr', currency: 'EUR' , decimal: ',' },
+  { code: 'IT', name: 'Italy', endonym: 'Italia', suggestedLanguage: 'it', currency: 'EUR' , decimal: ',' },
+  { code: 'ES', name: 'Spain', endonym: 'España', suggestedLanguage: 'es', currency: 'EUR' , decimal: ',' },
+  { code: 'PL', name: 'Poland', endonym: 'Polska', suggestedLanguage: 'pl', currency: 'PLN' , decimal: ',' },
+  { code: 'NL', name: 'Netherlands', endonym: 'Nederland', suggestedLanguage: 'nl', currency: 'EUR' , decimal: ',' },
+  { code: 'BE', name: 'Belgium', endonym: 'België, Belgique', suggestedLanguage: 'nl', currency: 'EUR' , decimal: ',' },
+  { code: 'AT', name: 'Austria', endonym: 'Österreich', suggestedLanguage: 'de', currency: 'EUR' , decimal: ',' },
+  { code: 'PT', name: 'Portugal', endonym: 'Portugal', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
+  { code: 'IE', name: 'Ireland', endonym: 'Ireland', suggestedLanguage: 'en', currency: 'EUR' , decimal: '.' },
+  { code: 'GR', name: 'Greece', endonym: 'Ελλάδα', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
+  { code: 'CH', name: 'Switzerland', endonym: 'Schweiz, Suisse', suggestedLanguage: 'de', currency: 'CHF' , decimal: '.' },
+  { code: 'SE', name: 'Sweden', endonym: 'Sverige', suggestedLanguage: 'en', currency: 'SEK' , decimal: ',' },
+  { code: 'DK', name: 'Denmark', endonym: 'Danmark', suggestedLanguage: 'en', currency: 'DKK' , decimal: ',' },
+  { code: 'NO', name: 'Norway', endonym: 'Norge', suggestedLanguage: 'en', currency: 'NOK' , decimal: ',' },
+  { code: 'FI', name: 'Finland', endonym: 'Suomi', suggestedLanguage: 'en', currency: 'EUR' , decimal: ',' },
+  { code: 'CZ', name: 'Czechia', endonym: 'Česko', suggestedLanguage: 'en', currency: 'CZK' , decimal: ',' },
+  { code: 'RO', name: 'Romania', endonym: 'România', suggestedLanguage: 'en', currency: 'RON' , decimal: ',' },
+  { code: 'HU', name: 'Hungary', endonym: 'Magyarország', suggestedLanguage: 'en', currency: 'HUF' , decimal: ',' },
+  { code: 'GB', name: 'United Kingdom', endonym: 'United Kingdom', suggestedLanguage: 'en', currency: 'GBP' , decimal: '.' },
 ];
 
 export const DEFAULT_REGION = 'DE';

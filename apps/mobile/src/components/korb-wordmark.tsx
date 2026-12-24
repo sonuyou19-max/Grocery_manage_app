@@ -59,10 +59,19 @@ const WORD_DELAY = 260;
 export function KorbWordmark({
   size = 96,
   color,
+  handover = false,
+  named = true,
 }: {
   size?: number;
   /** Applied to both halves, so the lockup is one colour by construction. */
   color?: string;
+  /**
+   * The same mark is already on screen where this one goes, so it is simply
+   * there. Landing it again is a blink at the one seam nobody should notice.
+   */
+  handover?: boolean;
+  /** Whether the name comes out yet. The mark waits alone until it does. */
+  named?: boolean;
 }) {
   const reduced = useReducedMotion();
 
@@ -77,7 +86,7 @@ export function KorbWordmark({
   /** 0 = mark alone on the centre line. 1 = the lockup, settled. */
   const open = useSharedValue(0);
   /** The mark's own arrival, so it does not simply appear at full size. */
-  const land = useSharedValue(0);
+  const land = useSharedValue(handover ? 1 : 0);
 
   useEffect(() => {
     /*
@@ -92,7 +101,8 @@ export function KorbWordmark({
       open.value = 1;
       return;
     }
-    land.value = withSpring(1, SPRING.settle);
+    if (!handover) land.value = withSpring(1, SPRING.settle);
+    if (!named) return;
     open.value = withDelay(
       WORD_DELAY,
       withTiming(1, {
@@ -107,7 +117,7 @@ export function KorbWordmark({
       cancelAnimation(land);
       cancelAnimation(open);
     };
-  }, [land, open, reduced]);
+  }, [land, open, reduced, handover, named]);
 
   /*
    * Half the word plus the gap, undone as `open` runs. At 0 that offset puts

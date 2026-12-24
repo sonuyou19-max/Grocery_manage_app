@@ -3,7 +3,8 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
-import { Basket } from "@/components/basket";
+import { Basket, EMPTY_GLYPH } from "@/components/basket";
+import { useLandingBasket } from "@/components/boot-gate";
 import { InviteButton } from "@/components/invite-button";
 import { EditList } from "@/components/edit-list";
 import { EmptyState } from "@/components/empty-state";
@@ -27,7 +28,6 @@ import { WeeklyListSheet } from "@/components/weekly-list-sheet";
 import { dedupeByName, waitingKeys } from "@/lib/item-dup";
 import { recallItemList } from "@/lib/item-home-list";
 import { BASKETS } from "@/lib/list-tint";
-import { onboardingSeen } from "@/lib/onboarding";
 import {
   buildWeeklySuggestions,
   type WeeklySuggestion,
@@ -50,12 +50,6 @@ function greetingKey(date = new Date()): "morning" | "afternoon" | "evening" {
 
 /** Deterministic 1..3 that advances once per day, for the rotating "all set" copy. */
 const vibeEmptyVariant = () => (Math.floor(Date.now() / 86_400_000) % 3) + 1;
-
-/**
- * Set once the tour route has been pushed this launch. Deliberately outside the
- * component so a remount cannot clear it — see the comment at its only use.
- */
-let tourRouted = false;
 
 export default function ListsScreen() {
   return (
@@ -93,6 +87,9 @@ function Lists() {
   const { tracked, low: lowCount } = usePantryStatus();
   const emptyState = tracked === 0 ? 'learning' : lowCount > 0 ? 'listed' : 'idle';
   const { width: windowWidth, fontScale } = useWindowDimensions();
+  // The basket the introduction ends on. It arrives here in the same place, at
+  // the same size and with the same things in it. See components/boot-gate.
+  const landing = useLandingBasket();
   const [editing, setEditing] = useState(false);
   // One function for as long as the screen lives: a new one every time would
   // redraw every basket whenever anything on Home changed. See ListBasket.
@@ -113,24 +110,6 @@ function Lists() {
     [stats, lists],
   );
   const due = useMemo(() => suggestions.filter((s) => !s.lapsed), [suggestions]);
-
-  // On first launch, show the feature tour (once per install). The flag is
-  // hydrated at app start, so this fires on the first render that knows the
-  // answer rather than after a storage round-trip — which is what made the tour
-  // arrive a beat after the dashboard had already painted.
-  //
-  // The "have we already routed" latch is MODULE-level, not a ref, because the
-  // tour is presented as a fullScreenModal and Android detaches the screen
-  // underneath it. Dismissing the tour remounts this component, which reset a
-  // component-scoped ref and fired the push a second time — the tour appeared,
-  // you skipped it, and it appeared again. A latch outside the component
-  // survives that remount, so the route can only ever be pushed once per launch.
-  const seen = onboardingSeen();
-  useEffect(() => {
-    if (tourRouted || seen === null) return;
-    tourRouted = true;
-    if (!seen) router.push("/onboarding");
-  }, [seen]);
 
   // Who can see these lists. Said once, beside the household's name, because it
   // is a fact about the household: every card used to repeat the same faces,
@@ -352,14 +331,16 @@ function Lists() {
                 object the first list will turn into, so the screen before
                 there is anything on it already shows what goes here. */}
             <View style={styles.emptyBasket}>
-              <Basket
-                items={[]}
-                tint={BASKETS[scheme][0]}
-                width={Math.min(content, 220)}
-                size={34}
-              >
-                <View style={styles.emptyFront} />
-              </Basket>
+              <View ref={landing} collapsable={false}>
+                <Basket
+                  items={[]}
+                  tint={BASKETS[scheme][0]}
+                  width={Math.min(content, 220)}
+                  size={EMPTY_GLYPH}
+                >
+                  <View style={styles.emptyFront} />
+                </Basket>
+              </View>
             </View>
             {/* Three different kinds of nothing. "No lists yet" is only for
                 somebody we know has none. */}
@@ -407,13 +388,15 @@ function Lists() {
               />
             ) : (
               <>
-                <ListBasket
-                  list={lists[0]}
-                  width={content}
-                  hero
-                  order={0}
-                  onLongPress={startEditing}
-                />
+                <View ref={landing} collapsable={false}>
+                  <ListBasket
+                    list={lists[0]}
+                    width={content}
+                    hero
+                    order={0}
+                    onLongPress={startEditing}
+                  />
+                </View>
                 <View style={styles.shelf}>
                   {lists.slice(1).map((l, i) => (
                     <ListBasket

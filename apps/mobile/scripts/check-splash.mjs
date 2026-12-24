@@ -132,7 +132,7 @@ if (gate == null) {
       'rather than leaving a native screen only JS can dismiss. Calling',
       'preventAutoHideAsync() from here gives back the exact failure mode that',
       'broke the app twice. Expo hides the splash on the first frame and',
-      'store/locale paints that frame — the handover needs no native call.',
+      'components/boot-gate paints that frame — the handover needs no native call.',
     ]);
   } else {
     console.log('ok   the boot gate does not touch the native splash');

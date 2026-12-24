@@ -17,7 +17,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initialWindowMetrics, SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
-import { BootGate } from '@/components/boot-gate';
+import { AppGate, BootGate } from '@/components/boot-gate';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { SyncMessages } from '@/components/sync-note';
 import { ToastProvider } from '@/components/toast';
@@ -32,7 +32,6 @@ import { hydrateItemMemory } from '@/lib/item-memory';
 import { initMonitoring, trackRoute } from '@/lib/monitoring';
 import { CoachMarkHost } from '@/components/coach-mark-host';
 import { hydrateCoachMarks } from '@/lib/coach-marks';
-import { hydrateGetStarted, hydrateOnboarding } from '@/lib/onboarding';
 import { hydrateStorePrefs } from '@/lib/store-prefs';
 import { AuthProvider } from '@/store/auth';
 import { GroceriesProvider } from '@/store/groceries';
@@ -90,13 +89,9 @@ export default function RootLayout() {
     void hydrateStorePrefs();
     void hydrateItemMemory();
     void hydrateItemHomeLists();
-    // Read before the dashboard mounts, so the tour can be decided on its first
-    // render instead of sliding in a beat later.
-    void hydrateOnboarding();
-    void hydrateGetStarted();
-    // Same reason, for the in-place gesture tips: a screen decides on its first
-    // render whether a tip is owed, and reading storage after mount would let
-    // one appear over a screen that has already settled.
+    // The in-place gesture tips: a screen decides on its first render whether a
+    // tip is owed, and reading storage after mount would let one appear over a
+    // screen that has already settled.
     void hydrateCoachMarks();
 
     // The shared item lexicon: read the device copy first so the very first
@@ -150,13 +145,14 @@ export default function RootLayout() {
               the purchase log — see the history window in store/entitlement. */}
           <EntitlementProvider>
           <HouseholdProvider>
+            {/* Above the data provider, which is replaced when somebody signs in:
+                the launch cover and the introduction must not go with it. AppGate
+                is the half that sits below and reports when there is something to
+                show. See components/boot-gate. */}
+            <BootGate>
             <GroceriesProvider>
               <PantryIntelProvider>
-                {/* Innermost, so it can read the readiness flags of everything
-                    above it — and so the local→cloud backend choice in
-                    GroceriesProvider is settled behind the loading screen
-                    rather than in front of the user. */}
-                <BootGate>
+                <AppGate>
                 {/* Coach marks draw here, above the tab bar and the safe
                     areas — a tip rendered inside a screen can only dim
                     that screen. Still one native window, so the
@@ -191,22 +187,13 @@ export default function RootLayout() {
                     name="vibe-check"
                     options={{ presentation: 'fullScreenModal', animation: 'fade' }}
                   />
-                  <Stack.Screen
-                    name="onboarding"
-                    options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
-                  />
-                  {/* Same treatment as the tour it follows: no swipe-back, no
-                      slide, so the two read as one uninterrupted first run. */}
-                  <Stack.Screen
-                    name="get-started"
-                    options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
-                  />
                 </Stack>
                 </CoachMarkHost>
-                </BootGate>
-                <StatusBar style="auto" />
+                </AppGate>
               </PantryIntelProvider>
             </GroceriesProvider>
+            </BootGate>
+            <StatusBar style="auto" />
           </HouseholdProvider>
           </EntitlementProvider>
         </AuthProvider>

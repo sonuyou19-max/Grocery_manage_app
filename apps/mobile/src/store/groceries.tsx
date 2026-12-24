@@ -157,7 +157,8 @@ export type AddOutcome = 'added' | 'revived' | 'already';
 
 interface GroceriesContext {
   lists: List[];
-  addList: (name: string) => string;
+  /** `id` only for a list whose id was chosen beforehand. See idForKorbGreen. */
+  addList: (name: string, id?: string) => string;
   /** Rename in place. A blank or unchanged name is a no-op, so the caller
    *  can hand the prompt's raw value straight over. */
   renameList: (listId: string, name: string) => void;
@@ -535,8 +536,7 @@ function LocalGroceriesProvider({ children }: PropsWithChildren) {
   const value = useMemo<GroceriesContext>(
     () => ({
       lists: visibleLists,
-      addList: (name) => {
-        const id = uuidv4();
+      addList: (name, id = uuidv4()) => {
         setLists((prev) => [...prev, { id, name, store: null, items: [] }]);
         return id;
       },
@@ -1302,8 +1302,7 @@ function CloudGroceriesProvider({
 
     return {
       lists: visibleLists,
-      addList: (name) => {
-        const id = uuidv4();
+      addList: (name, id = uuidv4()) => {
         setLists((prev) => [...prev, { id, name, store: null, items: [] }]);
         queueWrite({
           op: 'shopping_lists.insert',

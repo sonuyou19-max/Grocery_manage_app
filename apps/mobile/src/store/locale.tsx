@@ -8,12 +8,11 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
 
-import { LocaleGreeting, LocaleSetup } from '@/components/locale-setup';
 import { i18n } from '@/i18n';
-import { DEFAULT_LANGUAGE } from '@/i18n/languages';
-import { DEFAULT_REGION, formatMoney, regionByCode } from '@/i18n/regions';
+import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from '@/i18n/languages';
+import { DEFAULT_REGION, formatMoney, regionByCode, REGIONS } from '@/i18n/regions';
+import { guessPlace } from '@/lib/first-run';
 
 /**
  * Region + UI language, chosen on first launch and changeable in Settings.
@@ -26,29 +25,50 @@ interface LocaleValue {
   /** Active currency code (ISO 4217), derived from the region. */
   currency: string;
   setLocale: (region: string, language: string) => void;
+  /**
+   * Try a country and language on without keeping them, or `null` to go back.
+   *
+   * For the country picker in the first run: every word and price on the stage
+   * changes as you tap a flag, which is the confirmation that it worked, and
+   * nothing is written until you carry on.
+   */
+  previewLocale: (choice: Choice | null) => void;
+  /** The saved choice has been read. Until then the values here are a guess. */
+  ready: boolean;
+  /** Somebody has chosen. False on a fresh install, once `ready`. */
+  chosen: boolean;
   t: (key: string, options?: Record<string, unknown>) => string;
   money: (minorUnits: number) => string;
   /** The same, for money that is not the reader's own: a receipt from abroad. */
   moneyIn: (minorUnits: number, currency: string) => string;
 }
 
+interface Choice {
+  region: string;
+  language: string;
+}
+
 const STORE_KEY = 'korb.locale.v1';
 const Ctx = createContext<LocaleValue | null>(null);
 
-/**
- * The colours from app.json's expo-splash-screen config. Duplicated rather
- * than imported because that config is consumed by the native build, not by
- * the bundle — if either changes, both have to change. Keep them in step: the
- * whole point is that the seam is invisible.
- */
-const SPLASH_BG = { light: '#2E7442', dark: '#0E120C' } as const;
+/** What the phone says about itself, for before anybody has been asked. */
+function firstGuess(): Choice {
+  let guess: ReturnType<typeof guessPlace> = { region: null, language: null };
+  try {
+    const { locale, timeZone } = Intl.DateTimeFormat().resolvedOptions();
+    guess = guessPlace(locale, timeZone, REGIONS, LANGUAGE_CODES);
+  } catch {
+    // No Intl to ask. The defaults are a guess too.
+  }
+  return { region: guess.region ?? DEFAULT_REGION, language: guess.language ?? DEFAULT_LANGUAGE };
+}
 
 export function LocaleProvider({ children }: PropsWithChildren) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const [state, setState] = useState<{ region: string; language: string } | null>(null);
+  const [saved, setSaved] = useState<Choice | null>(null);
+  const [draft, setDraft] = useState<Choice | null>(null);
+  const [guess] = useState(firstGuess);
   const [ready, setReady] = useState(false);
-  /** Language to greet in, set the moment first-run setup completes. */
-  const [pendingGreeting, setPendingGreeting] = useState<string | null>(null);
+  const { region, language } = draft ?? saved ?? guess;
 
   useEffect(() => {
     AsyncStorage.getItem(STORE_KEY)
@@ -56,7 +76,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed?.language) {
-            setState({ region: parsed.region ?? DEFAULT_REGION, language: parsed.language });
+            setSaved({ region: parsed.region ?? DEFAULT_REGION, language: parsed.language });
           }
         }
       })
@@ -64,9 +84,11 @@ export function LocaleProvider({ children }: PropsWithChildren) {
       .finally(() => setReady(true));
   }, []);
 
-  const setLocale = useCallback((region: string, language: string) => {
-    setState({ region, language });
-    AsyncStorage.setItem(STORE_KEY, JSON.stringify({ region, language })).catch(() => {});
+  const setLocale = useCallback((nextRegion: string, nextLanguage: string) => {
+    const next = { region: nextRegion, language: nextLanguage };
+    setSaved(next);
+    setDraft(null);
+    AsyncStorage.setItem(STORE_KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
   /**
@@ -95,67 +117,38 @@ export function LocaleProvider({ children }: PropsWithChildren) {
    * and derived: the same render always computes the same value, so a
    * discarded or replayed render leaves nothing behind to clean up.
    */
-  i18n.locale = state?.language ?? DEFAULT_LANGUAGE;
+  i18n.locale = language;
 
   const value = useMemo<LocaleValue>(() => {
-    const language = state?.language ?? DEFAULT_LANGUAGE;
-    const region = state?.region ?? DEFAULT_REGION;
     const currency = regionByCode(region)?.currency ?? 'EUR';
     return {
       region,
       language,
       currency,
       setLocale,
+      previewLocale: setDraft,
+      ready,
+      chosen: saved !== null,
       t: (key, options) => i18n.t(key, { locale: language, ...options }),
       // The REGION, not the language: a Belgian reading the app in English
       // still shops in a country that writes € 2,49. See Region.decimal.
       money: (minor) => formatMoney(minor, currency, region),
       moneyIn: (minor, other) => formatMoney(minor, other, region),
     };
-  }, [state, setLocale]);
+  }, [region, language, saved, ready, setLocale]);
 
   /*
-   * Wait for the persisted choice before rendering, to avoid a flash of the
-   * wrong language.
+   * The children are always here, chosen or not.
    *
-   * This used to `return null`, on the belief that the splash screen covered
-   * the gap. It does not. Expo hides the splash on the app's FIRST FRAME — and
-   * with `null` here, the first frame is an empty tree. So the sequence a user
-   * actually saw was: logo, then a bare window with nothing in it, then the
-   * whole app appearing at once a moment later. That flash of nothing was read
-   * as the app stalling on launch, and it is the same blemish the (twice
-   * reverted, see scripts/check-splash.mjs) native splash gate was trying to
-   * paper over.
+   * This used to put something else in their place: a plain green view while the
+   * choice was read, then a country page, then a greeting, and only then the
+   * app. Three whole trees thrown away, and three cuts on screen, before anybody
+   * had seen a list. Now the providers mount once, behind the launch cover in
+   * components/boot-gate, and the first run is drawn over them.
    *
-   * A plain View in the splash's own colour fixes it with no native API at
-   * all: the handoff is now splash-green to splash-green, so there is nothing
-   * to see. It cannot outlive the JS that draws it, which is exactly why it is
-   * safe where holding the native splash was not.
+   * Nothing is shown in the wrong language meanwhile: the cover stays until
+   * `ready`, and there are no words on it.
    */
-  if (!ready) {
-    return <View style={[StyleSheet.absoluteFill, { backgroundColor: SPLASH_BG[scheme] }]} />;
-  }
-
-  // First launch (or after a data reset): choose region + language first.
-  if (!state) {
-    return (
-      <LocaleSetup
-        onDone={(r, l) => {
-          // Hold the greeting before handing over, so the choice is acknowledged
-          // in the language just picked rather than disappearing into a gap.
-          setPendingGreeting(l);
-          setLocale(r, l);
-        }}
-      />
-    );
-  }
-
-  // The held beat. Rendered instead of the app, not over it, so nothing behind
-  // it is mounting and competing for the first frame.
-  if (pendingGreeting) {
-    return <LocaleGreeting language={pendingGreeting} onDone={() => setPendingGreeting(null)} />;
-  }
-
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

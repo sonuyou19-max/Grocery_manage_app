@@ -107,6 +107,19 @@ const hash = (text: string): number => {
   return h >>> 0;
 };
 
+/**
+ * An id for the list the introduction makes, in the colour of the basket it was
+ * made in. You have been filling a green basket for a minute; it should not turn
+ * crimson the moment it is yours. A colour comes from the id and nowhere else, so
+ * choosing the id is how to choose it. One in six is green, and the limit is
+ * there so that a broken generator costs a colour and not a hang.
+ */
+export function idForKorbGreen(make: () => string): string {
+  let id = make();
+  for (let tries = 0; tries < 60 && hash(id) % LIST_TINT_COUNT !== 0; tries += 1) id = make();
+  return id;
+}
+
 export function listTint(listId: string, scheme: ColorScheme): ListTint {
   const palette = TINTS[scheme];
   return palette[hash(listId) % palette.length];
