@@ -243,7 +243,6 @@ export default function FoodScreen() {
                               geo={stockGeometry(stats[good.key], now)}
                               name={good.name}
                               category={good.category}
-                              lid
                             />
                           ) : null
                       : undefined

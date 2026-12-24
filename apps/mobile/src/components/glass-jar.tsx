@@ -14,8 +14,8 @@ export const LOW = 0.2;
  *
  * The drawing the first run's pantry scene uses, and the signed-out Pantry tab
  * after it, so the shelf somebody was shown on day one is the shelf they find
- * behind the tab. The small tile in a pantry row is components/stock-jar: same
- * colours, same reading, no room for a lid.
+ * behind the tab. The small ones on the pantry's shelves are components/stock-jar:
+ * same colours, same reading.
  */
 export function GlassJar({
   category,

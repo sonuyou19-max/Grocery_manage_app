@@ -30,7 +30,7 @@ import { PurchaseSheet } from '@/components/purchase-sheet';
 import { SearchReveal } from '@/components/search-reveal';
 import { Segmented, type Segment } from '@/components/segmented';
 import { StapleSheet } from '@/components/staple-sheet';
-import { StockJar } from '@/components/stock-jar';
+import { StockTile } from '@/components/stock-tile';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { useToast } from '@/components/toast';
 import { SyncNote } from '@/components/sync-note';
@@ -78,8 +78,8 @@ type Shelf = 'low' | 'stock' | 'rest';
 
 /**
  * Pantry: the honest view of what Korb is tracking. Every item you check off a
- * list is learned here with a real burn-rate, and drawn as a jar with that much
- * left in it (see components/stock-jar).
+ * list is learned here with a real burn-rate: how many days are left, on a green
+ * tile while there is plenty and a yellow one when there is not.
  *
  * One shelf at a time, chosen from the row at the top. These were three
  * collapsible sections stacked in one scroll, two of them shut, so "what have we
@@ -926,8 +926,8 @@ const PantrySwipeRow = memo(function PantrySwipeRow({
    * Two colours, not three, and neither of them red.
    *
    * A pantry nobody has shopped for lately is mostly overdue, and overdue in red
-   * was a screen of red — reported as "the red colour is bothering me". The jar
-   * beside it is empty and the words say by how long; a third way of saying it
+   * was a screen of red — reported as "the red colour is bothering me". The tile
+   * beside it is yellow and the words say by how long; a third way of saying it
    * was the one people minded. A healthy item is captioned quietly, because a
    * caption that shouts on every row leaves nothing louder for the ones that
    * need it.
@@ -982,10 +982,10 @@ const PantrySwipeRow = memo(function PantrySwipeRow({
           >
             {/*
               THE ROW'S LEADING COLUMN, not a character in the name: it gives a
-              scrolled column a straight rail to follow. And it is the gauge —
-              the picture of the item, in a jar with that much left in it.
+              scrolled column a straight rail to follow. Green while there is
+              plenty, yellow when there is not; the words say how long.
             */}
-            <StockJar geo={geo} name={item.display} category={item.category} />
+            <StockTile tone={geo.tone} name={item.display} category={item.category} />
             <View style={styles.bodyText}>
               <View style={styles.nameRow}>
                 <Text style={[type.body, styles.name, { color: colors.ink }]} numberOfLines={1}>

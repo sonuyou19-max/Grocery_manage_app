@@ -18,12 +18,13 @@ import { useTheme } from '@/theme';
  * "due". It was an honest instrument and it needed a page of comment to explain,
  * which is a fair sign that nobody standing in a kitchen was reading it as
  * intended. Before that it was a coloured bar, and the wall of red was reported
- * in as many words as "the red colour is bothering me".
+ * in as many words as "the red colour is bothering me". The row has a plain tile
+ * now (components/stock-tile); the jar stands on the shelves of app/food, where
+ * it has a lid. Without the lid nobody could tell it was one.
  *
  * The question a pantry answers is "how much have we got", and everybody already
- * knows how to read that off a jar. So the item's own tile IS the gauge: full
- * when you have just been shopping, draining from the top, empty on the day it
- * comes due. It adds nothing to the row — the tile was there anyway.
+ * knows how to read that off a jar: full when you have just been shopping,
+ * draining from the top, empty on the day it comes due.
  *
  * ---------------------------------------------------------------------------
  * What it deliberately does not say
@@ -48,13 +49,10 @@ export function StockJar({
   geo,
   name,
   category,
-  lid = false,
 }: {
   geo: StockGeometry;
   name: string;
   category: ItemCategory;
-  /** Standing on a shelf (components/food-shelf), where there is room for one. */
-  lid?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const aisle = aisleTint(category, scheme);
@@ -68,7 +66,7 @@ export function StockJar({
 
   return (
     <View style={styles.root} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {lid && <View style={[styles.lid, { backgroundColor: aisle.fg }]} />}
+      <View style={[styles.lid, { backgroundColor: aisle.fg }]} />
       <View style={[styles.glass, { backgroundColor: colors.bg, borderColor: colors.line }]}>
         <View style={[styles.contents, { height: `${level * 100}%`, backgroundColor: contents }]} />
         <ItemEmoji name={name} category={category} size={23} />
@@ -89,5 +87,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lid: { width: SIZE - 10, height: 10, borderRadius: 4, marginBottom: -2, zIndex: 1 },
-  contents: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // A little past the glass, which clips it: flush, a hairline showed at the sides.
+  contents: { position: 'absolute', left: -1, right: -1, bottom: -1 },
 });

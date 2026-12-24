@@ -204,16 +204,19 @@ check(
 
 /*
  * The geometry above used to be drawn as a gauge — a track, a washed fill, a
- * marker and a notch. It is a jar now (components/stock-jar), and what these
+ * marker and a notch. On the shelves of app/food it is a jar with a lid now
+ * (components/stock-jar) and on a pantry row a plain tile (stock-tile). What these
  * assertions protect is the pair of complaints that shaped both drawings:
  * "the red colour is bothering me", and a full-looking bar beside "Due now".
  */
 const jar = codeOnly(read('src', 'components', 'stock-jar.tsx'));
+const tile = codeOnly(read('src', 'components', 'stock-tile.tsx'));
 const row = codeOnly(read('src', 'app', '(tabs)', 'pantry.tsx'));
 
 // No red anywhere a pantry row is drawn: not the jar, not the words beside it.
 check('the jar is never red', /colors\.crit/.test(jar), false);
-check('...and nor is anything on the row', /colors\.crit/.test(row), false);
+check('...and nor is the tile', /colors\.crit/.test(tile), false);
+check('...or anything else on the row', /colors\.crit/.test(row), false);
 check('the jar paints no gradient', /LinearGradient|linear-gradient/.test(jar), false);
 
 // Empty has to mean the same thing "due" does, so the level is measured against
@@ -247,11 +250,15 @@ check('the jar does not animate', /reanimated|withTiming|withRepeat|Animated\./.
 /* ---------------------------------------------------------------- the row */
 
 check(
-  'the row leads with the jar',
-  /<StockJar geo=\{geo\} name=\{item\.display\} category=\{item\.category\} \/>/.test(row) &&
-    row.indexOf('<StockJar') < row.indexOf('styles.nameRow'),
+  'the row leads with the picture',
+  /<StockTile tone=\{geo\.tone\} name=\{item\.display\} category=\{item\.category\} \/>/.test(row) &&
+    row.indexOf('<StockTile') < row.indexOf('styles.nameRow'),
   true,
 );
+// Reported as "the item photos are not completely fitting in the frame". The
+// colour is the tile itself, so there is nothing that could stop short of it.
+check('its colour reaches every edge', /absolute|height: `|borderWidth/.test(tile), false);
+check('the tile is silent to a screen reader', /accessibilityElementsHidden/.test(tile) && /no-hide-descendants/.test(tile), true);
 
 /*
  * Both swipes have a way in that is not a swipe. "Add to list" is a button on
