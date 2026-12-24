@@ -30,12 +30,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ParsedItem } from "@korb/shared";
 
+import { Basket, type BasketItem } from "@/components/basket";
 import { Frosted } from "@/components/frosted";
+import { NotePad } from "@/components/note-pad";
+import { PickRow } from "@/components/pick-row";
 import { Pressable } from "@/components/pressable";
-import { categoryLabel } from "@/lib/categorize";
+import { haptics } from "@/lib/haptics";
+import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { dedupeByName, findEquivalent } from "@/lib/item-dup";
 import { parseQuickAdd } from "@/lib/quick-add";
+import { FAINT, PRINT } from "@/lib/receipt-paper";
 import { useGroceries, useList } from "@/store/groceries";
 import { useLocale } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
@@ -62,7 +67,7 @@ export function QuickAddSheet({
   const { t, amount } = useLocale();
   const { addOrReviveItem } = useGroceries();
   const list = useList(listId);
-  const { height: screenH } = useWindowDimensions();
+  const { height: screenH, width: screenW } = useWindowDimensions();
 
   /*
    * What is already on this list, so quick-add doesn't silently add a second
@@ -208,6 +213,13 @@ export function QuickAddSheet({
   };
 
   const selectedCount = selected.filter(Boolean).length;
+  const chosen = useMemo<BasketItem[]>(
+    () =>
+      items
+        .map((it, i) => ({ key: `${it.name}-${i}`, name: it.name, category: it.category }))
+        .filter((_, i) => selected[i]),
+    [items, selected],
+  );
   const hasText = text.trim().length > 0;
   const canParse = hasText && phase !== "loading";
 
@@ -242,71 +254,65 @@ export function QuickAddSheet({
                 <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
                   {t("quickAdd.title")}
                 </Text>
-                <Pressable onPress={() => requestClose()} hitSlop={10}>
+                <Pressable
+                  onPress={() => requestClose()}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("common.close")}
+                >
                   <Ionicons name="close" size={24} color={colors.muted} />
                 </Pressable>
               </View>
             </View>
           </GestureDetector>
 
+          {phase === "review" && (
+            <View style={styles.top}>
+              {/* What will be added is in the list's own basket, so leaving a
+                  row out takes its picture out again. */}
+              <Basket
+                items={chosen}
+                tint={basketTint(listId, scheme)}
+                width={Math.min(screenW - spacing.lg * 2, 380)}
+                size={screenH < 700 ? 34 : 42}
+              >
+                <View style={styles.front}>
+                  <Text style={[type.sub, styles.onBasket]}>{t("recipe.addToList")}</Text>
+                  <Text style={[type.h2, styles.onBasket]} numberOfLines={1}>
+                    {list?.name}
+                  </Text>
+                </View>
+              </Basket>
+              <Text style={[type.sub, { color: colors.muted }]}>
+                {t("quickAdd.tapToInclude")}
+              </Text>
+            </View>
+          )}
           {phase === "review" ? (
             <ScrollView
               {...scrollIndicator}
               style={styles.scrollArea}
-              contentContainerStyle={styles.body}
+              contentContainerStyle={styles.rows}
               keyboardShouldPersistTaps="handled"
             >
-              <Text style={[type.sub, { color: colors.muted }]}>
-                {t("quickAdd.tapToInclude")}
-              </Text>
-              {items.map((item, i) => {
-                const on = selected[i];
-                const dup = findEquivalent(listItems, item.name) != null;
-                return (
-                  <Pressable
-                    key={`${item.name}-${i}`}
-                    onPress={() =>
-                      setSelected((prev) =>
-                        prev.map((v, idx) => (idx === i ? !v : v)),
-                      )
-                    }
-                    style={[
-                      styles.itemRow,
-                      { borderColor: on ? colors.accent : colors.line },
-                    ]}
-                  >
-                    <Ionicons
-                      name={on ? "checkmark-circle" : "ellipse-outline"}
-                      size={22}
-                      color={on ? colors.accent : colors.muted}
-                    />
-                    <View style={styles.grow}>
-                      <Text style={[type.body, { color: colors.ink }]}>
-                        {item.name}
-                      </Text>
-                      <Text style={[type.sub, { color: colors.muted }]}>
-                        {categoryLabel(item.category, t)}
-                        {item.quantity != null ? ` · ${amount(item.quantity, item.unit)}` : ""}
-                      </Text>
-                    </View>
-                    {dup && (
-                      <View
-                        style={[
-                          styles.dupTag,
-                          {
-                            backgroundColor: colors.bg,
-                            borderColor: colors.line,
-                          },
-                        ]}
-                      >
-                        <Text style={[type.sub, { color: colors.muted }]}>
-                          {t("quickAdd.alreadyOnList")}
-                        </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
+              {items.map((item, i) => (
+                <PickRow
+                  key={`${item.name}-${i}`}
+                  name={item.name}
+                  category={item.category}
+                  much={item.quantity != null ? amount(item.quantity, item.unit) : null}
+                  note={
+                    findEquivalent(listItems, item.name) != null
+                      ? { icon: "list-outline", text: t("quickAdd.alreadyOnList"), tone: "muted" }
+                      : null
+                  }
+                  picked={selected[i]}
+                  onToggle={() => {
+                    haptics.tick();
+                    setSelected((prev) => prev.map((v, idx) => (idx === i ? !v : v)));
+                  }}
+                />
+              ))}
             </ScrollView>
           ) : (
             /* Scrollable so that on small screens — where the 88%-height cap
@@ -318,27 +324,25 @@ export function QuickAddSheet({
               contentContainerStyle={styles.body}
               keyboardShouldPersistTaps="handled"
             >
-              <TextInput
-                ref={inputRef}
-                value={text}
-                onChangeText={setText}
-                placeholder={t("quickAdd.placeholder")}
-                placeholderTextColor={colors.muted}
-                style={[
-                  styles.input,
-                  // Compact screens: a shorter field so the button and mic hint
-                  // still fit above the keyboard without scrolling.
-                  screenH < 700 && styles.inputCompact,
-                  {
-                    color: colors.ink,
-                    backgroundColor: colors.bg,
-                    borderColor: colors.line,
-                  },
-                ]}
-                multiline
-                scrollEnabled
-                editable={phase !== "loading"}
-              />
+              <NotePad reading={phase === "loading"}>
+                <TextInput
+                  ref={inputRef}
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={t("quickAdd.placeholder")}
+                  placeholderTextColor={FAINT}
+                  accessibilityLabel={t("quickAdd.title")}
+                  style={[
+                    styles.input,
+                    // Compact screens: a shorter field so the button and mic hint
+                    // still fit above the keyboard without scrolling.
+                    screenH < 700 && styles.inputCompact,
+                  ]}
+                  multiline
+                  scrollEnabled
+                  editable={phase !== "loading"}
+                />
+              </NotePad>
               {/* Button sits directly under the field so the keyboard never hides
                   it — which holds because the field above is height-capped. */}
               <Pressable
@@ -346,7 +350,7 @@ export function QuickAddSheet({
                 disabled={!canParse}
                 style={[
                   styles.primaryBlock,
-                  { backgroundColor: colors.accent },
+                  { backgroundColor: colors.accent, opacity: hasText ? 1 : 0.45 },
                 ]}
               >
                 {phase === "loading" ? (
@@ -358,7 +362,13 @@ export function QuickAddSheet({
                 )}
               </Pressable>
               {error ? (
-                <Text style={[type.sub, { color: colors.crit }]}>{error}</Text>
+                <View
+                  accessibilityRole="alert"
+                  style={[styles.error, { borderColor: colors.warn, backgroundColor: colors.warnSoft }]}
+                >
+                  <Ionicons name="alert-circle-outline" size={18} color={colors.warn} />
+                  <Text style={[type.sub, styles.grow, { color: colors.ink }]}>{error}</Text>
+                </View>
               ) : null}
               <View style={styles.hint}>
                 <Ionicons name="mic-outline" size={15} color={colors.muted} />
@@ -458,28 +468,26 @@ const styles = StyleSheet.create({
      * the box and the button stays put.
      */
     maxHeight: 160,
-    borderWidth: 1,
-    borderRadius: radii.md,
     padding: spacing.md,
-    fontSize: 16,
+    fontSize: 17,
+    lineHeight: 25,
+    color: PRINT,
     textAlignVertical: "top",
   },
   // Short screens: less room above the keyboard, so both bounds come in.
   inputCompact: { minHeight: 64, maxHeight: 110 },
   hint: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  itemRow: {
+  top: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, alignItems: "center", gap: spacing.md },
+  front: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md },
+  onBasket: { color: "#FFFFFF", textAlign: "center" },
+  rows: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  error: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    borderWidth: 1.5,
-    borderRadius: radii.md,
+    alignItems: "flex-start",
+    gap: spacing.sm,
     padding: spacing.md,
-  },
-  dupTag: {
     borderWidth: 1,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    borderRadius: radii.md,
   },
   footer: {
     borderTopWidth: 1,
@@ -492,7 +500,7 @@ const styles = StyleSheet.create({
   primary: {
     flex: 1,
     height: 50,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -501,7 +509,7 @@ const styles = StyleSheet.create({
   // default align-items: stretch.
   primaryBlock: {
     height: 50,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     alignItems: "center",
     justifyContent: "center",
   },

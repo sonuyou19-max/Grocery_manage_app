@@ -1,14 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
+import { Door, DoorPair } from "@/components/door";
 import { GlassView } from "@/components/glass";
-import { Pressable } from "@/components/pressable";
+import { BlankArt, RecipeArt } from "@/components/plus-art";
 import { Sheet, useSheetDismiss } from "@/components/sheet";
 import { TextPromptModal } from "@/components/text-prompt-modal";
-import { haptics } from "@/lib/haptics";
 import { usePlusRoute } from "@/lib/plus-route";
 import { useGroceries } from "@/store/groceries";
 import { useT } from "@/store/locale";
@@ -25,12 +24,12 @@ import { radii, spacing, type, useTheme } from "@/theme";
  * live behind one button, which means the sheet has to make the difference
  * obvious BEFORE the tap rather than after it — a free user who taps "Import
  * recipe" and lands on a paywall they did not expect has been sold to, not
- * offered something. So the Plus row carries the badge, in the gradient the
- * subscription owns everywhere else in the app, and the free row deliberately
+ * offered something. So the Plus tile is violet and carries the badge, in the gradient the
+ * subscription owns everywhere else in the app, and the free one deliberately
  * carries nothing at all.
  *
  * The paywall is still where a free tap goes. That is the specified behaviour
- * and it is the right one: the alternative — hiding the row entirely — means
+ * and it is the right one: the alternative — hiding it entirely — means
  * nobody ever discovers the feature exists.
  *
  * ---------------------------------------------------------------------------
@@ -110,7 +109,7 @@ export function CreateSheet({
 }
 
 /**
- * The two rows, inside the <Sheet> so they can call useSheetDismiss().
+ * The two ways in, inside the <Sheet> so they can call useSheetDismiss().
  *
  * Both leave this screen, and neither may do it while the Modal window is still
  * up — that is the blank-screen bug in lib/modal-nav.ts, which this sheet has
@@ -125,88 +124,44 @@ function CreateMenu({ onNameList }: { onNameList: () => void }) {
 
   return (
     <GlassView over="content" radius={radii.lg} style={styles.card}>
-      <Text style={[type.h2, { color: colors.ink }]}>{t("create.title")}</Text>
-
-      <Pressable
-        style={[styles.row, { borderColor: colors.line }]}
-        onPress={() => {
-          haptics.tick();
-          dismiss(onNameList);
-        }}
-      >
-        <View style={[styles.iconBox, { backgroundColor: colors.accentSoft }]}>
-          <Ionicons name="list-outline" size={22} color={colors.accent} />
-        </View>
-        <View style={styles.grow}>
-          <Text style={[type.body, { color: colors.ink }]}>
-            {t("create.blankTitle")}
-          </Text>
-          <Text style={[type.sub, { color: colors.muted }]}>
-            {t("create.blankBody")}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-      </Pressable>
-
-      <Pressable
-        style={[styles.row, { borderColor: colors.line }]}
-        onPress={() => {
-          haptics.tick();
-          // The gate decides, not this component. `blocked` is false
-          // for a trial user and for everyone while the tier is off, so
-          // this row simply works until billing goes live — see
-          // lib/plus-route.ts.
-          dismiss(() => openOrRedirect(() => router.push("/recipe")));
-        }}
-      >
-        <View style={[styles.iconBox, { backgroundColor: colors.plusSoft }]}>
-          <Ionicons name="sparkles" size={20} color={colors.plusInk} />
-        </View>
-        <View style={styles.grow}>
-          <View style={styles.titleRow}>
-            <Text style={[type.body, { color: colors.ink }]}>
-              {t("create.recipeTitle")}
-            </Text>
+      <Text style={[type.h2, { color: colors.ink }]} accessibilityRole="header">
+        {t("create.title")}
+      </Text>
+      <DoorPair>
+        <Door
+          tint="fruit_veg"
+          title={t("create.blankTitle")}
+          hint={t("create.blankBody")}
+          art={<BlankArt />}
+          onPress={() => dismiss(onNameList)}
+        />
+        {/* The gate decides, not this component. `blocked` is false for a trial
+            user and for everyone while the tier is off, so this simply works
+            until billing goes live: see lib/plus-route.ts. */}
+        <Door
+          tint="drinks"
+          title={t("create.recipeTitle")}
+          hint={t("create.recipeBody")}
+          art={<RecipeArt />}
+          badge={
             <LinearGradient
               colors={[colors.plusFrom, colors.plusTo]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={styles.badge}
             >
-              <Text style={[type.label, styles.badgeText]}>
-                {t("plus.badge")}
-              </Text>
+              <Text style={[type.label, styles.badgeText]}>{t("plus.badge")}</Text>
             </LinearGradient>
-          </View>
-          <Text style={[type.sub, { color: colors.muted }]}>
-            {t("create.recipeBody")}
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-      </Pressable>
+          }
+          onPress={() => dismiss(() => openOrRedirect(() => router.push("/recipe")))}
+        />
+      </DoorPair>
     </GlassView>
   );
 }
 
 const styles = StyleSheet.create({
   card: { padding: spacing.lg, gap: spacing.md },
-  grow: { flex: 1, minWidth: 0 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.md,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   badge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,

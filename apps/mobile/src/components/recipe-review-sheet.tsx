@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Basket, type BasketItem } from '@/components/basket';
 import { GlassView } from '@/components/glass';
-import { ItemEmoji } from '@/components/item-emoji';
+import { PickRow } from '@/components/pick-row';
 import { Pressable } from '@/components/pressable';
 import { haptics } from '@/lib/haptics';
 import { useDeferUntilClosed } from '@/lib/modal-nav';
@@ -312,47 +312,22 @@ export function RecipeReviewSheet({
               {rows.map((r) => {
                 const much =
                   r.quantity == null ? null : amount(scaleQuantity(r.quantity, r.unit, factor), r.unit);
-                const home = r.state === 'missing' ? null : t(r.state === 'low' ? 'recipe.runningLow' : 'recipe.inPantry');
                 return (
-                  <Pressable
+                  <PickRow
                     key={r.key}
-                    style={[styles.row, { borderColor: colors.line }]}
-                    onPress={() => toggle(r.key)}
-                    accessibilityRole="checkbox"
-                    accessibilityState={{ checked: r.checked }}
-                    accessibilityLabel={[r.name, much, home].filter(Boolean).join(', ')}
-                  >
-                    <View style={!r.checked && styles.out}>
-                      <ItemEmoji name={r.name} category={categorizeSync(r.name)} size={36} />
-                    </View>
-                    <View style={styles.grow}>
-                      <Text style={[type.body, { color: r.checked ? colors.ink : colors.muted }]} numberOfLines={2}>
-                        {r.name}
-                      </Text>
-                      {home && (
-                        <View style={styles.home}>
-                          <Ionicons
-                            name={r.state === 'low' ? 'hourglass-outline' : 'home-outline'}
-                            size={13}
-                            color={r.state === 'low' ? colors.warn : colors.accent}
-                          />
-                          <Text style={[type.sub, { color: r.state === 'low' ? colors.warn : colors.accent }]}>{home}</Text>
-                        </View>
-                      )}
-                    </View>
-                    {much && <Text style={[type.sub, { color: colors.muted }]}>{much}</Text>}
-                    <View
-                      style={[
-                        styles.box,
-                        {
-                          borderColor: r.checked ? colors.accent : colors.line,
-                          backgroundColor: r.checked ? colors.accent : 'transparent',
-                        },
-                      ]}
-                    >
-                      {r.checked && <Ionicons name="checkmark" size={15} color={colors.accentInk} />}
-                    </View>
-                  </Pressable>
+                    name={r.name}
+                    category={categorizeSync(r.name)}
+                    much={much}
+                    note={
+                      r.state === 'missing'
+                        ? null
+                        : r.state === 'low'
+                          ? { icon: 'hourglass-outline', text: t('recipe.runningLow'), tone: 'warn' }
+                          : { icon: 'home-outline', text: t('recipe.inPantry'), tone: 'accent' }
+                    }
+                    picked={r.checked}
+                    onToggle={() => toggle(r.key)}
+                  />
                 );
               })}
             </ScrollView>
@@ -436,25 +411,5 @@ const styles = StyleSheet.create({
   plateWell: { width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
   // Takes what is left between the basket and the button, and scrolls the rest.
   scroll: { flexGrow: 0, flexShrink: 1 },
-  grow: { flex: 1, minWidth: 0 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    minHeight: 54,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  /** Not in the basket: still there to be put back. */
-  out: { opacity: 0.35 },
-  home: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  box: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   cta: { paddingVertical: spacing.md, borderRadius: radii.pill, alignItems: 'center' },
 });

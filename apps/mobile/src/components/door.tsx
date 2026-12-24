@@ -17,6 +17,7 @@ export function Door({
   title,
   hint,
   art,
+  badge,
   wide = false,
   loading = false,
   onPress,
@@ -25,6 +26,8 @@ export function Door({
   title: string;
   hint: string;
   art: ReactNode;
+  /** In the top corner, said before the tap: what this one takes. */
+  badge?: ReactNode;
   wide?: boolean;
   loading?: boolean;
   onPress: () => void;
@@ -48,6 +51,7 @@ export function Door({
         <Text style={[wide ? type.h2 : type.h3, { color: aisle.fg }]}>{title}</Text>
         <Text style={[type.sub, { color: colors.ink }]}>{hint}</Text>
       </View>
+      {badge ? <View style={styles.badge}>{badge}</View> : null}
     </PressScale>
   );
 }
@@ -63,4 +67,5 @@ const styles = StyleSheet.create({
   half: { flex: 1, flexBasis: 0, alignItems: 'center', gap: spacing.sm },
   under: { alignSelf: 'stretch', gap: 2 },
   grow: { flex: 1, minWidth: 0, gap: 2 },
+  badge: { position: 'absolute', top: spacing.sm, right: spacing.sm },
 });

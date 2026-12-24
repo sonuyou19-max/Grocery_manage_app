@@ -38,6 +38,25 @@ export function PlusArt({ id }: { id: string }) {
   );
 }
 
+/** The two things the "+" makes, without a tile of their own: they stand on a
+ *  door (components/door). */
+export function RecipeArt() {
+  return <View style={styles.bare}>{SCENES.recipe}</View>;
+}
+export function BlankArt() {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.bare}>
+      <Place left={(W - MINI) / 2} bottom={7}>
+        <MiniBasket items={[]} handle={40} />
+      </Place>
+      <View style={[styles.plus, { backgroundColor: colors.yolk }]}>
+        <Ionicons name="add" size={26} color={colors.yolkInk} />
+      </View>
+    </View>
+  );
+}
+
 /** The oil, and the line of what it cost. */
 function Moves() {
   const { colors } = useTheme();
@@ -146,8 +165,6 @@ const SUPPER: BasketItem[] = [
 const MINI = 76;
 /** The recipe card, and what was on it in the basket. */
 function Recipe() {
-  const { scheme } = useTheme();
-  const tint = BASKETS[scheme][0];
   return (
     <>
       <View style={[styles.paper, styles.card]}>
@@ -157,15 +174,25 @@ function Recipe() {
         ))}
       </View>
       <Place right={5} bottom={7}>
-        <Handle width={MINI} height={30} color={tint.rim} />
-        <Pile items={SUPPER} width={MINI} size={19} />
-        <View style={[styles.rim, { backgroundColor: tint.rim }]} />
-        <View style={[styles.front, { backgroundColor: tint.front }]}>
-          {[0, 1, 2, 3].map((n) => (
-            <View key={n} style={[styles.slot, { backgroundColor: tint.slot }]} />
-          ))}
-        </View>
+        <MiniBasket items={SUPPER} handle={30} />
       </Place>
+    </>
+  );
+}
+
+function MiniBasket({ items, handle }: { items: BasketItem[]; handle: number }) {
+  const { scheme } = useTheme();
+  const tint = BASKETS[scheme][0];
+  return (
+    <>
+      <Handle width={MINI} height={handle} color={tint.rim} />
+      {items.length > 0 ? <Pile items={items} width={MINI} size={19} /> : <View style={{ width: MINI, height: handle - 6 }} />}
+      <View style={[styles.rim, { backgroundColor: tint.rim }]} />
+      <View style={[styles.front, { backgroundColor: tint.front }]}>
+        {[0, 1, 2, 3].map((n) => (
+          <View key={n} style={[styles.slot, { backgroundColor: tint.slot }]} />
+        ))}
+      </View>
     </>
   );
 }
@@ -258,6 +285,8 @@ const SCENES: Record<string, ReactNode> = {
 
 const styles = StyleSheet.create({
   tile: { width: W, height: H, borderRadius: radii.md, overflow: 'hidden' },
+  bare: { width: W, height: H },
+  plus: { position: 'absolute', left: W / 2 - 19, top: 26, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   place0: { position: 'absolute' },
   paper: { backgroundColor: PAPER, borderRadius: 6 },
   word: { height: 4, borderRadius: 2, backgroundColor: FAINT, opacity: 0.55 },
