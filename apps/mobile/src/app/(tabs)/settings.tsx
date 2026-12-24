@@ -1,13 +1,15 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Modal, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { useReplayFirstRun } from '@/components/boot-gate';
-import { Card } from '@/components/card';
 import { LocaleSetup } from '@/components/locale-setup';
+import { MemberAvatars } from '@/components/member-avatars';
 import { Pressable } from '@/components/pressable';
+import { ProfileCard } from '@/components/profile-card';
 import { Screen } from '@/components/screen';
+import { SettingGroup, SettingRow } from '@/components/setting-row';
+import { SharedBasket } from '@/components/shared-basket';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { languageByCode, regionByCode } from '@/i18n';
 import { billingAvailable } from '@/lib/billing';
@@ -20,9 +22,9 @@ import { useEntitlement } from '@/store/entitlement';
 import { useGroceries } from '@/store/groceries';
 import { HoldStill } from '@/store/hold-still';
 import { useHousehold } from '@/store/household';
-import { useLocale, useT } from '@/store/locale';
+import { useLocale } from '@/store/locale';
 import { DEMO_KEYS, usePantryIntel } from '@/store/pantry-intel';
-import { spacing, type, useTheme } from '@/theme';
+import { radii, spacing, type, useTheme } from '@/theme';
 
 export default function SettingsScreen() {
   return (
@@ -33,7 +35,8 @@ export default function SettingsScreen() {
 }
 
 function Settings() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const { width } = useWindowDimensions();
   const { user, signOut, deleteAccount } = useAuth();
   const { entitled, trialEndsAt, subscribedUntil } = useEntitlement();
   const { households, household, membersOf, myName, setDisplayName } = useHousehold();
@@ -53,7 +56,9 @@ function Settings() {
    * when it ends or when they discover it never started.
    */
   const plusStatus = (() => {
-    const when = (at: number) => new Date(at).toLocaleDateString(language);
+    // The month as a word: 7/12 is July to some and December to others.
+    const when = (at: number) =>
+      new Date(at).toLocaleDateString(language, { day: 'numeric', month: 'long', year: 'numeric' });
     if (subscribedUntil && subscribedUntil > Date.now()) {
       return t('plus.renewsOn', { date: when(subscribedUntil) });
     }
@@ -95,7 +100,12 @@ function Settings() {
         : t(households.length > 0 ? 'settings.signOutMessage' : 'settings.signOutMessagePhoneOnly'),
       [
         { text: t('common.cancel'), style: 'cancel' },
-        { text: t('settings.signOut'), style: 'destructive', onPress: () => void signOut() },
+        {
+          text: t('settings.signOut'),
+          // Red only when something not sent yet would be lost.
+          style: outboxStatus().count > 0 ? 'destructive' : 'default',
+          onPress: () => void signOut(),
+        },
       ],
     );
 
@@ -152,250 +162,173 @@ function Settings() {
   };
 
   return (
-    <Screen title={t('settings.screenTitle')} subtitle={t('settings.screenSubtitle')}>
-      {/* Account */}
-      <Text style={[type.label, { color: colors.muted }]}>{t('settings.account')}</Text>
+    <Screen title={t('settings.screenTitle')}>
       {user ? (
-        <Card>
-          <View style={styles.row}>
-            <Ionicons name="person-circle-outline" size={26} color={colors.accent} />
-            <View style={styles.grow}>
-              <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
-                {user.email}
-              </Text>
-              <Text style={[type.sub, { color: colors.muted }]}>{t('settings.signedIn')}</Text>
-            </View>
-            <Pressable onPress={confirmSignOut} hitSlop={8}>
-              <Text style={[type.body, { color: colors.crit }]}>{t('settings.signOut')}</Text>
-            </Pressable>
-          </View>
-          {/* One name, shown in every household — and editable before you're in
-              one, since it's asked for at sign-up and kept on the device until
-              there's a membership row to carry it. */}
-          {myName && (
-            <>
-              <View style={[styles.divider, { backgroundColor: colors.line }]} />
-              <Pressable onPress={() => setRenamingSelf(true)} style={styles.row} hitSlop={6}>
-                <Ionicons name="pencil-outline" size={22} color={colors.accent} />
-                <Text style={[type.body, styles.grow, { color: colors.ink }]}>
-                  {t('settings.yourName')}
-                </Text>
-                <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-                  {myName}
-                </Text>
-                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-              </Pressable>
-            </>
-          )}
-          <View style={[styles.divider, { backgroundColor: colors.line }]} />
-          <Pressable
-            onPress={confirmDeleteAccount}
-            disabled={deleting}
-            style={styles.row}
-            hitSlop={8}
-          >
-            <Ionicons name="trash-outline" size={22} color={colors.crit} />
-            <View style={styles.grow}>
-              <Text style={[type.body, { color: colors.crit }]}>
-                {deleting ? t('settings.deleting') : t('settings.deleteAccount')}
-              </Text>
-              <Text style={[type.sub, { color: colors.muted }]}>
-                {t('settings.deleteAccountHint')}
-              </Text>
-            </View>
-          </Pressable>
-        </Card>
+        <ProfileCard
+          id={user.id}
+          name={myName}
+          email={user.email ?? ''}
+          width={width - spacing.lg * 2}
+          onRename={() => setRenamingSelf(true)}
+        />
       ) : (
-        <Pressable dim={false} onPress={() => router.push('/auth/sign-in')}>
-          <Card accented>
-            <View style={styles.row}>
-              <Ionicons name="log-in-outline" size={24} color={colors.accent} />
-              <View style={styles.grow}>
-                <Text style={[type.body, { color: colors.ink }]}>{t('settings.signInCta')}</Text>
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {t('settings.signInHint')}
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-            </View>
-          </Card>
-        </Pressable>
+        // What is on this phone's lists, in the one basket signing in shares.
+        <SharedBasket own width={width - spacing.lg * 2} size={52}>
+          <Text style={[type.h2, styles.white]}>{t('settings.signInCta')}</Text>
+          <Text style={[type.sub, styles.white]}>{t('settings.signInHint')}</Text>
+          <Pressable
+            onPress={() => router.push('/auth/sign-in')}
+            accessibilityRole="button"
+            style={[styles.signIn, { backgroundColor: colors.yolk }]}
+          >
+            <Text style={[type.body, { color: colors.yolkInk }]}>{t('cards.signInCta')}</Text>
+          </Pressable>
+        </SharedBasket>
       )}
 
-      {/* Households — one row each, opening its own screen. Inlining every
-          household's members + invite + leave made this screen unscannable. */}
+      {/* One row each, opening its own screen. Everybody's names, the invite and
+          leaving all live there. */}
       {user && (
-        <>
-          <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-            {t('settings.households')}
-          </Text>
-          <Card>
-            {households.map((h, i) => (
-              <View key={h.id}>
-                {i > 0 && <View style={[styles.divider, { backgroundColor: colors.line }]} />}
-                <Pressable
-                  onPress={() => router.push({ pathname: '/household/[id]', params: { id: h.id } })}
-                  style={styles.row}
-                >
-                  <Ionicons name="home-outline" size={22} color={colors.accent} />
-                  <View style={styles.grow}>
-                    <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
-                      {h.name}
-                    </Text>
+        <SettingGroup title={t('settings.households')}>
+          {households.map((h) => {
+            const members = membersOf(h.id);
+            return (
+              <SettingRow
+                key={h.id}
+                icon="home"
+                tint="fruit_veg"
+                title={h.name}
+                under={
+                  <View style={styles.home}>
+                    <MemberAvatars
+                      size={24}
+                      members={members.map((m) => ({ id: m.user_id, displayName: m.display_name }))}
+                    />
                     <Text style={[type.sub, { color: colors.muted }]}>
-                      {t('settings.memberCount', { count: membersOf(h.id).length })}
+                      {t('settings.memberCount', { count: members.length })}
                     </Text>
+                    {h.id === household?.id && households.length > 1 && (
+                      <Text style={[type.label, { color: colors.accent }]}>{t('settings.active')}</Text>
+                    )}
                   </View>
-                  {h.id === household?.id && (
-                    <Text style={[type.label, { color: colors.accent }]}>
-                      {t('settings.active')}
-                    </Text>
-                  )}
-                  <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-                </Pressable>
-              </View>
-            ))}
-            {households.length > 0 && (
-              <View style={[styles.divider, { backgroundColor: colors.line }]} />
-            )}
-            <Pressable onPress={() => router.push('/auth/household')} style={styles.row}>
-              <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
-              <View style={styles.grow}>
-                <Text style={[type.body, { color: colors.accent }]}>
-                  {t('settings.addHousehold')}
-                </Text>
-                <Text style={[type.sub, { color: colors.muted }]}>
-                  {t('settings.setUpHouseholdHint')}
-                </Text>
-              </View>
-            </Pressable>
-          </Card>
-        </>
+                }
+                onPress={() => router.push({ pathname: '/household/[id]', params: { id: h.id } })}
+              />
+            );
+          })}
+          <SettingRow
+            icon="add"
+            tint="bakery"
+            title={t('settings.addHousehold')}
+            hint={t('settings.setUpHouseholdHint')}
+            onPress={() => router.push('/auth/household')}
+          />
+        </SettingGroup>
       )}
 
-      {/* Korb Plus.
-          Only for signed-in accounts, and only in a build that can actually
-          take money — see billingAvailable(). The subtitle says which of the
-          three states they are in, because "manage subscription" above a row
-          that opens a purchase screen is the kind of small lie people notice. */}
+      {/* Korb Plus, only in a build that can actually take money: see
+          billingAvailable(). The hint says which of the three states this is,
+          because "manage subscription" over a page that sells one is the kind of
+          small lie people notice. */}
       {user && billingAvailable() && (
-        <>
-          <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-            {t('plus.title')}
-          </Text>
-          <Card>
-            <Pressable onPress={() => router.push('/paywall')} style={styles.row} hitSlop={6}>
-              <Ionicons name="add-circle-outline" size={22} color={colors.accent} />
-              <View style={styles.grow}>
-                <Text style={[type.body, { color: colors.ink }]}>
-                  {entitled ? t('plus.active') : t('plus.title')}
-                </Text>
-                <Text style={[type.sub, { color: colors.muted }]}>{plusStatus}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-            </Pressable>
-          </Card>
-        </>
+        <SettingGroup title={t('plus.title')}>
+          <SettingRow
+            icon="sparkles"
+            tint="drinks"
+            title={entitled ? t('plus.active') : t('plus.title')}
+            hint={plusStatus}
+            onPress={() => router.push('/paywall')}
+          />
+        </SettingGroup>
       )}
 
-      {/* Appearance */}
-      <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-        {t('settings.appearance')}
-      </Text>
-      <Card>
-        <Text style={[type.body, { color: colors.ink }]}>{t('settings.appearanceTitle')}</Text>
-        <Text style={[type.sub, { color: colors.muted }]}>
-          {t('settings.appearanceHint')}
-        </Text>
-      </Card>
+      <SettingGroup title={t('settings.app')}>
+        {/* The first launch's chooser, full screen. */}
+        <SettingRow
+          icon="globe"
+          tint="dairy_eggs"
+          title={t('settings.localeSection')}
+          hint={`${languageByCode(language)?.endonym ?? language}, ${regionByCode(region)?.endonym ?? region}`}
+          onPress={() => setLocaleOpen(true)}
+        />
+        <SettingRow
+          icon={scheme === 'dark' ? 'moon' : 'sunny'}
+          tint="bakery"
+          title={t('settings.appearanceTitle')}
+          hint={t('settings.appearanceHint')}
+        />
+      </SettingGroup>
 
-      {/* Region & language — changeable anytime; reuses the first-launch chooser. */}
-      <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-        {t('settings.localeSection')}
-      </Text>
-      <Card>
-        <Pressable onPress={() => setLocaleOpen(true)} style={styles.row} hitSlop={6}>
-          <Ionicons name="globe-outline" size={22} color={colors.accent} />
-          <View style={styles.grow}>
-            <Text style={[type.body, { color: colors.ink }]}>{t('settings.language')}</Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {(languageByCode(language)?.endonym ?? language) +
-                ' · ' +
-                (regionByCode(region)?.endonym ?? region)}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-      </Card>
-
-      {/* Legal — reachable in-app (store-review requirement); opens the hosted
-          URL when one is configured, otherwise the bundled screen. */}
-      <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>
-        {t('settings.legal')}
-      </Text>
-      <Card>
-        <Pressable onPress={() => openLegal('privacy')} style={styles.row} hitSlop={6}>
-          <Ionicons name="shield-checkmark-outline" size={22} color={colors.accent} />
-          <Text style={[type.body, styles.grow, { color: colors.ink }]}>{t('settings.privacy')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-        <Pressable onPress={() => openLegal('terms')} style={styles.row} hitSlop={6}>
-          <Ionicons name="document-text-outline" size={22} color={colors.accent} />
-          <Text style={[type.body, styles.grow, { color: colors.ink }]}>{t('settings.terms')}</Text>
-          <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-        </Pressable>
-        <View style={[styles.divider, { backgroundColor: colors.line }]} />
-        <Pressable
-          onPress={() => void downloadMyData()}
-          disabled={exporting}
-          style={styles.row}
-          hitSlop={6}
-        >
-          <Ionicons name="download-outline" size={22} color={colors.accent} />
-          <View style={styles.grow}>
-            <Text style={[type.body, { color: colors.ink }]}>{t('settings.exportData')}</Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {exporting ? t('settings.exporting') : t('settings.exportHint')}
-            </Text>
-          </View>
-        </Pressable>
-      </Card>
+      {/* Reachable in the app, as the stores ask. Opens the hosted page when one
+          is configured and the bundled one otherwise. */}
+      <SettingGroup title={t('settings.legal')}>
+        <SettingRow
+          icon="shield-checkmark"
+          tint="household"
+          title={t('settings.privacy')}
+          onPress={() => openLegal('privacy')}
+        />
+        <SettingRow
+          icon="document-text"
+          tint="other"
+          title={t('settings.terms')}
+          onPress={() => openLegal('terms')}
+        />
+      </SettingGroup>
       {/* The set is CC0 and asks for nothing. Said anyway, because the pictures
           are generated: they show what kind of thing an item is, not the packet
           on the shelf. */}
       <Text style={[type.sub, { color: colors.muted }]}>{t('settings.pictures')}</Text>
 
-      {/* Dev-only: load sample data to preview the Vibe Check without waiting days. */}
+      {/* Dev-only: sample data for the Vibe Check, and the first launch again. */}
       {__DEV__ && (
-        <>
-          <Text style={[type.label, { color: colors.muted, marginTop: spacing.xs }]}>Developer</Text>
-          <Pressable dim={false} onPress={previewVibeCheck}>
-            <Card>
-              <View style={styles.row}>
-                <Ionicons name="flask-outline" size={22} color={colors.accent} />
-                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview one by one</Text>
-                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-              </View>
-            </Card>
-          </Pressable>
-          <Pressable dim={false} onPress={replayFirstRun}>
-            <Card>
-              <View style={styles.row}>
-                <Ionicons name="book-outline" size={22} color={colors.accent} />
-                <Text style={[type.body, styles.grow, { color: colors.ink }]}>Preview first run</Text>
-                <Ionicons name="chevron-forward" size={20} color={colors.muted} />
-              </View>
-            </Card>
-          </Pressable>
-        </>
+        <SettingGroup title="Developer">
+          <SettingRow icon="flask" tint="frozen" title="Preview one by one" onPress={previewVibeCheck} />
+          <SettingRow icon="book" tint="frozen" title="Preview first run" onPress={replayFirstRun} />
+        </SettingGroup>
       )}
+
+      {/* Last, and in this order: what you may take with you, leaving, and what
+          cannot be undone. They used to be the first thing on the page. */}
+      <SettingGroup title={t('settings.account')}>
+        <SettingRow
+          icon="download"
+          tint="dairy_eggs"
+          title={t('settings.exportData')}
+          hint={exporting ? t('settings.exporting') : t('settings.exportHint')}
+          arrow={false}
+          busy={exporting}
+          onPress={() => void downloadMyData()}
+        />
+        {user && (
+          <SettingRow
+            icon="log-out"
+            tint="other"
+            title={t('settings.signOut')}
+            arrow={false}
+            onPress={confirmSignOut}
+          />
+        )}
+        {user && (
+          <SettingRow
+            icon="trash"
+            tint="other"
+            danger
+            title={deleting ? t('settings.deleting') : t('settings.deleteAccount')}
+            hint={t('settings.deleteAccountHint')}
+            arrow={false}
+            busy={deleting}
+            onPress={confirmDeleteAccount}
+          />
+        )}
+      </SettingGroup>
 
       {/* Your own name. Household renaming moved to /household/[id]. */}
       <TextPromptModal
         visible={renamingSelf}
         title={t('settings.yourName')}
         placeholder={t('auth.yourNamePlaceholder')}
+        initialValue={myName ?? undefined}
         confirmLabel={t('common.save')}
         onCancel={() => setRenamingSelf(false)}
         onSubmit={submitOwnName}
@@ -421,9 +354,8 @@ function Settings() {
   );
 }
 
-
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  grow: { flex: 1, minWidth: 0 },
-  divider: { height: 1, marginVertical: spacing.xs },
+  white: { color: '#FFFFFF' },
+  home: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2, paddingTop: 3 },
+  signIn: { alignSelf: 'flex-start', borderRadius: radii.pill, paddingHorizontal: spacing.xl, paddingVertical: spacing.md },
 });
