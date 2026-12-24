@@ -597,11 +597,11 @@ const es = {
       vibe: 'Lista de la semana',
     },
     pillar: {
-      moneyTitle: 'AHORRAR DINERO',
+      moneyTitle: 'Ahorrar dinero',
       moneyKicker: 'A partir de los precios que anotas',
-      timeTitle: 'AHORRAR TIEMPO',
+      timeTitle: 'Ahorrar tiempo',
       timeKicker: 'Menos teclear, menos viajes',
-      betterTitle: 'COMER MEJOR',
+      betterTitle: 'Comer mejor',
       betterKicker: 'La composición de tu cesta',
     },
     also: {
@@ -612,7 +612,7 @@ const es = {
     detail: {
       historyTitle: 'Doce meses de historial',
       historyBody: 'Cada compra que has registrado, un año entero atrás, no solo las últimas semanas.',
-      movesTitle: '«El aceite de oliva sube un 18 %»',
+      movesTitle: '«El aceite de oliva sube un 18 %»',
       movesBody: 'Es Korb comparando el precio que has puesto hoy con los de antes. Apunta precios y tendrás respuestas.',
       cheaperTitle: 'Qué tienda sale más barata',
       cheaperBody: 'Indica tienda y precio al comprar, y Korb te dice dónde te cuesta menos lo mismo.',

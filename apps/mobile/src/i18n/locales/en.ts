@@ -609,11 +609,11 @@ const en = {
       vibe: 'This week’s list',
     },
     pillar: {
-      moneyTitle: 'SAVE MONEY',
+      moneyTitle: 'Save money',
       moneyKicker: 'From the prices you log',
-      timeTitle: 'SAVE TIME',
+      timeTitle: 'Save time',
       timeKicker: 'Less typing, fewer trips',
-      betterTitle: 'EAT BETTER',
+      betterTitle: 'Eat better',
       betterKicker: 'The shape of your basket',
     },
     also: {

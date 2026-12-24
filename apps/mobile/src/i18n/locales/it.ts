@@ -597,11 +597,11 @@ const it = {
       vibe: 'Lista della settimana',
     },
     pillar: {
-      moneyTitle: 'RISPARMIARE',
+      moneyTitle: 'Risparmiare',
       moneyKicker: 'Dai prezzi che registri',
-      timeTitle: 'GUADAGNARE TEMPO',
+      timeTitle: 'Guadagnare tempo',
       timeKicker: 'Meno da scrivere, meno viaggi',
-      betterTitle: 'MANGIARE MEGLIO',
+      betterTitle: 'Mangiare meglio',
       betterKicker: 'La composizione della tua spesa',
     },
     also: {

@@ -598,11 +598,11 @@ const de = {
       vibe: 'Wochenliste',
     },
     pillar: {
-      moneyTitle: 'GELD SPAREN',
+      moneyTitle: 'Geld sparen',
       moneyKicker: 'Aus den Preisen, die du einträgst',
-      timeTitle: 'ZEIT SPAREN',
+      timeTitle: 'Zeit sparen',
       timeKicker: 'Weniger tippen, weniger Wege',
-      betterTitle: 'BESSER ESSEN',
+      betterTitle: 'Besser essen',
       betterKicker: 'Die Zusammensetzung deines Einkaufs',
     },
     also: {
@@ -613,7 +613,7 @@ const de = {
     detail: {
       historyTitle: 'Zwölf Monate Verlauf',
       historyBody: 'Jeder Einkauf, den du erfasst hast – ein ganzes Jahr zurück, nicht nur die letzten Wochen.',
-      movesTitle: '„Olivenöl ist 18 % teurer“',
+      movesTitle: '„Olivenöl ist 18 % teurer“',
       movesBody: 'Das ist Korb, das den heute eingetragenen Preis mit deinen früheren vergleicht. Preise erfassen, Antworten bekommen.',
       cheaperTitle: 'Welcher Laden ist günstiger',
       cheaperBody: 'Trag beim Einkaufen Laden und Preis ein, und Korb sagt dir, wo dich dasselbe Produkt weniger kostet.',

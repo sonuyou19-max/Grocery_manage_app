@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { Basket, type BasketItem } from '@/components/basket';
 import { MeshBackground } from '@/components/mesh-background';
 import { PlusFeatures } from '@/components/plus-features';
 import { Pressable } from '@/components/pressable';
@@ -17,9 +18,11 @@ import {
   type PlusOffer,
   type PlusOffers,
 } from '@/lib/billing';
+import { shelfFor } from '@/lib/first-run';
 import { haptics } from '@/lib/haptics';
+import { BASKETS } from '@/lib/list-tint';
 import { useEntitlement } from '@/store/entitlement';
-import { useT } from '@/store/locale';
+import { useLocale } from '@/store/locale';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
@@ -65,15 +68,17 @@ type Phase = 'loading' | 'ready' | 'unavailable' | 'working';
  * away, and their money is not in limbo either way.
  */
 export default function PaywallScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const { width } = useWindowDimensions();
   const scrollIndicator = useScrollIndicator();
-  const t = useT();
+  const { t, region } = useLocale();
   // A modal presentation: the root toast renders behind this screen and is
   // never seen while it is up. See components/screen-notice.
   const notice = useScreenNotice();
   const { entitled, trialEndsAt, refresh } = useEntitlement();
 
-  const [phase, setPhase] = useState<Phase>('loading');
+  // Nothing to wait for where there is no store: the page opens as it stays.
+  const [phase, setPhase] = useState<Phase>(() => (billingAvailable() ? 'loading' : 'unavailable'));
   const [offers, setOffers] = useState<PlusOffers | null>(null);
   const [selected, setSelected] = useState<'annual' | 'monthly'>('annual');
 
@@ -154,6 +159,15 @@ export default function PaywallScreen() {
     notice.show(t('paywall.nothingToRestore'));
   };
 
+  // The country's own groceries, in a basket of the colour Plus has everywhere.
+  const goods = useMemo<BasketItem[]>(
+    () =>
+      shelfFor(region)
+        .slice(0, 9)
+        .map((g) => ({ key: g.slug, name: t(`firstRun.goods.${g.slug}`), category: g.category })),
+    [region, t],
+  );
+
   const busy = phase === 'working';
   const trialDaysLeft =
     trialEndsAt && trialEndsAt > Date.now()
@@ -171,10 +185,14 @@ export default function PaywallScreen() {
         </View>
 
         <ScrollView contentContainerStyle={styles.body} {...scrollIndicator}>
-          <Text style={[type.h1, styles.centred, { color: colors.ink }]}>{t('paywall.title')}</Text>
-          <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-            {t('paywall.subtitle')}
-          </Text>
+          <Basket items={goods} tint={BASKETS[scheme][2]} width={Math.min(width - spacing.lg * 2, 400)} size={42} style={styles.basket}>
+            <View style={styles.front}>
+              <Text style={[type.display, styles.onBasket]} accessibilityRole="header">
+                {t('paywall.title')}
+              </Text>
+              <Text style={[type.sub, styles.onBasket]}>{t('paywall.subtitle')}</Text>
+            </View>
+          </Basket>
 
           {/* Said before the prices, not after. Somebody still inside their free
               month should know that before they are asked to pay, even though
@@ -189,34 +207,67 @@ export default function PaywallScreen() {
             </View>
           )}
 
-          {/* The one description of Plus in the app. The Insights tab used to
-              carry a second, differently-worded one; a shorter list at the
-              moment of payment reads as a bait-and-switch even when every line
-              of it is true. See lib/plus-pillars.ts. */}
-          <PlusFeatures />
-
-          {phase === 'loading' && <ActivityIndicator color={colors.accent} style={styles.spin} />}
-
+          {/* Before the list of what it does: somebody who cannot buy it here
+              should not have to read to the bottom to be told. */}
           {phase === 'unavailable' && (
-            <View style={styles.unavailable}>
-              <Text style={[type.body, styles.centred, { color: colors.ink }]}>
+            <View style={[styles.note, { backgroundColor: colors.surface }]}>
+              <Text style={[type.body, { color: colors.ink }]}>
                 {t(SOLD_HERE ? 'paywall.unavailableTitle' : 'paywall.notHereTitle')}
               </Text>
-              <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
+              <Text style={[type.sub, { color: colors.muted }]}>
                 {t(SOLD_HERE ? 'paywall.unavailableBody' : 'paywall.notHereBody')}
               </Text>
               {SOLD_HERE && (
-                <Pressable onPress={() => void load()} hitSlop={8}>
+                <Pressable onPress={() => void load()} hitSlop={8} accessibilityRole="button">
                   <Text style={[type.body, { color: colors.accent }]}>{t('paywall.retry')}</Text>
                 </Pressable>
               )}
             </View>
           )}
 
+          {/* The one description of Plus in the app. The Insights tab used to
+              carry a second, differently-worded one; a shorter list at the
+              moment of payment reads as a bait-and-switch even when every line
+              of it is true. See lib/plus-pillars.ts. */}
+          <PlusFeatures />
+
+          <Text style={[type.sub, { color: colors.muted }]}>
+            {t('paywall.nothingLost')}
+          </Text>
+
+          {/* Required by Google Play, and the honest answer to "I already paid
+              for this on my old phone". */}
           {offers && (phase === 'ready' || busy) && (
-            <View style={styles.plans}>
+            <Pressable onPress={() => void restore()} disabled={busy} hitSlop={8} accessibilityRole="button">
+              <Text style={[type.body, styles.centred, { color: colors.accent }]}>{t('paywall.restore')}</Text>
+            </Pressable>
+          )}
+
+          <View style={styles.legalRow}>
+            <Pressable onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })}>
+              <Text style={[type.sub, { color: colors.accent }]}>{t('settings.terms')}</Text>
+            </Pressable>
+            <Text style={[type.sub, { color: colors.muted }]}>·</Text>
+            <Pressable
+              onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })}
+            >
+              <Text style={[type.sub, { color: colors.accent }]}>{t('settings.privacy')}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+
+        {/* Always in reach, with the price on the tag and what happens next year
+            under the button, not a page below it. */}
+        {phase === 'loading' && (
+          <View style={[styles.footer, { borderColor: colors.line }]}>
+            <ActivityIndicator color={colors.accent} style={styles.spin} />
+          </View>
+        )}
+        {offers && (phase === 'ready' || busy) && (
+          <View style={[styles.footer, { borderColor: colors.line }]}>
+            <View style={styles.tags} accessibilityRole="radiogroup">
               {offers.annual && (
-                <PlanRow
+                <PlanTag
                   label={t('paywall.annual')}
                   price={offers.annual.priceString}
                   sub={
@@ -235,7 +286,7 @@ export default function PaywallScreen() {
                 />
               )}
               {offers.monthly && (
-                <PlanRow
+                <PlanTag
                   label={t('paywall.monthly')}
                   price={offers.monthly.priceString}
                   sub={null}
@@ -245,55 +296,26 @@ export default function PaywallScreen() {
                   disabled={busy}
                 />
               )}
-
-              <Pressable
-                onPress={() => {
-                  const offer = selected === 'annual' ? offers.annual : offers.monthly;
-                  if (offer) void buy(offer);
-                }}
-                disabled={busy}
-                style={[styles.cta, { backgroundColor: colors.accent, opacity: busy ? 0.6 : 1 }]}
-              >
-                {busy ? (
-                  <ActivityIndicator color={colors.accentInk} />
-                ) : (
-                  <Text style={[type.body, { color: colors.accentInk }]}>
-                    {t('paywall.subscribe')}
-                  </Text>
-                )}
-              </Pressable>
-
-              {/* Required by Google Play, and the honest answer to "I already
-                  paid for this on my old phone". */}
-              <Pressable onPress={() => void restore()} disabled={busy} hitSlop={8}>
-                <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-                  {t('paywall.restore')}
-                </Text>
-              </Pressable>
             </View>
-          )}
 
-          {SOLD_HERE && (
-            <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-              {t('paywall.renewNote')}
-            </Text>
-          )}
-          <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-            {t('paywall.nothingLost')}
-          </Text>
-
-          <View style={styles.legalRow}>
-            <Pressable onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })}>
-              <Text style={[type.sub, { color: colors.accent }]}>{t('settings.terms')}</Text>
-            </Pressable>
-            <Text style={[type.sub, { color: colors.muted }]}>·</Text>
             <Pressable
-              onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })}
+              onPress={() => {
+                const offer = selected === 'annual' ? offers.annual : offers.monthly;
+                if (offer) void buy(offer);
+              }}
+              disabled={busy}
+              accessibilityRole="button"
+              style={[styles.cta, { backgroundColor: colors.accent, opacity: busy ? 0.6 : 1 }]}
             >
-              <Text style={[type.sub, { color: colors.accent }]}>{t('settings.privacy')}</Text>
+              {busy ? (
+                <ActivityIndicator color={colors.accentInk} />
+              ) : (
+                <Text style={[type.body, { color: colors.accentInk }]}>{t('paywall.subscribe')}</Text>
+              )}
             </Pressable>
+            <Text style={[type.sub, styles.centred, { color: colors.muted }]}>{t('paywall.renewNote')}</Text>
           </View>
-        </ScrollView>
+        )}
       </Safe>
 
       {/* Inside the screen, because this route is a modal presentation and the
@@ -303,7 +325,8 @@ export default function PaywallScreen() {
   );
 }
 
-function PlanRow({
+/** What it costs, on the same yellow tag every price in the app hangs from. */
+function PlanTag({
   label,
   price,
   sub,
@@ -320,34 +343,35 @@ function PlanRow({
   onPress: () => void;
   disabled: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const ink = selected ? colors.yolkInk : colors.ink;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="radio"
       accessibilityState={{ selected }}
+      accessibilityLabel={[label, price, sub, badge].filter(Boolean).join(', ')}
       style={[
-        styles.plan,
-        {
-          backgroundColor: colors.surface,
-          borderColor: selected ? colors.accent : colors.line,
-          borderWidth: selected ? 2 : StyleSheet.hairlineWidth,
-        },
+        styles.tag,
+        { backgroundColor: selected ? colors.yolk : colors.surface, borderColor: selected ? colors.yolk : colors.line },
       ]}
     >
-      <View style={styles.grow}>
-        <View style={styles.planHead}>
-          <Text style={[type.body, { color: colors.ink }]}>{label}</Text>
-          {badge && (
-            <View style={[styles.badge, { backgroundColor: colors.accentSoft }]}>
-              <Text style={[type.label, { color: colors.accent }]}>{badge}</Text>
-            </View>
-          )}
-        </View>
-        {sub && <Text style={[type.sub, { color: colors.muted }]}>{sub}</Text>}
+      <View style={styles.tagHead}>
+        <View style={[styles.hole, { backgroundColor: ink }]} />
+        <Text style={[type.sub, styles.grow, { color: ink }]} numberOfLines={1}>
+          {label}
+        </Text>
       </View>
-      <Text style={[type.body, { color: colors.ink }]}>{price}</Text>
+      <Text style={[type.h2, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+        {price}
+      </Text>
+      {sub && <Text style={[type.sub, { color: ink }]}>{sub}</Text>}
+      {badge && (
+        <View style={[styles.badge, { backgroundColor: BASKETS[scheme][2].front }]}>
+          <Text style={[type.label, styles.onBasket]}>{badge}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }
@@ -358,7 +382,11 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   centred: { textAlign: 'center' },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, alignItems: 'flex-end' },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  // Headroom for the back row, which stands above the basket's own box.
+  body: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  basket: { alignSelf: 'center' },
+  front: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.lg, gap: 2 },
+  onBasket: { color: '#FFFFFF', textAlign: 'center' },
   trial: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -366,26 +394,37 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     borderRadius: radii.md,
   },
-  spin: { marginVertical: spacing.xl },
-  unavailable: { alignItems: 'center', gap: spacing.sm, marginVertical: spacing.lg },
-  plans: { gap: spacing.sm },
-  plan: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: radii.md,
+  spin: { marginVertical: spacing.lg },
+  note: { gap: spacing.xs, padding: spacing.lg, borderRadius: radii.md },
+  footer: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
+    gap: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  planHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.pill },
+  tags: { flexDirection: 'row', gap: spacing.md, paddingTop: spacing.sm },
+  tag: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderWidth: 1,
+    borderRadius: 9,
+    borderTopLeftRadius: 20,
+    borderBottomLeftRadius: 20,
+  },
+  tagHead: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  hole: { width: 8, height: 8, borderRadius: 4, opacity: 0.55 },
+  badge: { position: 'absolute', right: 8, top: -11, paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.pill },
   cta: {
     paddingVertical: spacing.md,
     borderRadius: radii.pill,
     alignItems: 'center',
-    marginTop: spacing.sm,
   },
   legalRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: spacing.sm,
     marginTop: spacing.sm,

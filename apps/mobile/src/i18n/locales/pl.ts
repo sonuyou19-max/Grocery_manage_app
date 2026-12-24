@@ -672,11 +672,11 @@ const pl = {
       vibe: 'Lista na tydzień',
     },
     pillar: {
-      moneyTitle: 'OSZCZĘDZAJ',
+      moneyTitle: 'Oszczędzaj',
       moneyKicker: 'Z cen, które zapisujesz',
-      timeTitle: 'ZYSKAJ CZAS',
+      timeTitle: 'Zyskaj czas',
       timeKicker: 'Mniej pisania, mniej wyjazdów',
-      betterTitle: 'JEDZ LEPIEJ',
+      betterTitle: 'Jedz lepiej',
       betterKicker: 'Skład Twojego koszyka',
     },
     also: {
@@ -719,7 +719,7 @@ const pl = {
     annual: 'Rocznie',
     monthly: 'Miesięcznie',
     perMonth: '%{price} / miesiąc',
-    save: 'Oszczędzasz %{percent}%',
+    save: 'Taniej o %{percent}%',
     subscribe: 'Subskrybuj',
     restore: 'Przywróć wcześniejszy zakup',
     restored: 'Twoja subskrypcja wróciła.',

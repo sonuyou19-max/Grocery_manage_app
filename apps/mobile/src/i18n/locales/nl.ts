@@ -597,11 +597,11 @@ const nl = {
       vibe: 'Weeklijst',
     },
     pillar: {
-      moneyTitle: 'GELD BESPAREN',
+      moneyTitle: 'Geld besparen',
       moneyKicker: 'Uit de prijzen die je invult',
-      timeTitle: 'TIJD BESPAREN',
+      timeTitle: 'Tijd besparen',
       timeKicker: 'Minder typen, minder ritjes',
-      betterTitle: 'BETER ETEN',
+      betterTitle: 'Beter eten',
       betterKicker: 'De samenstelling van je mandje',
     },
     also: {
