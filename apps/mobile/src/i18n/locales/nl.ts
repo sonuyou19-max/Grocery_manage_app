@@ -389,6 +389,8 @@ const nl = {
   },
   receipts: {
     title: 'Kassabonnen',
+    count: { one: '%{count} bon', other: '%{count} bonnen' },
+    noDate: 'Zonder datum',
     cardHint: 'Tik op een bon om een prijs te corrigeren of een regel anders te koppelen.',
     seeAll: 'Alles bekijken',
     edited: 'Bewerkt',

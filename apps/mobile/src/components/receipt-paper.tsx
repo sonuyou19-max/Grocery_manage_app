@@ -37,10 +37,18 @@ export function Paper({
 }
 
 /** One torn edge, for paper long enough to be a list of its own. */
-export function TornEdge({ width, down = false }: { width: number; down?: boolean }) {
+export function TornEdge({
+  width,
+  down = false,
+  fill = PAPER,
+}: {
+  width: number;
+  down?: boolean;
+  fill?: string;
+}) {
   return (
     <Svg width={width} height={TOOTH} style={down ? styles.edgeUnder : styles.edge}>
-      <Path d={torn(width, down)} fill={PAPER} />
+      <Path d={torn(width, down)} fill={fill} />
     </Svg>
   );
 }

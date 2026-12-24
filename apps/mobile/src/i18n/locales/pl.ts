@@ -422,6 +422,13 @@ const pl = {
   },
   receipts: {
     title: 'Paragony',
+    count: {
+      one: '%{count} paragon',
+      few: '%{count} paragony',
+      many: '%{count} paragonów',
+      other: '%{count} paragonów',
+    },
+    noDate: 'Bez daty',
     cardHint: 'Dotknij paragonu, aby poprawić cenę lub zmienić dopasowanie pozycji.',
     seeAll: 'Zobacz wszystkie',
     edited: 'Edytowany',

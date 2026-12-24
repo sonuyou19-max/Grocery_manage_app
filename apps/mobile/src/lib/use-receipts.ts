@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { listReceipts, type ReceiptSummary } from '@/lib/receipt-archive';
 import { useHousehold } from '@/store/household';
 
+const NONE: ReceiptSummary[] = [];
+
 /**
  * This household's scanned receipts.
  *
@@ -27,32 +29,28 @@ export function useReceipts(limit = 50): {
   reload: () => void;
 } {
   const { activeId } = useHousehold();
-  const [receipts, setReceipts] = useState<ReceiptSummary[]>([]);
-  // True until the first answer, so an empty household and one that has not
-  // replied yet do not both render as "no receipts". They are different
-  // sentences and only one of them is worth showing.
-  const [loading, setLoading] = useState(true);
+  /*
+   * Kept with the household it belongs to. Loading is "nothing has come back for
+   * THIS household yet", so an empty household and one that has not replied are
+   * never the same sentence, and re-reading on focus leaves the list standing
+   * instead of blinking it away behind a spinner.
+   */
+  const [read, setRead] = useState<{ for: string; rows: ReceiptSummary[] } | null>(null);
   const [nonce, setNonce] = useState(0);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
   useEffect(() => {
-    if (!activeId) {
-      setReceipts([]);
-      setLoading(false);
-      return;
-    }
+    if (!activeId) return;
     let alive = true;
-    setLoading(true);
     void listReceipts(activeId, limit).then((rows) => {
-      if (!alive) return;
-      setReceipts(rows);
-      setLoading(false);
+      if (alive) setRead({ for: activeId, rows });
     });
     return () => {
       alive = false;
     };
   }, [activeId, limit, nonce]);
 
-  return { receipts, loading, reload };
+  const mine = read != null && read.for === activeId ? read.rows : null;
+  return { receipts: mine ?? NONE, loading: activeId != null && mine == null, reload };
 }

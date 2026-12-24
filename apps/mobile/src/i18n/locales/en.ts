@@ -401,6 +401,8 @@ const en = {
   },
   receipts: {
     title: 'Receipts',
+    count: { one: '%{count} receipt', other: '%{count} receipts' },
+    noDate: 'No date',
     cardHint: 'Tap one to fix a price or change what a line was matched to.',
     seeAll: 'See all',
     edited: 'Edited',

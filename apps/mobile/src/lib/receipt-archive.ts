@@ -245,7 +245,7 @@ export async function listReceipts(
   const { data, error } = await supabase
     .from('receipts')
     .select(
-      'id, store, store_id, purchased_at, scanned_at, edited_at, total_cents, currency, reconciled, scan',
+      'id, store, store_id, purchased_at, scanned_at, edited_at, total_cents, currency, reconciled, scan_version:scan->version',
     )
     .eq('household_id', householdId)
     .order('purchased_at', { ascending: false, nullsFirst: false })
@@ -263,10 +263,9 @@ export async function listReceipts(
     totalCents: num(r.total_cents),
     currency: str(r.currency) ?? 'EUR',
     reconciled: bool(r.reconciled),
-    // Asked of the column here rather than by unpacking every blob in the
-    // list: this runs for fifty receipts to draw one screen, and the full
-    // validation happens when one is actually opened.
-    reopenable: r.scan != null,
+    // Only the version comes down, not the scan: ten kilobytes each, for a list
+    // that draws none of it. The full validation happens when one is opened.
+    reopenable: r.scan_version === SCAN_VERSION,
   }));
 }
 

@@ -1,14 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { goBack } from '@/lib/navigate';
-import { useCallback } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import {
+  ActivityIndicator,
+  SectionList,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
 import { MeshBackground } from '@/components/mesh-background';
 import { Pressable } from '@/components/pressable';
-import { ReceiptRow } from '@/components/receipt-row';
+import { ReceiptSlip, SLIP_PICTURES } from '@/components/receipt-slip';
 import { Safe } from '@/components/safe';
+import { SampleReceipt } from '@/components/sample-receipt';
+import { byMonth } from '@/lib/receipt-months';
+import { useReceiptPictures } from '@/lib/use-receipt-pictures';
 import { useReceipts } from '@/lib/use-receipts';
 import { useLocale } from '@/store/locale';
 import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
@@ -34,20 +44,34 @@ import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
  */
 export default function ReceiptsScreen() {
   const { colors } = useTheme();
-  const { t } = useLocale();
+  const { t, language, currency, moneyIn } = useLocale();
   const scrollIndicator = useScrollIndicator();
+  const { width } = useWindowDimensions();
   /*
    * Open to everyone. The archive is a household's own record of what it
    * imported; the paid step is making a new one. See the scan button in
    * list/[id].
    */
-  const { receipts, loading, reload } = useReceipts();
+  const { receipts, loading, reload } = useReceipts(LIMIT);
+  const picturesOf = useReceiptPictures(SLIP_PICTURES);
 
   useFocusEffect(
     useCallback(() => {
       reload();
     }, [reload]),
   );
+
+  const sections = useMemo(
+    () =>
+      byMonth(receipts, currency, receipts.length >= LIMIT).map((month) => ({
+        month,
+        key: month.key,
+        // Two to a row, so the list can still draw only the rows on screen.
+        data: pairs(month.receipts),
+      })),
+    [receipts, currency],
+  );
+  const slipW = Math.floor((width - spacing.lg * 2 - spacing.md) / 2);
 
   return (
     <View style={styles.root}>
@@ -74,21 +98,48 @@ export default function ReceiptsScreen() {
         {loading ? (
           <ActivityIndicator style={styles.spinner} color={colors.accent} />
         ) : (
-          <FlatList
+          <SectionList
             {...scrollIndicator}
-            data={receipts}
-            keyExtractor={(r) => r.id}
+            sections={sections}
+            keyExtractor={(row) => row[0].id}
             contentContainerStyle={styles.list}
-            ItemSeparatorComponent={() => (
-              <View style={[styles.rule, { backgroundColor: colors.line }]} />
+            stickySectionHeadersEnabled={false}
+            renderSectionHeader={({ section: { month } }) => (
+              <View style={styles.month}>
+                <View style={styles.monthName}>
+                  <Text style={[type.h1, { color: colors.ink }]} accessibilityRole="header">
+                    {month.at == null ? t('receipts.noDate') : monthName(month.at, language)}
+                  </Text>
+                  <Text style={[type.sub, { color: colors.muted }]}>
+                    {t('receipts.count', { count: month.receipts.length })}
+                  </Text>
+                </View>
+                {/* One figure per money. A Swiss receipt is never added to a
+                    German one, and says so by standing under it. */}
+                <View style={styles.totals}>
+                  {month.totals.map((x, i) => (
+                    <Text
+                      key={x.currency}
+                      style={[i === 0 ? type.h2 : type.sub, styles.sum, { color: i === 0 ? colors.ink : colors.muted }]}
+                    >
+                      {moneyIn(x.cents, x.currency)}
+                    </Text>
+                  ))}
+                </View>
+              </View>
             )}
-            renderItem={({ item }) => <ReceiptRow receipt={item} />}
+            renderItem={({ item: row }) => (
+              <View style={styles.pair}>
+                {row.map((r) => (
+                  <ReceiptSlip key={r.id} receipt={r} width={slipW} pictures={picturesOf(r.id)} />
+                ))}
+              </View>
+            )}
             ListEmptyComponent={
-              <EmptyState
-                icon="receipt-outline"
-                title={t('receipts.emptyTitle')}
-                body={t('receipts.emptyBody')}
-              />
+              <View style={styles.none}>
+                <SampleReceipt width={Math.min(width - spacing.xl * 2, 290)} height={290} />
+                <EmptyState title={t('receipts.emptyTitle')} body={t('receipts.emptyBody')} />
+              </View>
             }
           />
         )}
@@ -96,6 +147,23 @@ export default function ReceiptsScreen() {
     </View>
   );
 }
+
+/** As many as anybody scrolls to. Past it the oldest month has no total. */
+const LIMIT = 200;
+
+const pairs = <T,>(all: readonly T[]): T[][] =>
+  Array.from({ length: Math.ceil(all.length / 2) }, (_, i) => all.slice(i * 2, i * 2 + 2));
+
+/** "December", and "December 2025" once that is not this year. With a capital in
+ *  the languages that write it small: here it is a heading. */
+const monthName = (at: number, language: string): string => {
+  const day = new Date(at);
+  const name = day.toLocaleDateString(
+    language,
+    day.getFullYear() === new Date().getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' },
+  );
+  return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
+};
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -105,9 +173,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
   },
   spinner: { marginTop: spacing.xl },
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  rule: { height: StyleSheet.hairlineWidth },
+  month: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  monthName: { flexShrink: 1 },
+  totals: { alignItems: 'flex-end' },
+  sum: { fontVariant: ['tabular-nums'] },
+  pair: { flexDirection: 'row', gap: spacing.md, paddingBottom: spacing.lg },
+  none: { alignItems: 'center', paddingTop: spacing.xl, gap: spacing.lg },
 });

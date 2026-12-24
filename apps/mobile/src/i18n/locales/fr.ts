@@ -390,6 +390,8 @@ const fr = {
   },
   receipts: {
     title: 'Tickets de caisse',
+    count: { one: '%{count} ticket', other: '%{count} tickets' },
+    noDate: 'Sans date',
     cardHint: 'Touchez-en un pour corriger un prix ou changer la correspondance d’une ligne.',
     seeAll: 'Voir tout',
     edited: 'Modifié',

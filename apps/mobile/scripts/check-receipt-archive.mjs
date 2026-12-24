@@ -296,5 +296,44 @@ assert('...and a correction has its own timestamp',
   /add column if not exists edited_at timestamptz/.test(migration));
 assert('scanned_at is left alone', !/alter column scanned_at|drop column scanned_at/.test(migration));
 
+/* ------------------------------------------------ the archive, by the month */
+
+{
+  const code = ts.transpileModule(strip(readFileSync(join(SRC, 'lib', 'receipt-months.ts'), 'utf8')), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
+  const { byMonth } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  const on = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
+  const slip = (id, purchasedAt, totalCents, currency = 'EUR') => ({ id, purchasedAt, totalCents, currency });
+  const shape = (months) => months.map((m) => [m.key, m.receipts.map((r) => r.id).join(''), m.totals.map((x) => `${x.currency}${x.cents}`).join('+')]);
+
+  check('receipts are gathered by the month they were shopped in',
+    shape(byMonth([slip('a', on(2026, 12, 31), 100), slip('b', on(2026, 12, 1), 250), slip('c', on(2026, 11, 30), 40)], 'EUR')),
+    [['2026-12', 'ab', 'EUR350'], ['2026-11', 'c', 'EUR40']]);
+  check('two years apart is not the same December',
+    shape(byMonth([slip('a', on(2026, 12, 3), 1), slip('b', on(2025, 12, 3), 2)], 'EUR')),
+    [['2026-12', 'a', 'EUR1'], ['2025-12', 'b', 'EUR2']]);
+  check('two moneys are never added up, and the household\'s own comes first',
+    shape(byMonth([slip('a', on(2026, 12, 3), 9000, 'CHF'), slip('b', on(2026, 12, 2), 100), slip('c', on(2026, 12, 1), 50)], 'EUR')),
+    [['2026-12', 'abc', 'EUR150+CHF9000']]);
+  check('a receipt with no total is counted and adds nothing',
+    shape(byMonth([slip('a', on(2026, 12, 3), null), slip('b', on(2026, 12, 2), 100)], 'EUR')),
+    [['2026-12', 'ab', 'EUR100']]);
+  check('paper with no date has a place of its own, last',
+    shape(byMonth([slip('a', on(2026, 12, 3), 1), slip('b', null, 7)], 'EUR')),
+    [['2026-12', 'a', 'EUR1'], ['undated', 'b', 'EUR7']]);
+  check('a list cut off at its limit gives the oldest month no total',
+    shape(byMonth([slip('a', on(2026, 12, 3), 1), slip('b', on(2026, 11, 2), 2)], 'EUR', true)),
+    [['2026-12', 'a', 'EUR1'], ['2026-11', 'b', '']]);
+  check('no receipts, no months', byMonth([], 'EUR', false), []);
+}
+
+// Ten kilobytes a receipt, for a list that draws none of it.
+const listing = /export async function listReceipts[\s\S]*?\n}/.exec(archive)?.[0] ?? '';
+assert('the list asks which version a scan is, and does not download it',
+  /scan_version:scan->version'/.test(listing) && /reopenable: r\.scan_version === SCAN_VERSION,/.test(listing));
+const reading = readFileSync(join(SRC, 'lib', 'use-receipts.ts'), 'utf8');
+assert('re-reading on focus leaves the list standing', !/setLoading/.test(reading));
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

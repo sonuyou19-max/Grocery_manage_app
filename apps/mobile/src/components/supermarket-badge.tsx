@@ -1,19 +1,15 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { customInitials, getSupermarket } from '@/lib/supermarkets';
-import { useTheme } from '@/theme';
+import { customInitials, getSupermarket, shopColors } from '@/lib/supermarkets';
 
 /**
- * Brand-colored monogram badge for a store. Known chains use their brand color;
- * custom store names fall back to a neutral badge with derived initials.
+ * A store as its initials on its colour. Known chains use their brand colour, and
+ * any other shop keeps a colour of its own (see shopColors).
  */
 export function SupermarketBadge({ store, size = 22 }: { store: string; size?: number }) {
-  const { colors } = useTheme();
   const known = getSupermarket(store);
-
-  const bg = known?.color ?? colors.line;
+  const { bg, fg } = shopColors(store);
   const initials = known?.initials ?? customInitials(store);
-  const fg = known ? (known.darkText ? '#1B2417' : '#FFFFFF') : colors.muted;
 
   return (
     <View

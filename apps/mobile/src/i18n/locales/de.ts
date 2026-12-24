@@ -390,6 +390,8 @@ const de = {
   },
   receipts: {
     title: 'Kassenbons',
+    count: { one: '%{count} Bon', other: '%{count} Bons' },
+    noDate: 'Ohne Datum',
     cardHint: 'Tippe auf einen, um einen Preis zu korrigieren oder eine Zuordnung zu ändern.',
     seeAll: 'Alle ansehen',
     edited: 'Bearbeitet',

@@ -389,6 +389,8 @@ const es = {
   },
   receipts: {
     title: 'Tickets',
+    count: { one: '%{count} ticket', other: '%{count} tickets' },
+    noDate: 'Sin fecha',
     cardHint: 'Toca uno para corregir un precio o cambiar con qué se emparejó una línea.',
     seeAll: 'Ver todos',
     edited: 'Editado',

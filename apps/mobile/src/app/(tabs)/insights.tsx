@@ -1,7 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { LayoutAnimation, StyleSheet, Text, View } from "react-native";
+import {
+  LayoutAnimation,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import type { ItemCategory } from "@korb/shared";
 
@@ -62,7 +68,8 @@ import { settleLayout } from "@/lib/settle-layout";
 import { supermarketLabel } from "@/lib/supermarkets";
 import { useLastPresent } from "@/lib/motion";
 import { usePlusGate } from "@/lib/plus-gate";
-import { ReceiptRow } from "@/components/receipt-row";
+import { ReceiptSlip, SLIP_PICTURES } from "@/components/receipt-slip";
+import { useReceiptPictures } from "@/lib/use-receipt-pictures";
 import { useReceipts } from "@/lib/use-receipts";
 import { useAuth } from "@/store/auth";
 import { useEntitlement } from "@/store/entitlement";
@@ -178,6 +185,7 @@ function SignedInInsights() {
    * making a new one — see listDetail's scan button.
    */
   const { receipts: recentReceipts, reload: reloadReceipts } = useReceipts(5);
+  const picturesOf = useReceiptPictures(SLIP_PICTURES);
   /*
    * Re-read when this tab comes back, because the change worth catching is the
    * one made two screens away: correct a receipt, come back, and a list held
@@ -745,9 +753,22 @@ function SignedInInsights() {
                 <Text style={[type.sub, { color: colors.muted }]}>
                   {t("receipts.cardHint")}
                 </Text>
-                {recentReceipts.map((r) => (
-                  <ReceiptRow key={r.id} receipt={r} />
-                ))}
+                {/* Paper needs something to lie on: the card is white too. */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={[styles.slips, { backgroundColor: colors.accentSoft }]}
+                  contentContainerStyle={styles.slipRow}
+                >
+                  {recentReceipts.map((r) => (
+                    <ReceiptSlip
+                      key={r.id}
+                      receipt={r}
+                      width={156}
+                      pictures={picturesOf(r.id)}
+                    />
+                  ))}
+                </ScrollView>
               </Card>
             )}
 
@@ -1534,6 +1555,8 @@ function EcoTrend({ weeks }: { weeks: EcoWeek[] }) {
 }
 
 const styles = StyleSheet.create({
+  slips: { marginHorizontal: -spacing.lg, flexGrow: 0 },
+  slipRow: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   // The seasonal grid. flex-start so a two-line name in one cell does not drag
   // the other cell's dot and emoji down to meet it.
   seasonRow: {

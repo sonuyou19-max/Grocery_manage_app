@@ -59,6 +59,27 @@ export function getSupermarket(id: string | null | undefined): Supermarket | und
   return BY_ID.get(id);
 }
 
+/**
+ * The colours for shops the catalogue does not know: the corner shop, the farm
+ * stall, the baker. Each reads under white, none of them is a warning red, and a
+ * shop keeps its own because it is worked out from its name.
+ */
+const SHOP_COLORS = [
+  '#0F6E6E', '#6D3B7C', '#2C5E8F', '#5E6B1F', '#7A4B22', '#45556B', '#2F6B4A', '#8A3D6B',
+] as const;
+
+/** What to paint for a shop, known or not, and the ink that reads on it. */
+export function shopColors(store: string | null | undefined): { bg: string; fg: string } {
+  const known = getSupermarket(store) ?? getSupermarket(storeIdFor(store));
+  if (known) return { bg: known.color, fg: known.darkText ? '#1B2417' : '#FFFFFF' };
+  const name = (store ?? '').trim().toLowerCase();
+  // No shop at all is not a shop with a colour of its own.
+  if (!name) return { bg: '#5B6353', fg: '#FFFFFF' };
+  let hash = 0;
+  for (const c of name) hash = (hash * 31 + (c.codePointAt(0) ?? 0)) >>> 0;
+  return { bg: SHOP_COLORS[hash % SHOP_COLORS.length], fg: '#FFFFFF' };
+}
+
 /** Display label for any store value (known id or custom name). */
 export function supermarketLabel(store: string | null | undefined): string | null {
   if (!store) return null;

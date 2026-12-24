@@ -389,6 +389,8 @@ const it = {
   },
   receipts: {
     title: 'Scontrini',
+    count: { one: '%{count} scontrino', other: '%{count} scontrini' },
+    noDate: 'Senza data',
     cardHint: 'Toccane uno per correggere un prezzo o cambiare l’abbinamento di una riga.',
     seeAll: 'Vedi tutti',
     edited: 'Modificato',
