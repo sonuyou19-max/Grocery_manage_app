@@ -1,0 +1,17 @@
+name: Publish preview update
+
+# Puts the app on Expo's servers, so Expo Go opens it anywhere: no laptop, no
+# shared Wi-Fi. Started by hand only; pushing a commit publishes nothing.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  publish_preview_update:
+    name: Publish to the preview branch
+    type: update
+    environment: preview
+    params:
+      branch: preview
+      platform: ios
+      # Expo has no Sentry login, and the upload is not needed to test.
+      upload_sentry_sourcemaps: false
