@@ -74,7 +74,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
   const { colors, scheme } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
-  const { t, currency, money, region } = useLocale();
+  const { t, currency, money, region, unitName } = useLocale();
   const { updateItem, renameItem, deleteItem } = useGroceries();
   const liveItem = useItem(listId, itemId ?? undefined);
   const storePrefs = useStorePrefs();
@@ -348,7 +348,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                         onPress={() => patch({ unit: u })}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
-                        accessibilityLabel={u}
+                        accessibilityLabel={unitName(u)}
                         style={[
                           styles.segmentCell,
                           i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.line },
@@ -362,7 +362,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                             { color: active ? colors.accent : colors.muted },
                           ]}
                         >
-                          {u}
+                          {unitName(u)}
                         </Text>
                       </Pressable>
                     );

@@ -10,6 +10,7 @@ const pl = {
   },
   tabs: { lists: 'Listy', pantry: 'Spiżarnia', insights: 'Analizy', settings: 'Ustawienia' },
   common: {
+    pcs: 'szt.',
     listJoin: ', ',
     cancel: 'Anuluj',
     undo: 'Cofnij',
@@ -598,9 +599,11 @@ const pl = {
   },
   recipe: {
     title: 'Zaimportuj przepis',
-    subtitle: 'Wklej link albo tekst przepisu.',
     placeholder: 'Wklej link lub tekst przepisu',
-    pasteClip: 'Wklej link ze schowka',
+    pasteClip: 'Wklej skopiowane',
+    listName: 'Nazwa listy',
+    fewer: 'Mniej porcji',
+    more: 'Więcej porcji',
     go: 'Znajdź składniki',
     fetching: 'Czytam stronę…',
     reading: 'Wyciągam składniki…',

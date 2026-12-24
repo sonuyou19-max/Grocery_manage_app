@@ -5,6 +5,7 @@ const it = {
   },
   tabs: { lists: 'Liste', pantry: 'Dispensa', insights: 'Analisi', settings: 'Impostazioni' },
   common: {
+    pcs: 'pz',
     listJoin: ', ',
     cancel: 'Annulla',
     undo: 'Annulla',
@@ -536,9 +537,11 @@ const it = {
   },
   recipe: {
     title: 'Importa una ricetta',
-    subtitle: 'Incolla un link, o il testo della ricetta.',
     placeholder: 'Incolla un link o il testo della ricetta',
-    pasteClip: 'Incolla il link dagli appunti',
+    pasteClip: 'Incolla ciò che hai copiato',
+    listName: 'Nome della lista',
+    fewer: 'Meno porzioni',
+    more: 'Più porzioni',
     go: 'Trova gli ingredienti',
     fetching: 'Sto leggendo la pagina…',
     reading: 'Sto estraendo gli ingredienti…',

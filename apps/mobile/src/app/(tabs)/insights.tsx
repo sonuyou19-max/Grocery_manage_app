@@ -1099,7 +1099,7 @@ function StapleRow({ staple }: { staple: StapleDatum }) {
 
 function MoveRow({ move, onPress }: { move: PriceMove; onPress?: () => void }) {
   const { colors } = useTheme();
-  const { t, money } = useLocale();
+  const { t, money, unitName } = useLocale();
   const up = move.change > 0;
   /*
     The unit rides on the SECOND figure only: "€5.09 vs €6.05 / kg" says what
@@ -1107,7 +1107,7 @@ function MoveRow({ move, onPress }: { move: PriceMove; onPress?: () => void }) {
     moveUp/moveDown strings unchanged in all seven languages.
   */
   const usual = move.unit
-    ? `${money(move.baselineCents)} / ${move.unit}`
+    ? `${money(move.baselineCents)} / ${unitName(move.unit)}`
     : money(move.baselineCents);
   const row = (
     <>
@@ -1245,9 +1245,9 @@ function ViewAllRow({ label, onPress }: { label: string; onPress: () => void }) 
  * formatter, which is a screen concern.
  */
 function usePerUnitPrice() {
-  const { money } = useLocale();
+  const { money, unitName } = useLocale();
   return (cents: number, unit: string | null) =>
-    unit ? `${money(cents)} / ${unit}` : money(cents);
+    unit ? `${money(cents)} / ${unitName(unit)}` : money(cents);
 }
 
 /**

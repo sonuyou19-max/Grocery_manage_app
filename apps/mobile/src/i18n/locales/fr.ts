@@ -5,6 +5,7 @@ const fr = {
   },
   tabs: { lists: 'Listes', pantry: 'Garde-manger', insights: 'Analyses', settings: 'Réglages' },
   common: {
+    pcs: 'pcs',
     listJoin: ', ',
     cancel: 'Annuler',
     undo: 'Annuler',
@@ -536,9 +537,11 @@ const fr = {
   },
   recipe: {
     title: 'Importer une recette',
-    subtitle: 'Colle un lien, ou le texte de la recette.',
     placeholder: 'Colle un lien ou le texte de la recette',
-    pasteClip: 'Coller le lien du presse-papiers',
+    pasteClip: 'Coller ce que tu as copié',
+    listName: 'Nom de la liste',
+    fewer: 'Moins de portions',
+    more: 'Plus de portions',
     go: 'Trouver les ingrédients',
     fetching: 'Lecture de la page…',
     reading: 'Extraction des ingrédients…',

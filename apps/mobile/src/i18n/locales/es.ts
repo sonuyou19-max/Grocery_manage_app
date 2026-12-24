@@ -5,6 +5,7 @@ const es = {
   },
   tabs: { lists: 'Listas', pantry: 'Despensa', insights: 'Análisis', settings: 'Ajustes' },
   common: {
+    pcs: 'uds.',
     listJoin: ', ',
     cancel: 'Cancelar',
     undo: 'Deshacer',
@@ -536,9 +537,11 @@ const es = {
   },
   recipe: {
     title: 'Importar una receta',
-    subtitle: 'Pega un enlace o el texto de la receta.',
     placeholder: 'Pega un enlace o el texto de la receta',
-    pasteClip: 'Pegar enlace del portapapeles',
+    pasteClip: 'Pegar lo que copiaste',
+    listName: 'Nombre de la lista',
+    fewer: 'Menos raciones',
+    more: 'Más raciones',
     go: 'Buscar los ingredientes',
     fetching: 'Leyendo la página…',
     reading: 'Sacando los ingredientes…',

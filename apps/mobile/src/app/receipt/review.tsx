@@ -187,7 +187,7 @@ const DOUBT_KEY: Record<Doubt, string> = {
 const RECEIPT_KEY = ' receipt';
 
 export default function ReceiptReviewScreen() {
-  const { t, moneyIn, currency: own, region, language } = useLocale();
+  const { t, moneyIn, currency: own, region, language, unitName } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const scrollIndicator = useScrollIndicator();
@@ -828,7 +828,7 @@ export default function ReceiptReviewScreen() {
     // With the paper's own decimal mark, on screen and in the field. A field
     // that opened on "1.082kg" was read back on a German receipt as 1082 kg.
     const size =
-      d.quantity == null ? '' : `${d.quantity} ${d.unit ?? ''}`.trim().replace('.', decimal);
+      d.quantity == null ? '' : `${String(d.quantity).replace('.', decimal)} ${d.unit ? unitName(d.unit) : ''}`.trim();
     const paidMore = p.savedCents != null && d.priceCents === p.priceCents;
     // A row matched to a list item of the same name has nothing to add.
     const landedOn = target && target.name.toLowerCase() !== name.toLowerCase() ? target.name : null;

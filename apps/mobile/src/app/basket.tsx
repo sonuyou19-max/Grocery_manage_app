@@ -71,7 +71,7 @@ const COLUMNS = 2;
 
 export default function BasketScreen() {
   const { colors, scheme } = useTheme();
-  const { t } = useLocale();
+  const { t, amount: amountOf } = useLocale();
   const { lists } = useGroceries();
   const insets = useSafeAreaInsets();
 
@@ -212,7 +212,7 @@ export default function BasketScreen() {
                 ]}
               >
                 {row.cells.map((cell) => {
-                  const amount = amountLabel(cell);
+                  const amount = amountOf(cell.quantity, cell.unit);
                   return (
                     <View key={cell.id} style={styles.cell}>
                       {/* ItemEmoji subscribes to the lexicon itself, so a glyph
@@ -249,18 +249,6 @@ export default function BasketScreen() {
       </Safe>
     </View>
   );
-}
-
-/**
- * "500 g", "2 pcs", or nothing at all.
- *
- * Both fields are optional and independent: an item can carry a unit with no
- * number (never useful on its own, so it is dropped) or a number with no unit,
- * which is a bare count and reads correctly as one.
- */
-function amountLabel(item: { quantity: number | null; unit: string | null }) {
-  if (item.quantity == null) return null;
-  return item.unit ? `${item.quantity} ${item.unit}` : String(item.quantity);
 }
 
 const styles = StyleSheet.create({

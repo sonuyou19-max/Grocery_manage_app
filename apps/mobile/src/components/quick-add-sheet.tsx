@@ -37,7 +37,7 @@ import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { dedupeByName, findEquivalent } from "@/lib/item-dup";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { useGroceries, useList } from "@/store/groceries";
-import { useT } from "@/store/locale";
+import { useLocale } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
 
 interface QuickAddSheetProps {
@@ -59,7 +59,7 @@ export function QuickAddSheet({
   const { colors, scheme } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
-  const t = useT();
+  const { t, amount } = useLocale();
   const { addOrReviveItem } = useGroceries();
   const list = useList(listId);
   const { height: screenH } = useWindowDimensions();
@@ -286,9 +286,7 @@ export function QuickAddSheet({
                       </Text>
                       <Text style={[type.sub, { color: colors.muted }]}>
                         {categoryLabel(item.category, t)}
-                        {item.quantity != null
-                          ? ` · ${item.quantity}${item.unit ? ` ${item.unit}` : ""}`
-                          : ""}
+                        {item.quantity != null ? ` · ${amount(item.quantity, item.unit)}` : ""}
                       </Text>
                     </View>
                     {dup && (

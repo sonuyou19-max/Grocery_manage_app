@@ -37,7 +37,7 @@ import { cutGroups, sameRow, useEvent, useGrowing } from '@/lib/row';
 import { useAuth } from '@/store/auth';
 import { useGroceries, useList, type Item } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
-import { useT } from '@/store/locale';
+import { useLocale, useT } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
 import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
@@ -312,7 +312,7 @@ const ShopRow = memo(function ShopRow({
   onClaim: (item: Item) => void;
 }) {
   const { colors } = useTheme();
-  const amount = it.quantity != null ? `${it.quantity}${it.unit ? ` ${it.unit}` : ''}` : null;
+  const amount = useLocale().amount(it.quantity, it.unit);
   return (
     <View
       style={divided && [styles.divided, { borderTopColor: colors.line }]}

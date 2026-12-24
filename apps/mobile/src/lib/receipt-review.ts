@@ -335,6 +335,8 @@ export function setAmount(
  * listAmount already turns centilitres into millilitres at the commit boundary.
  */
 const TYPED_UNITS = ['g', 'kg', 'ml', 'l', 'cl', 'pcs'] as const;
+/** How the app writes pieces in its languages (common.pcs), and near enough. */
+const PIECES = new Set(['pc', 'stk', 'stück', 'st', 'stuks', 'pièce', 'pièces', 'ud', 'uds', 'pz', 'pezzi', 'szt', 'sztuk']);
 
 /**
  * What somebody typed into a size chip.
@@ -355,7 +357,7 @@ export function parseAmount(
 
   // Marks are validated by normaliseNumber, so this only has to find where
   // the number ends and the unit begins.
-  const m = clean.match(/^([\d.,\s]+?)\s*([a-z]*)$/);
+  const m = clean.match(/^([\d.,\s]+?)\s*(\p{L}*)\.?$/u);
   if (!m) return null;
 
   /*
@@ -371,7 +373,7 @@ export function parseAmount(
   const quantity = Number(cleaned);
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
 
-  const raw = m[2] ?? '';
+  const raw = PIECES.has(m[2] ?? '') ? 'pcs' : (m[2] ?? '');
   // A bare number keeps whatever unit the row already had; the caller supplies
   // it, so an empty unit here means "unchanged", not "none".
   if (raw === '') return { quantity, unit: null };

@@ -5,6 +5,7 @@ const de = {
   },
   tabs: { lists: 'Listen', pantry: 'Vorrat', insights: 'Einblicke', settings: 'Einstellungen' },
   common: {
+    pcs: 'Stk.',
     listJoin: ', ',
     cancel: 'Abbrechen',
     undo: 'Rückgängig',
@@ -537,9 +538,11 @@ const de = {
   },
   recipe: {
     title: 'Rezept importieren',
-    subtitle: 'Füge einen Link ein – oder den Rezepttext.',
     placeholder: 'Link oder Rezepttext einfügen',
-    pasteClip: 'Link aus der Zwischenablage',
+    pasteClip: 'Kopiertes einfügen',
+    listName: 'Name der Liste',
+    fewer: 'Weniger Portionen',
+    more: 'Mehr Portionen',
     go: 'Zutaten finden',
     fetching: 'Seite wird gelesen…',
     reading: 'Zutaten werden herausgeholt…',

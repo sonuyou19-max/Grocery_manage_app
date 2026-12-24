@@ -5,22 +5,26 @@ import { goBack } from '@/lib/navigate';
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
+import { Basket, EMPTY_GLYPH } from "@/components/basket";
 import { MeshBackground } from "@/components/mesh-background";
+import { RecipeCard } from "@/components/recipe-card";
 import { RecipeReviewSheet } from "@/components/recipe-review-sheet";
 import { useToast } from "@/components/toast";
 import { categorizeSync } from "@/lib/categorize";
 import { haptics } from "@/lib/haptics";
 import { dedupeByName } from "@/lib/item-dup";
+import { BASKETS, basketTint } from "@/lib/list-tint";
 import { importRecipe, type ImportOutcome } from "@/lib/recipe-import";
 import { usePlusRoute } from "@/lib/plus-route";
 import { looksLikeUrl, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
@@ -51,7 +55,8 @@ type Phase = "idle" | "fetching" | "reading";
  * else is a recipe. See `looksLikeUrl`.
  */
 export default function RecipeImportScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
+  const { width } = useWindowDimensions();
   const scrollIndicator = useScrollIndicator();
   const t = useT();
   const { addList, addParsedItem, addOrReviveItem, lists } = useGroceries();
@@ -65,7 +70,7 @@ export default function RecipeImportScreen() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<ImportOutcome["status"] | null>(null);
   const [recipe, setRecipe] = useState<ParsedRecipe | null>(null);
-  const [clip, setClip] = useState<string | null>(null);
+  const [clip, setClip] = useState(false);
   /** Where to go once the review sheet has actually gone. See `onConfirm`. */
   const [leaving, setLeaving] = useState<{
     id: string;
@@ -89,23 +94,43 @@ export default function RecipeImportScreen() {
   }, [redirectIfBlocked]);
 
   /**
-   * The clipboard chip is most of this screen's value.
+   * The paste button is most of this screen's value.
    *
    * People arrive having just copied a link from a browser or a chat. Without
    * this the flow is: open Korb, tap +, tap import, long-press the field, tap
-   * paste. With it, it is one tap. Read once on mount and never again — polling
-   * the clipboard is the kind of thing that makes an OS show a warning toast.
+   * paste. With it, it is one tap.
+   *
+   * Only WHETHER there is something is asked on arrival, never what. Reading it
+   * is the thing iOS stops to ask permission for and Android announces, and both
+   * used to happen to everybody who opened this page, before they had done
+   * anything. Now it is read when the button says it will be.
    */
   useEffect(() => {
     void (async () => {
       try {
-        const text = await Clipboard.getStringAsync();
-        if (text && looksLikeUrl(text)) setClip(text.trim());
+        setClip((await Clipboard.hasStringAsync()) || (Platform.OS === "ios" && (await Clipboard.hasUrlAsync())));
       } catch {
         // No clipboard access is not an error worth telling anyone about.
       }
     })();
   }, []);
+
+  const paste = async () => {
+    haptics.tick();
+    let text = "";
+    try {
+      text = (await Clipboard.getStringAsync()).trim();
+      if (!text && Platform.OS === "ios") text = (await Clipboard.getUrlAsync()) ?? "";
+    } catch {
+      // Refused. The field is right there to paste into by hand.
+    }
+    setClip(false);
+    if (!text) return;
+    setInput(text);
+    // A link needs nothing more said about it. A page of text might not be the
+    // recipe, so it is shown first.
+    if (looksLikeUrl(text)) void run(text);
+  };
 
   const run = async (raw: string) => {
     const value = raw.trim();
@@ -214,6 +239,8 @@ export default function RecipeImportScreen() {
   };
 
   const busy = phase !== "idle";
+  // The basket of the list it goes into, or a green one for a list to come.
+  const tint = target ? basketTint(target.id, scheme) : BASKETS[scheme][0];
 
   return (
     <View style={styles.root}>
@@ -228,8 +255,10 @@ export default function RecipeImportScreen() {
               onPress={() => goBack()}
               hitSlop={12}
               disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.back")}
             >
-              <Ionicons name="close" size={26} color={colors.ink} />
+              <Ionicons name="chevron-back" size={26} color={colors.ink} />
             </Pressable>
           </View>
 
@@ -239,68 +268,18 @@ export default function RecipeImportScreen() {
             contentContainerStyle={styles.body}
             keyboardShouldPersistTaps="handled"
           >
-            <Text style={[type.h1, { color: colors.ink }]}>
+            <Text style={[type.h1, { color: colors.ink }]} accessibilityRole="header">
               {t("recipe.title")}
             </Text>
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("recipe.subtitle")}
-            </Text>
 
-            {clip && !busy && (
-              <Pressable
-                onPress={() => {
-                  setInput(clip);
-                  void run(clip);
-                }}
-                style={[
-                  styles.clip,
-                  {
-                    borderColor: colors.accent,
-                    backgroundColor: colors.accentSoft,
-                  },
-                ]}
-              >
-                <Ionicons
-                  name="clipboard-outline"
-                  size={18}
-                  color={colors.accent}
-                />
-                <View style={styles.grow}>
-                  <Text style={[type.sub, { color: colors.accent }]}>
-                    {t("recipe.pasteClip")}
-                  </Text>
-                  <Text
-                    style={[type.sub, { color: colors.muted }]}
-                    numberOfLines={1}
-                  >
-                    {clip.replace(/^https?:\/\//, "")}
-                  </Text>
-                </View>
-              </Pressable>
-            )}
-
-            <TextInput
-              value={input}
-              onChangeText={setInput}
-              editable={!busy}
-              multiline
-              // Bounded, so a long paste scrolls INSIDE the box instead of
-              // growing it. Without this the input became thousands of pixels
-              // tall and pushed the action button somewhere you had to hunt for.
-              scrollEnabled
-              placeholder={t("recipe.placeholder")}
-              placeholderTextColor={colors.muted}
-              style={[
-                styles.input,
-                {
-                  color: colors.ink,
-                  borderColor: colors.line,
-                  backgroundColor: colors.surface,
-                },
-              ]}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
+            <RecipeCard value={input} onChange={setInput} placeholder={t("recipe.placeholder")} reading={busy}>
+              {clip && !input && !busy && (
+                <Pressable onPress={() => void paste()} accessibilityRole="button" style={[styles.paste, { backgroundColor: colors.yolk }]}>
+                  <Ionicons name="clipboard-outline" size={18} color={colors.yolkInk} />
+                  <Text style={[type.body, { color: colors.yolkInk }]}>{t("recipe.pasteClip")}</Text>
+                </Pressable>
+              )}
+            </RecipeCard>
 
             {error && (
               /* Every failure names the manual path and keeps what was pasted.
@@ -325,6 +304,14 @@ export default function RecipeImportScreen() {
                 </Text>
               </View>
             )}
+
+            {/* What the ingredients will land in, and on its front the copyright
+                position, where a user can see it. */}
+            <View style={styles.basket}>
+              <Basket items={[]} tint={tint} width={Math.min(width * 0.8, 340)} size={EMPTY_GLYPH}>
+                <Text style={styles.front}>{t("recipe.ingredientsOnly")}</Text>
+              </Basket>
+            </View>
           </ScrollView>
 
           {/* Outside the ScrollView on purpose.
@@ -361,18 +348,14 @@ export default function RecipeImportScreen() {
                 </Text>
               )}
             </Pressable>
-
-            {/* The copyright position, where a user can see it. */}
-            <Text style={[type.sub, styles.centred, { color: colors.muted }]}>
-              {t("recipe.ingredientsOnly")}
-            </Text>
           </View>
         </KeyboardAvoidingView>
       </Safe>
 
       <RecipeReviewSheet
         recipe={recipe}
-        mode={target ? "append" : "create"}
+        into={target?.name ?? null}
+        tint={tint}
         onClose={() => setRecipe(null)}
         onConfirm={onConfirm}
         onDismissed={onReviewDismissed}
@@ -387,10 +370,10 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    alignItems: "flex-end",
+    alignItems: "flex-start",
   },
   fill: { flex: 1 },
-  body: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.md },
+  body: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.md, paddingBottom: spacing.md },
   footer: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
@@ -398,37 +381,25 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   grow: { flex: 1, minWidth: 0 },
-  centred: { textAlign: "center" },
-  clip: {
+  paste: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.md,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.md,
+    alignSelf: "flex-start",
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
   },
-  input: {
-    minHeight: 130,
-    /**
-     * The cap that stops a paste from eating the screen.
-     *
-     * A multiline TextInput sizes to its content, so a recipe pasted as text
-     * made the box thousands of pixels tall — the page then scrolled for a
-     * long time before reaching the button, and the keyboard hid the rest.
-     * Bounded, the box scrolls its own text and the layout stops depending on
-     * how much somebody pasted.
-     *
-     * 200 rather than a fraction of the screen: it has to leave room for the
-     * header, the title and the pinned action ON TOP OF the keyboard, and on a
-     * short phone a percentage that looks generous with the keyboard down is
-     * too tall the moment it opens.
-     */
-    maxHeight: 200,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    fontSize: 16,
-    textAlignVertical: "top",
+  // Down by the button, which is what fills it.
+  basket: { alignItems: "center", marginTop: "auto", paddingTop: spacing.xs },
+  front: {
+    color: "#FFFFFF",
+    textAlign: "center",
+    fontSize: 14,
+    lineHeight: 19,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.lg,
   },
   error: {
     flexDirection: "row",

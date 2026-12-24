@@ -304,6 +304,12 @@ eq('a space is fine', parseAmount('1 L', ','), { quantity: 1, unit: 'l' });
 eq('so is upper case', parseAmount('500ML', ','), { quantity: 500, unit: 'ml' });
 eq('centilitres are accepted', parseAmount('33cl', ','), { quantity: 33, unit: 'cl' });
 eq('pieces', parseAmount('6 pcs', ','), { quantity: 6, unit: 'pcs' });
+/* The chip opens on the app's own word for pieces, so closing it again has to
+   read that word back, in every language. */
+for (const lang of ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl']) {
+  const word = readFileSync(join(SRC, 'i18n', 'locales', `${lang}.ts`), 'utf8').match(/^    pcs: '(.*)',$/m)?.[1];
+  eq(`pieces in ${lang}: ${word}`, parseAmount(`2 ${word}`, ','), { quantity: 2, unit: 'pcs' });
+}
 // Half of Europe writes 1,5.
 /*
  * THE SEPARATOR, WHICH BELONGS TO THE RECEIPT AND NOT THE READER.
@@ -1013,7 +1019,7 @@ assert(
  * because the name is what becomes the pantry item.
  */
 assert(
-  /\$\{d\.quantity\} \$\{d\.unit \?\? ''\}/.test(sheet),
+  /const size =\n\s+d\.quantity == null \? '' : `\$\{String\(d\.quantity\)/.test(sheet),
   'the size is shown beside the name, never inside it',
   'a size folded into the name makes "milk 1L" a different item from "milk" forever',
 );
@@ -1098,7 +1104,7 @@ for (const [q, unit, mark] of [[1.082, 'kg', ','], [1.082, 'kg', '.'], [0.75, 'l
   eq(`"${shown}" is read back as it was shown`, parseAmount(shown, mark)?.quantity, q);
 }
 assert(
-  /\.trim\(\)\.replace\('\.', decimal\)/.test(sheet) && /text: size,/.test(sheet),
+  /String\(d\.quantity\)\.replace\('\.', decimal\)/.test(sheet) && /text: size,/.test(sheet),
   '...and the field opens on the size as the paper writes it',
 );
 

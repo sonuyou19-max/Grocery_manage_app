@@ -14,6 +14,7 @@ const en = {
     settings: 'Settings',
   },
   common: {
+    pcs: 'pcs',
     listJoin: ', ',
     cancel: 'Cancel',
     undo: 'Undo',
@@ -548,9 +549,11 @@ const en = {
   },
   recipe: {
     title: 'Import a recipe',
-    subtitle: 'Paste a link, or the recipe text itself.',
     placeholder: 'Paste a link, or the recipe text',
-    pasteClip: 'Paste link from clipboard',
+    pasteClip: 'Paste what you copied',
+    listName: 'Name of the list',
+    fewer: 'Fewer servings',
+    more: 'More servings',
     go: 'Find the ingredients',
     fetching: 'Reading the page…',
     reading: 'Pulling out the ingredients…',

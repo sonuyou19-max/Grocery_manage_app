@@ -1,14 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Basket, type BasketItem } from '@/components/basket';
 import { GlassView } from '@/components/glass';
 import { ItemEmoji } from '@/components/item-emoji';
 import { Pressable } from '@/components/pressable';
@@ -24,10 +25,12 @@ import {
   type ReviewRow,
 } from '@/lib/recipe';
 import { categorizeSync } from '@/lib/categorize';
-import { useT } from '@/store/locale';
+import { useLocale } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
-import { DURATION } from '@/lib/motion';
-import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
+import type { BasketTint } from '@/lib/list-tint';
+import { DURATION, EASE } from '@/lib/motion';
+import { FAINT, PAPER, PRINT } from '@/lib/receipt-paper';
+import { DISPLAY_FONT, radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
 /**
  * What Korb found, before anything is written.
@@ -62,14 +65,17 @@ import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
  */
 export function RecipeReviewSheet({
   recipe,
-  mode,
+  into,
+  tint,
   onClose,
   onConfirm,
   onDismissed,
 }: {
   recipe: ParsedRecipe | null;
-  /** `create` names a new list; `append` adds to the one already open. */
-  mode: 'create' | 'append';
+  /** The list it is added to. Null makes a new one, which is named here. */
+  into: string | null;
+  /** The colour of the basket they fall into: that list's own. */
+  tint: BasketTint;
   onClose: () => void;
   onConfirm: (name: string, rows: ReviewRow[]) => void;
   /**
@@ -82,7 +88,9 @@ export function RecipeReviewSheet({
 }) {
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
-  const t = useT();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { t, amount } = useLocale();
   const { stats } = usePantryIntel();
 
   const [name, setName] = useState('');
@@ -111,14 +119,14 @@ export function RecipeReviewSheet({
   useEffect(() => {
     if (open) {
       setMounted(true);
-      progress.value = withTiming(1, { duration: OPEN_MS, easing: Easing.out(Easing.cubic) });
+      progress.value = withTiming(1, { duration: OPEN_MS, easing: EASE.enter });
       // Armed on every open, not once: `whenClosed` only remembers the LATEST
       // action, and each open needs its own turn to report back when it ends.
       whenReallyClosed(() => onDismissedRef.current?.());
     } else {
       progress.value = withTiming(
         0,
-        { duration: CLOSE_MS, easing: Easing.in(Easing.cubic) },
+        { duration: CLOSE_MS, easing: EASE.exit },
         (done) => {
           if (done) runOnJS(setMounted)(false);
         },
@@ -154,6 +162,14 @@ export function RecipeReviewSheet({
 
   const adding = useMemo(() => checkedCount(rows), [rows]);
   const known = useMemo(() => inPantryCount(rows), [rows]);
+  /* What will be bought is in the basket and nothing else is, so taking a row
+     off takes its picture out, and putting it back drops it in again. */
+  const chosen = useMemo<BasketItem[]>(
+    () => rows.filter((r) => r.checked).map((r) => ({ key: r.key, name: r.name, category: categorizeSync(r.name) })),
+    [rows],
+  );
+  const basketW = Math.min(width - spacing.lg * 2, 380);
+  const glyph = height < 700 ? 34 : 42;
 
   /**
    * How far up the stepper goes.
@@ -221,28 +237,56 @@ export function RecipeReviewSheet({
       />
       <View pointerEvents="box-none" style={styles.backdrop}>
         <Animated.View style={sheetStyle}>
-          <GlassView over="content" radius={radii.lg} style={styles.card}>
-            <View style={styles.grabber} />
-
-            {mode === 'create' ? (
-              /* Editable, because scrapers return "Best Ever Curry Recipe |
-                 Foodie Blog" and nobody should be stuck with that as a list
-                 name. cleanRecipeName has already had a go at it. */
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                style={[type.h2, styles.name, { color: colors.ink, borderColor: colors.line }]}
-                placeholder={t('recipe.untitled')}
-                placeholderTextColor={colors.muted}
-              />
-            ) : (
-              <Text style={[type.h2, { color: colors.ink }]}>{t('recipe.addToList')}</Text>
-            )}
+          <GlassView
+            over="content"
+            radius={radii.lg}
+            style={[styles.card, { maxHeight: height - insets.top - spacing.lg, paddingBottom: insets.bottom + spacing.lg }]}
+          >
+            <Basket items={chosen} tint={tint} width={basketW} size={glyph} style={styles.basket}>
+              <View style={styles.front}>
+                {into == null ? (
+                  /* Editable, because scrapers return "Best Ever Curry Recipe |
+                     Foodie Blog" and nobody should be stuck with that as a list
+                     name. cleanRecipeName has already had a go at it. */
+                  <View style={styles.plate}>
+                    <TextInput
+                      value={name}
+                      onChangeText={setName}
+                      placeholder={t('recipe.untitled')}
+                      placeholderTextColor={FAINT}
+                      accessibilityLabel={t('recipe.listName')}
+                      returnKeyType="done"
+                      maxFontSizeMultiplier={1.2}
+                      // A field cannot shrink its own text to fit.
+                      style={[styles.plateInput, name.length > 22 && { fontSize: name.length > 30 ? 15 : 17.5 }]}
+                    />
+                    <Ionicons name="pencil" size={16} color={FAINT} />
+                  </View>
+                ) : (
+                  <>
+                    <Text style={[type.sub, styles.onBasket]}>{t('recipe.addToList')}</Text>
+                    <Text style={[type.h2, styles.onBasket]} numberOfLines={2}>
+                      {into}
+                    </Text>
+                  </>
+                )}
+              </View>
+            </Basket>
 
             {original != null && servings != null && (
               <View style={styles.scaler}>
-                <Stepper icon="remove" onPress={() => step(-1)} colors={colors} />
+                <Stepper icon="remove" label={t('recipe.fewer')} onPress={() => step(-1)} colors={colors} />
                 <View style={styles.scalerMid}>
+                  {/* Laid for that many. Past eight nobody counts plates. */}
+                  {servings <= 8 && (
+                    <View style={styles.table} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                      {Array.from({ length: servings }, (_, i) => (
+                        <View key={i} style={[styles.plateRound, { borderColor: colors.muted }]}>
+                          <View style={[styles.plateWell, { borderColor: colors.line }]} />
+                        </View>
+                      ))}
+                    </View>
+                  )}
                   <Text style={[type.body, { color: colors.ink }]}>
                     {t('recipe.servings', { count: servings })}
                   </Text>
@@ -254,7 +298,7 @@ export function RecipeReviewSheet({
                     </Text>
                   )}
                 </View>
-                <Stepper icon="add" onPress={() => step(1)} colors={colors} />
+                <Stepper icon="add" label={t('recipe.more')} onPress={() => step(1)} colors={colors} />
               </View>
             )}
 
@@ -264,50 +308,53 @@ export function RecipeReviewSheet({
               </Text>
             )}
 
-            <ScrollView style={styles.scroll} {...scrollIndicator}>
-              {rows.map((r) => (
-                <Pressable key={r.key} style={styles.row} onPress={() => toggle(r.key)}>
-                  <View
-                    style={[
-                      styles.box,
-                      {
-                        borderColor: r.checked ? colors.accent : colors.line,
-                        backgroundColor: r.checked ? colors.accent : 'transparent',
-                      },
-                    ]}
+            <ScrollView style={styles.scroll} {...scrollIndicator} keyboardShouldPersistTaps="handled">
+              {rows.map((r) => {
+                const much =
+                  r.quantity == null ? null : amount(scaleQuantity(r.quantity, r.unit, factor), r.unit);
+                const home = r.state === 'missing' ? null : t(r.state === 'low' ? 'recipe.runningLow' : 'recipe.inPantry');
+                return (
+                  <Pressable
+                    key={r.key}
+                    style={[styles.row, { borderColor: colors.line }]}
+                    onPress={() => toggle(r.key)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: r.checked }}
+                    accessibilityLabel={[r.name, much, home].filter(Boolean).join(', ')}
                   >
-                    {r.checked && <Ionicons name="checkmark" size={14} color={colors.accentInk} />}
-                  </View>
-                  <ItemEmoji name={r.name} category={categorizeSync(r.name)} />
-                  <Text style={[type.body, styles.grow, { color: colors.ink }]} numberOfLines={1}>
-                    {r.name}
-                  </Text>
-                  {r.quantity != null && (
-                    <Text style={[type.sub, { color: colors.muted }]}>
-                      {formatQty(scaleQuantity(r.quantity, r.unit, factor))}
-                      {r.unit ? ` ${r.unit}` : ''}
-                    </Text>
-                  )}
-                  {r.state !== 'missing' && (
+                    <View style={!r.checked && styles.out}>
+                      <ItemEmoji name={r.name} category={categorizeSync(r.name)} size={36} />
+                    </View>
+                    <View style={styles.grow}>
+                      <Text style={[type.body, { color: r.checked ? colors.ink : colors.muted }]} numberOfLines={2}>
+                        {r.name}
+                      </Text>
+                      {home && (
+                        <View style={styles.home}>
+                          <Ionicons
+                            name={r.state === 'low' ? 'hourglass-outline' : 'home-outline'}
+                            size={13}
+                            color={r.state === 'low' ? colors.warn : colors.accent}
+                          />
+                          <Text style={[type.sub, { color: r.state === 'low' ? colors.warn : colors.accent }]}>{home}</Text>
+                        </View>
+                      )}
+                    </View>
+                    {much && <Text style={[type.sub, { color: colors.muted }]}>{much}</Text>}
                     <View
                       style={[
-                        styles.badge,
-                        { backgroundColor: r.state === 'low' ? colors.warnSoft : colors.accentSoft },
+                        styles.box,
+                        {
+                          borderColor: r.checked ? colors.accent : colors.line,
+                          backgroundColor: r.checked ? colors.accent : 'transparent',
+                        },
                       ]}
                     >
-                      <Text
-                        style={[
-                          type.label,
-                          styles.badgeText,
-                          { color: r.state === 'low' ? colors.warn : colors.accent },
-                        ]}
-                      >
-                        {t(r.state === 'low' ? 'recipe.runningLow' : 'recipe.inPantry')}
-                      </Text>
+                      {r.checked && <Ionicons name="checkmark" size={15} color={colors.accentInk} />}
                     </View>
-                  )}
-                </Pressable>
-              ))}
+                  </Pressable>
+                );
+              })}
             </ScrollView>
 
             <Pressable
@@ -326,20 +373,25 @@ export function RecipeReviewSheet({
   );
 }
 
-/** 0.75 rather than 0.75000000001, and 200 rather than 200.0. */
-const formatQty = (n: number): string => String(Math.round(n * 100) / 100);
-
 function Stepper({
   icon,
+  label,
   onPress,
   colors,
 }: {
   icon: 'add' | 'remove';
+  label: string;
   onPress: () => void;
   colors: ReturnType<typeof useTheme>['colors'];
 }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} style={[styles.step, { borderColor: colors.line }]}>
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.step, { borderColor: colors.line }]}
+    >
       <Ionicons name={icon} size={18} color={colors.accent} />
     </Pressable>
   );
@@ -351,20 +403,24 @@ const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(12,18,10,0.45)' },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   card: {
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
     gap: spacing.md,
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
   },
-  grabber: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(128,128,128,0.4)',
+  basket: { alignSelf: 'center' },
+  front: { paddingHorizontal: spacing.md, paddingTop: spacing.xs, paddingBottom: spacing.md },
+  plate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: PAPER,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
   },
-  name: { borderBottomWidth: 1, paddingBottom: spacing.xs },
+  plateInput: { flex: 1, minWidth: 0, color: PRINT, fontFamily: DISPLAY_FONT, fontSize: 21, height: 48, padding: 0 },
+  onBasket: { color: '#FFFFFF', textAlign: 'center' },
   scaler: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   scalerMid: { flex: 1, alignItems: 'center' },
   step: {
@@ -375,18 +431,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  scroll: { maxHeight: 320 },
+  table: { flexDirection: 'row', gap: 4, marginBottom: 2 },
+  plateRound: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  plateWell: { width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
+  // Takes what is left between the basket and the button, and scrolls the rest.
+  scroll: { flexGrow: 0, flexShrink: 1 },
   grow: { flex: 1, minWidth: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 54,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  /** Not in the basket: still there to be put back. */
+  out: { opacity: 0.35 },
+  home: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   box: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badge: { paddingHorizontal: spacing.sm, paddingVertical: 2, borderRadius: radii.pill },
-  badgeText: { fontSize: 9, letterSpacing: 0.6 },
   cta: { paddingVertical: spacing.md, borderRadius: radii.pill, alignItems: 'center' },
 });

@@ -83,7 +83,7 @@ export function PurchaseSheet({
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
-  const { t, currency, money, region, language } = useLocale();
+  const { t, currency, money, region, language, unitName } = useLocale();
   const storePrefs = useStorePrefs();
   const { height: windowHeight } = useWindowDimensions();
   const decimal = decimalMarkFor(region);
@@ -272,7 +272,7 @@ export function PurchaseSheet({
                       onPress={() => setUnit(active ? null : u)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
-                      accessibilityLabel={u}
+                      accessibilityLabel={unitName(u)}
                       style={[
                         styles.segmentCell,
                         i > 0 && { borderLeftWidth: 1, borderLeftColor: colors.line },
@@ -283,7 +283,7 @@ export function PurchaseSheet({
                         numberOfLines={1}
                         style={[styles.segmentText, { color: active ? colors.accent : colors.muted }]}
                       >
-                        {u}
+                        {unitName(u)}
                       </Text>
                     </Pressable>
                   );

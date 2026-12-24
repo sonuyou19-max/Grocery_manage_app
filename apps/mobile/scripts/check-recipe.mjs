@@ -712,5 +712,17 @@ assert(
   ),
 );
 
+/* ------------------------------------------------------------- the clipboard */
+
+/* Reading it is what iOS stops to ask permission for. On arrival the page may
+   only ask WHETHER there is something; the reading waits for the tap. */
+{
+  const page = readFileSync(new URL('../src/app/recipe.tsx', import.meta.url), 'utf8');
+  const arrival = page.slice(page.indexOf('useEffect(() => {'), page.indexOf('const paste = async'));
+  assert('opening the page does not read the clipboard', !/get(String|Url|Image)Async/.test(arrival));
+  assert('...it only asks whether there is anything', /hasStringAsync/.test(arrival));
+  assert('...and the paste button is what reads it', /getStringAsync/.test(page.slice(page.indexOf('const paste = async'))));
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

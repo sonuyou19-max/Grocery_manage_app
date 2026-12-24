@@ -11,7 +11,7 @@ import {
 
 import { i18n } from '@/i18n';
 import { DEFAULT_LANGUAGE, LANGUAGE_CODES } from '@/i18n/languages';
-import { DEFAULT_REGION, formatMoney, regionByCode, REGIONS } from '@/i18n/regions';
+import { decimalMarkFor, DEFAULT_REGION, formatMoney, regionByCode, REGIONS } from '@/i18n/regions';
 import { guessPlace } from '@/lib/first-run';
 
 /**
@@ -41,6 +41,10 @@ interface LocaleValue {
   money: (minorUnits: number) => string;
   /** The same, for money that is not the reader's own: a receipt from abroad. */
   moneyIn: (minorUnits: number, currency: string) => string;
+  /** "0,75 kg", "2 Stk.", or a bare count. Null when nobody said how much. */
+  amount: (quantity: number | null | undefined, unit: string | null | undefined) => string | null;
+  /** The unit alone. Only pieces have a word; g and ml are the same everywhere. */
+  unitName: (unit: string) => string;
 }
 
 interface Choice {
@@ -61,6 +65,20 @@ function firstGuess(): Choice {
     // No Intl to ask. The defaults are a guess too.
   }
   return { region: guess.region ?? DEFAULT_REGION, language: guess.language ?? DEFAULT_LANGUAGE };
+}
+
+const unitIn = (unit: string, language: string): string =>
+  unit === 'pcs' ? i18n.t('common.pcs', { locale: language }) : unit;
+
+function amountIn(
+  quantity: number | null | undefined,
+  unit: string | null | undefined,
+  region: string,
+  language: string,
+): string | null {
+  if (quantity == null) return null;
+  const number = String(Math.round(quantity * 1000) / 1000).replace('.', decimalMarkFor(region));
+  return unit ? `${number} ${unitIn(unit, language)}` : number;
 }
 
 export function LocaleProvider({ children }: PropsWithChildren) {
@@ -134,6 +152,8 @@ export function LocaleProvider({ children }: PropsWithChildren) {
       // still shops in a country that writes € 2,49. See Region.decimal.
       money: (minor) => formatMoney(minor, currency, region),
       moneyIn: (minor, other) => formatMoney(minor, other, region),
+      amount: (quantity, unit) => amountIn(quantity, unit, region, language),
+      unitName: (unit) => unitIn(unit, language),
     };
   }, [region, language, saved, ready, setLocale]);
 

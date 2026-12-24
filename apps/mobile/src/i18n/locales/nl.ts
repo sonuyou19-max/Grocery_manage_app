@@ -5,6 +5,7 @@ const nl = {
   },
   tabs: { lists: 'Lijsten', pantry: 'Voorraad', insights: 'Inzichten', settings: 'Instellingen' },
   common: {
+    pcs: 'st.',
     listJoin: ', ',
     cancel: 'Annuleren',
     undo: 'Ongedaan maken',
@@ -536,9 +537,11 @@ const nl = {
   },
   recipe: {
     title: 'Recept importeren',
-    subtitle: 'Plak een link of de recepttekst.',
     placeholder: 'Plak een link of de recepttekst',
-    pasteClip: 'Link plakken uit klembord',
+    pasteClip: 'Plakken wat je kopieerde',
+    listName: 'Naam van de lijst',
+    fewer: 'Minder porties',
+    more: 'Meer porties',
     go: 'Ingrediënten zoeken',
     fetching: 'Pagina lezen…',
     reading: 'Ingrediënten eruit halen…',
