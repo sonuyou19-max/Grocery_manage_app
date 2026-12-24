@@ -236,7 +236,7 @@ check('spelling drift still groups as one item', drift.length, 1);
 {
   const src = readFileSync(join(HERE, '..', 'src', 'app', '(tabs)', 'insights.tsx'), 'utf8');
   const ok =
-    /const usual = move\.unit\s*\?\s*`\$\{money\(move\.baselineCents\)\} \/ \$\{move\.unit\}`/.test(src) &&
+    /const usual = move\.unit\s*\?\s*`\$\{money\(move\.baselineCents\)\} \/ \$\{unitName\(move\.unit\)\}`/.test(src) &&
     /usual,\n/.test(src);
   if (!ok) {
     failures += 1;
