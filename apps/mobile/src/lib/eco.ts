@@ -67,16 +67,14 @@ export type { CarbonTier };
  * surfaces, and they are far enough apart in hue AND value to survive being 8px
  * dots next to each other on a cheap panel.
  *
- * Red does appear here, and that is the difference from basket balance. A food
- * group is not a judgement, so nothing there is allowed to look like one. An
- * impact band IS a judgement — the user asked for exactly that — so the scale
- * is allowed to run to a warning colour. It is a clay red rather than a signal
- * red so it reads as "heavy", not "wrong".
+ * The scale runs to an orange and stops there. A food group is not a judgement
+ * and an impact band is one, so it may look like something; a red, even a clay
+ * one, was read as "wrong" by people who had only bought cheese.
  */
 export const CARBON_COLORS: Record<CarbonTier, string> = {
   low: '#4E9E62',
   medium: '#D19A2E',
-  high: '#C4562F',
+  high: '#C8611A',
 };
 
 /**
@@ -111,9 +109,18 @@ const CARBON_KEYWORDS: Record<string, CarbonTier> = {
   ternera: 'high', vaca: 'high', rundvlees: 'high', wolowina: 'high',
   lamb: 'high', mutton: 'high', lamm: 'high', agneau: 'high', agnello: 'high',
   cordero: 'high', lam: 'high', jagniecina: 'high',
+  ribeye: 'high', hack: 'high', rouladen: 'high', tafelspitz: 'high', entrecote: 'high',
+  entrecot: 'high', antrykot: 'high', gigot: 'high', veau: 'high', bistecca: 'high',
+  vitello: 'high', gehakt: 'high', biefstuk: 'high', riblappen: 'high', stek: 'high',
+  wolowe: 'high', wolowy: 'high', wolowa: 'high', wolowego: 'high', cielecina: 'high',
   cheese: 'high', parmesan: 'high', cheddar: 'high', gouda: 'high', brie: 'high',
   kase: 'high', fromage: 'high', formaggio: 'high', queso: 'high', kaas: 'high', ser: 'high',
-  butter: 'high', beurre: 'high', burro: 'high', mantequilla: 'high', maslo: 'high',
+  mozzarella: 'high', burrata: 'high', feta: 'high', halloumi: 'high', camembert: 'high',
+  emmental: 'high', emmentaler: 'high', gruyere: 'high', comte: 'high', roquefort: 'high',
+  gorgonzola: 'high', parmigiano: 'high', padano: 'high', pecorino: 'high', provolone: 'high',
+  scamorza: 'high', manchego: 'high', edamer: 'high', edam: 'high', tilsiter: 'high',
+  leerdammer: 'high', maasdamer: 'high', raclette: 'high', appenzeller: 'high',
+  butter: 'high', beurre: 'high', burro: 'high', mantequilla: 'high', maslo: 'high', boter: 'high',
   // Clarified butter: roughly 1.25 kg of butter cooked down into 1 kg of this,
   // so it is heavier per kilo than what it is made from and can never be the
   // lighter answer. Named explicitly because without it `ghee` fell through to
@@ -121,8 +128,9 @@ const CARBON_KEYWORDS: Record<string, CarbonTier> = {
   // lighter alternative to butter.
   ghee: 'high', tallow: 'high', lard: 'high',
   prawns: 'high', prawn: 'high', shrimp: 'high', scampi: 'high', garnelen: 'high',
+  langostinos: 'high', gamberetti: 'high',
   crevettes: 'high', gamberi: 'high', gambas: 'high', garnalen: 'high', krewetki: 'high',
-  chocolate: 'high', schokolade: 'high', chocolat: 'high', cioccolato: 'high', czekolada: 'high',
+  chocolate: 'high', schokolade: 'high', chocolat: 'high', cioccolato: 'high', czekolada: 'high', chocolade: 'high',
   // Cocoa is the part of a chocolate bar that carries the footprint, so the
   // powder is not the lighter option — it is the same crop with the sugar and
   // milk taken out. Missing here, it fell to `other` and scored medium, which
@@ -131,6 +139,8 @@ const CARBON_KEYWORDS: Record<string, CarbonTier> = {
   cocoa: 'high', cacao: 'high', kakao: 'high',
   kakaopulver: 'high', cacaopoeder: 'high',
   coffee: 'high', kaffee: 'high', cafe: 'high', caffe: 'high', koffie: 'high', kawa: 'high',
+  espresso: 'high', kaffeebohnen: 'high', espressobohnen: 'high', kaffeepads: 'high',
+  kaffeekapseln: 'high', koffiebonen: 'high', koffiepads: 'high',
 
   // ---- medium: pork, poultry, eggs, fish, dairy liquids, rice, oils.
   pork: 'medium', bacon: 'medium', ham: 'medium', sausage: 'medium', schwein: 'medium',
@@ -168,6 +178,7 @@ const CARBON_KEYWORDS: Record<string, CarbonTier> = {
   // nearer eggs than beef, not the `high` its `butter` earned it.
   'butter beans': 'low', 'butter bean': 'low', butterbeans: 'low',
   'peanut butter': 'medium', 'peanut butters': 'medium',
+  'butter lettuce': 'low',
   nuts: 'low', almonds: 'low', walnuts: 'low', nusse: 'low', mandeln: 'low',
   noix: 'low', amandes: 'low', noci: 'low', mandorle: 'low', nueces: 'low', almendras: 'low',
   noten: 'low', orzechy: 'low', migdaly: 'low',
@@ -219,7 +230,7 @@ const PLANT_QUALIFIERS = [
   'roslinne', 'roslinny', 'roslinna', 'weganskie', 'weganski', 'weganska',
   // the common plant bases, which carry the same meaning without saying "vegan"
   'oat', 'oats', 'soy', 'soya', 'soja', 'almond', 'almonds', 'cashew',
-  'cashews', 'coconut', 'hafer', 'avena', 'owsiane', 'mandel',
+  'cashews', 'coconut', 'hafer', 'haver', 'avoine', 'avena', 'owsiane', 'mandel',
 ];
 
 /*
@@ -245,20 +256,55 @@ const DILUTED_MARKERS = [
   'bruhe', 'bruehe', 'fond', 'brodo', 'dado', 'caldo', 'bulion', 'rosol',
 ];
 
+/** Butter by name, a ground nut by nature: "beurre de cacahuète". */
+const BUTTERS = new Set(['butter', 'beurre', 'burro', 'mantequilla', 'maslo', 'boter']);
+const NUTS = new Set([
+  'peanut', 'almond', 'cashew', 'hazelnut', 'nut', 'cacahuete', 'cacahuetes', 'cacahouete', 'cacahouetes',
+  'arachide', 'arachides', 'arachidi', 'amande', 'amandes', 'noisette', 'noisettes', 'almendra', 'almendras',
+  'mandorle', 'nocciole', 'orzechowe', 'migdalowe',
+]);
+
+/**
+ * German and Dutch write the product as one word, so the word to look for is
+ * only a piece of it: Rinderhackfleisch, Süßrahmbutter, Bergkäse, roomboter.
+ * None of those were found, and a household that shops in either language was
+ * told its minced beef and its cheese weighed no more than an egg.
+ *
+ * What it is made INTO comes last in both languages and is asked first, so
+ * Rinderbrühe is a broth and Kalbsleberwurst is a sausage.
+ */
+function compoundCarbon(word: string): CarbonTier | null {
+  if (/^(hafer|soja|mandel|haver|amandel|erbsen)(milch|drink|melk|joghurt|yoghurt)/.test(word)) return 'low';
+  if (/.(bruhe|fond|bouillon|suppe|soep|sosse|sauce|wurst|worst)$/.test(word)) return 'medium';
+  if (/^(rinder|runder|lamm|lams|kalbs|kalfs)...+/.test(word)) return 'high';
+  if (/.(kase|kaas)$/.test(word)) return /^(frisch|hutten|leber|fleisch|pinda)/.test(word) ? 'medium' : 'high';
+  if (/.(butter|boter)$/.test(word)) {
+    return /^(erdnuss|nuss|haselnuss|mandel|cashew|kakao|cacao|kokos|shea|soja|pinda|amandel|noten|apfel)/.test(word)
+      ? 'medium'
+      : 'high';
+  }
+  if (/.(schokolade|chocolade|garnelen|garnalen)$/.test(word)) return 'high';
+  return null;
+}
+
 function keywordCarbon(name: string): CarbonTier | null {
   const clean = fold(name);
   // Whole name first — "ice cream" must not be decided by a word inside it —
   // then each word, so "organic beef mince" still finds beef.
   if (CARBON_KEYWORDS[clean]) return CARBON_KEYWORDS[clean];
 
-  const words = clean.split(/[\s,./-]+/);
+  // Apostrophes too: "gigot d'agneau" has a lamb in it.
+  const words = clean.split(/[\s,./'’-]+/);
   // Before the animal nouns, never after. See PLANT_QUALIFIERS.
   if (words.some((w) => PLANT_QUALIFIERS.includes(w))) return 'low';
   // A stock or condiment made from meat is capped, not scored by the meat.
   if (words.some((w) => DILUTED_MARKERS.includes(w))) return 'medium';
 
+  if (words.some((w) => BUTTERS.has(w)) && words.some((w) => NUTS.has(w))) return 'medium';
+
   for (const word of words) {
-    if (CARBON_KEYWORDS[word]) return CARBON_KEYWORDS[word];
+    const found = CARBON_KEYWORDS[word] ?? compoundCarbon(word);
+    if (found) return found;
   }
   return null;
 }

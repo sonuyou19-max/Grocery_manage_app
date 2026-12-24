@@ -167,23 +167,19 @@ export function rungBand(rung: SwapRung): CarbonTier | null {
 }
 
 /**
- * Whether the score the reader is looking at would actually improve if they took
- * this suggestion.
+ * How many bands lighter this suggestion really is than what it replaces: 0, 1
+ * or 2, and how far the scale tips.
  *
- * This is the question the badge under each rung was answering by ASSUMPTION —
- * rung 1 always said "Good impact drop" because it was first, not because
- * anything had checked. For ghee, dark chocolate and cocoa powder that claim was
- * false, and the app's own table said so at the same moment the row was drawing
- * it. Now the row asks.
- *
- * An unknown band is not a drop. Better to say less than to claim a fall the
- * score will not show.
+ * Asked of the app's own table, never assumed. Rung 1 used to be labelled "Good
+ * impact drop" because it was first, and for ghee, dark chocolate and cocoa
+ * powder that was false. An unknown band is not a drop either: better to say
+ * less than to claim a fall the score will not show.
  */
-export function scoresLighter(item: string, rung: SwapRung): boolean {
+export function bandDrop(item: string, rung: SwapRung): number {
   const asked = carbonOf(item, 'other');
   const band = rungBand(rung);
-  if (!asked || !band) return false;
-  return BAND_RANK[band] < BAND_RANK[asked];
+  if (!asked || !band) return 0;
+  return Math.max(0, BAND_RANK[asked] - BAND_RANK[band]);
 }
 
 function auditRungs(item: string, tiers: Swaps['tiers']): void {

@@ -366,5 +366,32 @@ for (const [tier, hex] of Object.entries(CARBON_COLORS)) {
   assert(`${tier} is a hex colour`, /^#[0-9A-F]{6}$/i.test(hex));
 }
 
+/* ------------------------------------------- the same shop in seven languages */
+
+/*
+ * A Dutch household was told its butter and its minced beef were nothing much,
+ * because the table knew "boter" and "rundergehakt" as no word at all. German
+ * and Dutch write a product as one word, so knowing "rind" and "käse" is not
+ * knowing Rinderhackfleisch and Bergkäse.
+ */
+const HEAVY = {
+    meat_fish: 'Ground beef,Minced beef,Beef mince,Sirloin steak,Ribeye,Roast beef,Beef burgers,Lamb chops,Rinderhackfleisch,Rinderhack,Hackfleisch gemischt,Gemischtes Hack,Rindersteak,Rinderfilet,Rinderbraten,Rindergulasch,Rouladen,Tafelspitz,Lammkeule,Lammkoteletts,Kalbsschnitzel,Bœuf haché,Steak haché,Entrecôte,Bavette de bœuf,Gigot d’agneau,Côtelettes d’agneau,Veau,Carne picada de ternera,Ternera picada,Filete de ternera,Chuletas de cordero,Entrecot,Carne macinata di manzo,Bistecca,Fettine di vitello,Vitello,Rundergehakt,Gehakt,Biefstuk,Runderlappen,Riblappen,Lamskoteletten,Kalfsvlees,Mięso mielone wołowe,Wołowina mielona,Stek wołowy,Antrykot,Cielęcina,Garnalen,King prawns,Langostinos,Gamberetti',
+    dairy_eggs: 'Butter,Salted butter,Süßrahmbutter,Kerrygold Butter,Beurre doux,Mantequilla sin sal,Burro,Boter,Roomboter,Masło,Masło ekstra,Cheddar,Oude kaas,Jonge kaas,Belegen kaas,Gouda jung,Bergkäse,Emmentaler,Reibekäse,Camembert,Mozzarella,Feta,Parmigiano Reggiano,Grana Padano,Pecorino Romano,Gorgonzola,Gruyère râpé,Emmental râpé,Comté,Roquefort,Queso manchego,Queso rallado,Ser żółty,Ser gouda,Edamer,Tilsiter,Halloumi,Ziegenkäse,Schafskäse',
+    pantry: 'Dark chocolate,Zartbitterschokolade,Vollmilchschokolade,Chocolat noir,Chocolate negro,Cioccolato fondente,Pure chocolade,Chocolade,Czekolada mleczna,Ground coffee,Kaffeebohnen,Espresso,Café moulu,Café molido,Caffè macinato,Koffiebonen,Kawa mielona,Cacao amaro',
+};
+for (const [category, names] of Object.entries(HEAVY)) {
+  for (const name of names.split(',')) check(`${name} is heavy`, carbonOf(name, category), 'high');
+}
+const NOT_HEAVY = {
+  pantry: 'Peanut butter,Erdnussbutter,Beurre de cacahuète,Mantequilla de cacahuete,Burro di arachidi,Pindakaas,Masło orzechowe,Beurre d’amande,Rundkornreis',
+  bakery: 'Butterkeks,Boterhammen',
+  fruit_veg: 'Butter lettuce,Butternut squash,Kopfsalat,Butternusskürbis',
+  dairy_eggs: 'Buttermilch,Buttermilk,Karnemelk,Maślanka,Frischkäse,Hüttenkäse,Ricotta,Hafermilch,Sojamilch,Havermelk,Lait d’avoine',
+  meat_fish: 'Rinderbrühe,Runderbouillon,Kalbsleberwurst,Leberkäse',
+};
+for (const [category, names] of Object.entries(NOT_HEAVY)) {
+  for (const name of names.split(',')) check(`${name} is not`, carbonOf(name, category) === 'high', false);
+}
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);

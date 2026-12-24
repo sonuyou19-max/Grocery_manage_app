@@ -3,18 +3,17 @@ import { Ionicons } from "@expo/vector-icons";
 import type { ItemCategory } from "@korb/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { goBack } from '@/lib/navigate';
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   SectionList,
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from "react-native";
 import Animated, {
   cancelAnimation,
-  Easing,
-  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -25,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
+import { Basket, type BasketItem } from "@/components/basket";
 import { EcoBar } from "@/components/eco-bar";
 import { EmptyState } from "@/components/empty-state";
 import { cascade } from "@/lib/cascade";
@@ -38,22 +38,22 @@ import {
   withinRange,
   type Range,
 } from "@/components/range-picker";
-import { CARBON_COLORS, heavyHitters } from "@/lib/eco";
+import { heavyHitters } from "@/lib/eco";
 import { haptics } from "@/lib/haptics";
 import { ecoScoreFor } from "@/lib/item-carbon";
-import { hasStopped } from "@/lib/pantry-intel";
+import { BASKETS } from "@/lib/list-tint";
+import { hasStopped, normalizeKey } from "@/lib/pantry-intel";
 import { settleLayout } from "@/lib/settle-layout";
 import {
   cachedSwaps,
   fetchSwaps,
   hydrateSwaps,
-  rungBand,
-  scoresLighter,
   type SwapResult,
   type SwapRung,
 } from "@/lib/swaps";
 import { useHomeListAdd } from "@/lib/use-home-list-add";
 import { useSwapItem } from "@/lib/use-swap-item";
+import { SwapScale } from "@/components/swap-scale";
 import { useToast } from "@/components/toast";
 import { useHousehold } from "@/store/household";
 import { useLocale } from "@/store/locale";
@@ -191,8 +191,20 @@ export default function ClimateScreen() {
   // purchases the number above it was computed from.
   const heavy = useMemo(() => heavyHitters(ecoPurchases), [ecoPurchases]);
 
+  // What the score was read from, newest first, for the basket it stands on.
+  const bought = useMemo<BasketItem[]>(() => {
+    const seen = new Map<string, BasketItem>();
+    for (const p of [...ecoPurchases].sort((a, b) => b.at - a.at)) {
+      const key = normalizeKey(p.name);
+      if (!key || seen.has(key)) continue;
+      seen.set(key, { key, name: p.name, category: p.category ?? "other" });
+      if (seen.size === 15) break;
+    }
+    return [...seen.values()];
+  }, [ecoPurchases]);
+
   /*
-   * The (+) on a rung: use this INSTEAD OF the heavy item, not as well as it.
+   * The button under the scale: use this INSTEAD OF the heavy item, not as well as it.
    *
    * Two shapes, and which one you get is decided by the data rather than by a
    * setting. See lib/use-swap-item for why the second is the common one.
@@ -251,7 +263,6 @@ export default function ClimateScreen() {
       { text: t("common.cancel"), style: "cancel" },
       {
         text: t("climate.swapConfirm"),
-        style: "destructive",
         onPress: () => {
           const undo = applySwap(plan);
           haptics.success();
@@ -290,6 +301,21 @@ export default function ClimateScreen() {
   const [openName, setOpenName] = useState<string | null>(null);
   const [swaps, setSwaps] = useState<Record<string, SwapResult>>({});
 
+  // Bring the row to the top as it opens: on a short phone the scale would
+  // otherwise unfold under the edge of the screen, and a tap show nothing.
+  const listRef = useRef<SectionList<string[], { part: Part; data: string[][] }>>(null);
+  const openAt = openName == null ? -1 : heavy.findIndex((h) => h.name === openName);
+  const answered = openName != null && swaps[openName] !== undefined;
+  useEffect(() => {
+    if (openAt < 0) return;
+    const frame = requestAnimationFrame(() =>
+      // One past the row: 0 is the section's own heading.
+      listRef.current?.scrollToLocation({ sectionIndex: 0, itemIndex: openAt + 1, animated: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+    // And once more when the answer makes the row taller.
+  }, [openAt, answered]);
+
   const toggle = (name: string) => {
     haptics.tick();
     // The accordion, and the "close the other one" rule, in one line: setting a
@@ -318,15 +344,13 @@ export default function ClimateScreen() {
     /*
      * Still an array of arrays, and still a SectionList, with one section in it.
      *
-     * Heavy hitters are one per row: the row opens into a three-rung accordion,
-     * and two of those expanding side by side would fight for the width the
-     * suggestions need. The [name, category] pair rides along so the row's emoji
-     * can resolve — it used to pass a hardcoded "other", whose glyph is a
-     * shopping cart.
+     * Heavy hitters are one per row, because a row opens into a scale that wants
+     * the whole width. The category rides along so the row's picture can
+     * resolve, and how often it was bought.
      */
     const out: { part: Part; data: string[][] }[] = [];
     if (heavy.length > 0) {
-      out.push({ part: "heavy", data: heavy.map((h) => [h.name, h.category]) });
+      out.push({ part: "heavy", data: heavy.map((h) => [h.name, h.category, String(h.times)]) });
     }
     return out;
   }, [heavy]);
@@ -365,6 +389,7 @@ export default function ClimateScreen() {
           />
         ) : (
           <SectionList
+            ref={listRef}
             sections={sections}
             keyExtractor={(row, i) => `${row.join("|")}-${i}`}
             stickySectionHeadersEnabled
@@ -375,7 +400,7 @@ export default function ClimateScreen() {
               // so the inset is all that is under the last row.
               { paddingBottom: insets.bottom + spacing.xxl },
             ]}
-            ListHeaderComponent={<Hero eco={eco} />}
+            ListHeaderComponent={<Hero eco={eco} items={bought} />}
             renderSectionHeader={({ section }) => (
               /* `over="mesh"` is the translucent fill, not the opaque one: rows
                  should be visible sliding under the heading, which is the whole
@@ -384,13 +409,12 @@ export default function ClimateScreen() {
                  full-screen snapshot per frame and this app spent a release
                  removing them — see scripts/check-blur.mjs. */
               <Frosted over="mesh" style={styles.sectionHead}>
-                <Ionicons
-                  name="flame-outline"
-                  size={16}
-                  color={CARBON_COLORS.high}
-                />
-                <Text style={[type.label, { color: colors.ink }]}>
+                <Text style={[type.h3, { color: colors.ink }]} accessibilityRole="header">
                   {t("climate.heavyTitle")}
+                </Text>
+                {/* Said once, here, and not again under every row. */}
+                <Text style={[type.sub, { color: colors.muted }]}>
+                  {t("climate.tapForSwaps")}
                 </Text>
               </Frosted>
             )}
@@ -398,6 +422,7 @@ export default function ClimateScreen() {
                 <HeavyRow
                   name={item[0]}
                   category={item[1] as ItemCategory}
+                  times={Number(item[2])}
                   order={index}
                   open={openName === item[0]}
                   swaps={swaps[item[0]]}
@@ -429,25 +454,32 @@ export default function ClimateScreen() {
 
 /* ------------------------------------------------------------------- hero */
 
-/** Below this the score is not "green" and the leaf does not animate. */
+/** Below this the score is not "green" and there is no leaf. */
 const GREEN_SCORE = 70;
 
-function Hero({ eco }: { eco: ReturnType<typeof ecoScoreFor> }) {
-  const { colors } = useTheme();
+function Hero({ eco, items }: { eco: ReturnType<typeof ecoScoreFor>; items: BasketItem[] }) {
+  const { scheme } = useTheme();
+  const { width } = useWindowDimensions();
   const { t } = useLocale();
   const green = (eco.score ?? 0) >= GREEN_SCORE;
 
   return (
-    <Animated.View entering={FadeInDown.duration(260)} style={styles.hero}>
-      <View style={styles.scoreRow}>
-        <Text style={[type.display, { color: colors.ink }]}>{eco.score}</Text>
-        <Text style={[type.body, { color: colors.muted }]}>
-          {t("eco.outOf")}
-        </Text>
-        {green && <Sparkle />}
-      </View>
+    <View style={styles.hero}>
+      <Basket
+        items={items}
+        tint={BASKETS[scheme][0]}
+        width={Math.min(width - spacing.lg * 2, 400)}
+        size={38}
+        style={styles.basket}
+      >
+        <View style={styles.scoreRow}>
+          <Text style={[type.display, styles.onBasket]}>{eco.score}</Text>
+          <Text style={[type.body, styles.onBasket]}>{t("eco.outOf")}</Text>
+          {green && <Sparkle />}
+        </View>
+      </Basket>
       <EcoBar shares={eco.shares} counts={eco.counts} />
-    </Animated.View>
+    </View>
   );
 }
 
@@ -483,7 +515,7 @@ function Sparkle() {
   }));
   return (
     <Animated.View style={style}>
-      <Ionicons name="leaf" size={22} color={CARBON_COLORS.low} />
+      <Ionicons name="leaf" size={24} color="#FFFFFF" />
     </Animated.View>
   );
 }
@@ -493,6 +525,7 @@ function Sparkle() {
 function HeavyRow({
   name,
   category,
+  times,
   order,
   open,
   swaps,
@@ -502,6 +535,7 @@ function HeavyRow({
   name: string;
   /** The purchases' own category, so the emoji can fall back to something true. */
   category: ItemCategory;
+  times: number;
   order: number;
   open: boolean;
   /** undefined = not asked yet; otherwise see SwapResult. */
@@ -510,6 +544,7 @@ function HeavyRow({
   onAdd: (alt: SwapRung) => void;
 }) {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
   const { t } = useLocale();
 
   return (
@@ -518,21 +553,17 @@ function HeavyRow({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
+        accessibilityHint={t("climate.tapForSwaps")}
         style={styles.row}
       >
         {/* No impact dot. Every row under "Heavy hitters" is a heavy hitter, so
-            the colour was the same on all of them — it distinguished them from
-            nothing, and it repeated a heading four centimetres above wearing
-            the same red. The emoji says what the item is; the section says why
-            it is here. */}
-        <ItemEmoji name={name} category={category} />
+            the colour was the same on all of them. */}
+        <ItemEmoji name={name} category={category} size={34} />
         <View style={styles.grow}>
-          <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
+          <Text style={[type.body, { color: colors.ink }]} numberOfLines={2}>
             {name}
           </Text>
-          <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-            {t("climate.tapForSwaps")}
-          </Text>
+          <Text style={[type.sub, { color: colors.muted }]}>{t("eco.cardHint", { count: times })}</Text>
         </View>
         <Ionicons
           name={open ? "chevron-up" : "chevron-down"}
@@ -543,84 +574,13 @@ function HeavyRow({
 
       {open && (
         <View style={[styles.drawer, { backgroundColor: colors.accentSoft }]}>
-          {swaps === undefined ? (
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("climate.loading")}
-            </Text>
-          ) : swaps === "error" ? (
-            /* Deliberately NOT the "nothing lighter" sentence. This one is
-               about the app failing to ask, and saying otherwise would be
-               confidently wrong about the food. Tapping the row again retries,
-               which the copy says out loud. */
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("climate.swapsFailed")}
-            </Text>
-          ) : swaps === "none" ? (
-            <Text style={[type.sub, { color: colors.muted }]}>
-              {t("climate.noSwaps")}
-            </Text>
-          ) : (
-            swaps.tiers.map((alt, i) => {
-              /*
-               * The badge is EARNED, not assigned by position.
-               *
-               * It used to read `climate.tier${i + 1}` — rung 1 said "Good
-               * impact drop" because it was first. Three suggestions shipped
-               * where that was false and the app knew it was false: ghee for
-               * butter, dark chocolate and cocoa powder for chocolate, each
-               * scored `high` by the same table that had just scored the item
-               * above them `high`. The row promised a fall the score could not
-               * show.
-               *
-               * So the ladder label is used only when the drop is real. When it
-               * is not, the rung's OWN band is shown instead — the same
-               * "High impact" / "Medium impact" wording as the mix above and the
-               * dot on the row, so the reader gets the app's honest opinion of
-               * the suggestion rather than a claim about it. That also reads as
-               * the explanation it is: a substitute still marked high impact is
-               * visibly not the win, without a word of lecture.
-               *
-               * Nothing at all when the band is unknown. An empty line is a
-               * worse row; an invented one is a worse app.
-               */
-              const band = rungBand(alt);
-              const badge = scoresLighter(name, alt)
-                ? t(`climate.tier${i + 1}`)
-                : band
-                  ? t(`eco.tier.${band}`)
-                  : null;
-
-              return (
-              <View key={alt.name} style={styles.swapRow}>
-                {/* The rung's own category, not "other". That constant was why
-                    every unrecognised suggestion drew the fallback cart: 🛒 is
-                    what `other` resolves to. ItemEmoji still reads the lexicon
-                    first, which fetchSwaps has just seeded with the emoji the
-                    same call returned. */}
-                <ItemEmoji name={alt.name} category={alt.category ?? "other"} />
-                <View style={styles.grow}>
-                  <Text style={[type.body, { color: colors.ink }]} numberOfLines={1}>
-                    {alt.name}
-                  </Text>
-                  {badge !== null && (
-                    <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-                      {badge}
-                    </Text>
-                  )}
-                </View>
-                <Pressable
-                  onPress={() => onAdd(alt)}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("climate.addAlt", { item: alt.name })}
-                  style={[styles.add, { borderColor: colors.accent }]}
-                >
-                  <Ionicons name="add" size={18} color={colors.accent} />
-                </Pressable>
-              </View>
-              );
-            })
-          )}
+          <SwapScale
+            name={name}
+            category={category}
+            swaps={swaps}
+            width={width - spacing.lg * 2 - spacing.md * 2}
+            onBuy={onAdd}
+          />
         </View>
       )}
     </Animated.View>
@@ -641,12 +601,19 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.lg },
   // Room under the score before the first heading, so the hero reads as its own
   // thing rather than as the top of the first section.
-  hero: { gap: spacing.md, paddingBottom: spacing.xl },
-  scoreRow: { flexDirection: "row", alignItems: "baseline", gap: spacing.sm },
-  sectionHead: {
+  // And above it, for the back row standing over the basket's own box.
+  hero: { gap: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xl },
+  basket: { alignSelf: "center" },
+  scoreRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "baseline",
+    justifyContent: "center",
     gap: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.md,
+  },
+  onBasket: { color: "#FFFFFF" },
+  sectionHead: {
     paddingVertical: spacing.sm,
     // Bleeds through the list's own horizontal padding, or rows slide past
     // uncovered in the margins either side of the heading.
@@ -657,7 +624,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.md,
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 60,
   },
   // The soft tint that says "this belongs to the row above". accentSoft rather
   // than a new colour: it is already the app's "this is a related surface" fill.
@@ -666,14 +634,5 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     marginBottom: spacing.md,
     gap: spacing.sm,
-  },
-  swapRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  add: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });
