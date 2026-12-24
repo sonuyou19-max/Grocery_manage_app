@@ -122,7 +122,7 @@ export const ListBasket = memo(function ListBasket({
                 <Text style={[hero ? type.h1 : type.h2, styles.ink]} numberOfLines={2}>
                   {list.name}
                 </Text>
-                <Text style={[type.sub, styles.meta]} numberOfLines={hero ? 2 : 1}>
+                <Text style={[type.sub, styles.meta]} numberOfLines={2}>
                   {status}
                   {hero && list.store ? `, ${supermarketLabel(list.store)}` : ''}
                 </Text>

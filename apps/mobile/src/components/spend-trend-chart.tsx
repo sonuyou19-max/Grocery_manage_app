@@ -93,7 +93,7 @@ export function SpendTrendChart({
     >
       <View style={[styles.plot, { height: PLOT_HEIGHT }]}>
         {/* Behind the bars, and non-interactive: this is paper, not data. */}
-        <Svg style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
           {GRID_FRACTIONS.map((f) => (
             <Line
               key={f}
