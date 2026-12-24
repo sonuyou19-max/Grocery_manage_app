@@ -279,129 +279,32 @@ export function lifeRemaining(stat: ItemStat, now: number): number {
 /**
  * Below this fraction remaining, an item is not merely low but critical. Was a
  * bare 0.15 inside the Pantry row's colour expression; named and moved here
- * when the stock bar needed the same boundary, for the reason in LOW_THRESHOLD.
+ * when the row's colour needed the same boundary, for the reason in LOW_THRESHOLD.
  */
 export const CRIT_THRESHOLD = 0.15;
 
-/**
- * How far past "due" the stock bar's track keeps going, as a fraction of the
- * time it takes to BECOME due. 0.5 means the track spans one and a half of
- * those, so the marker can travel half as far again past the notch.
- *
- * This exists because lifeRemaining is CLAMPED at zero, and a bar drawn from it
- * says the same thing about milk that is one day late and milk that is three
- * weeks gone: empty. Both are "out", and the shopper can see they are out; what
- * they cannot see is which one has been out longer, which is exactly the thing
- * that decides what to do about it.
- *
- * Half an interval of headroom, rather than an unbounded scale, because the
- * useful range is short. Two days over on a weekly item matters; forty does
- * not — by then the answer is "you have stopped buying this", which the Resting
- * shelf handles. A scale that stretched to accommodate the forty-day case would
- * squash every ordinary reading into the first eighth of the bar.
- */
-export const OVERDUE_ROOM = 0.5;
-
-/** Where "due" falls along that track. Derived, so the two cannot drift. */
-export const DUE_MARK = 1 / (1 + OVERDUE_ROOM);
-
 export type StockTone = 'learning' | 'ok' | 'low' | 'crit';
 
-export interface StockGeometry {
-  /** Which of the three colours the row is wearing, or that there is no reading yet. */
-  tone: StockTone;
-  /**
-   * Where the marker sits, 0..1 along the track — NOT a fill fraction. null
-   * while learning, which is the difference between "nothing to draw" and
-   * "draw nothing", and the reason this is nullable rather than 0.
-   */
-  position: number | null;
-  /** How far along the way to due, UNCLAMPED. 1.4 means 40% past it. */
-  progress: number | null;
-  /** Past the notch, which is the same claim isDue makes. */
-  overdue: boolean;
-}
-
 /**
- * Everything the stock bar needs to draw itself, and nothing about drawing.
+ * Which colour an item wears in the pantry.
  *
- * ---------------------------------------------------------------------------
- * The marker reads the same clock as the words beside it
- * ---------------------------------------------------------------------------
+ * Read through lifeRemaining, against the same two thresholds the sections are
+ * sorted by, so a colour and the heading above it cannot disagree. That is not
+ * the clock statusLabel's words use, on purpose: this one answers "should I flag
+ * it", the words answer "how long".
  *
- * This measured elapsed time against the raw interval, while statusLabel — six
- * millimetres to the right on the same row — measures it against dueAt. Those
- * are not the same clock. dueAt carries two things this ignored: the 90% of
- * DUE_FRACTION, and any "still good" snooze.
+ * An item with no purchases has no rhythm, and lifeRemaining answers 1 for it,
+ * which would be the green of plenty. It gets its own value instead.
  *
- * The snooze is what made it a bug worth reporting rather than a rounding
- * quarrel. An item bought four months ago and snoozed is not overdue — the
- * household said so — but elapsed-against-interval knows nothing about that,
- * so it pinned the marker hard against the end of the track while the label
- * beside it read "~3 days left". The row said "long gone" and "not yet" at the
- * same time, and the reader has no way to tell which half to believe.
- *
- * So position is measured against dueAt. The notch is now exactly the moment
- * the words change to "Due now", by construction rather than by coincidence,
- * and a snoozed item cannot show as overdue because its due date has genuinely
- * moved.
- *
- * ---------------------------------------------------------------------------
- * The COLOUR stays on the other clock, and that is deliberate
- * ---------------------------------------------------------------------------
- *
- * Not an oversight, and not the same contradiction wearing a different hat. The
- * two thresholds answer different questions and both answers are used elsewhere
- * — see the note on statusLabel. LOW_THRESHOLD is "should I flag this", which
- * is the question the section heading above the row is already answering, so
- * the bar's colour agreeing with the SECTION is the thing that keeps those two
- * from arguing.
- *
- * Position and colour therefore report different things on purpose: where the
- * item is in its cycle, and how much it is worth your attention. A snoozed item
- * reads red with its marker short of the notch, which is exactly its situation
- * — flagged, and not due yet.
- *
- * ---------------------------------------------------------------------------
- * The learning case
- * ---------------------------------------------------------------------------
- *
- * An item with no purchases has no rhythm, and lifeRemaining answers 1 for it:
- * full bar, brightest green, "plenty". The screen was simultaneously printing
- * the word "Learning" beside it. The bar was not reporting a full larder, it
- * was reporting the absence of a measurement in the one colour that means the
- * opposite, and the label was left to argue with it. So the tone is its own
- * value and the position is null: no marker, no fill, nothing claimed.
+ * A snoozed item is not low, whatever the arithmetic says about it. The shopper
+ * looked at the thing and told us; that outranks an estimate made from the gap
+ * between two receipts.
  */
-export function stockGeometry(stat: ItemStat, now: number): StockGeometry {
-  const span = dueAt(stat) - stat.lastPurchasedAt;
-  if (!stat.lastPurchasedAt || span <= 0) {
-    return { tone: 'learning', position: null, progress: null, overdue: false };
-  }
-  // Clamped at the near end only. A purchase dated in the future — a receipt
-  // read wrongly, a phone clock adrift — would otherwise drive the marker off
-  // the left of the track.
-  const progress = Math.max(0, (now - stat.lastPurchasedAt) / span);
-  // Through lifeRemaining rather than re-derived, so the bar's colour and the
-  // section it sits under cannot drift apart. See above.
+export function stockTone(stat: ItemStat, now: number): StockTone {
+  if (!stat.lastPurchasedAt || dueAt(stat) <= stat.lastPurchasedAt) return 'learning';
+  if (isSnoozed(stat, now)) return 'ok';
   const left = lifeRemaining(stat, now);
-  return {
-    /*
-     * A snoozed item is not low, whatever the arithmetic says about it. The
-     * shopper looked at the thing and told us; that outranks an estimate made
-     * from the gap between two receipts.
-     */
-    tone: isSnoozed(stat, now)
-      ? 'ok'
-      : left < CRIT_THRESHOLD
-        ? 'crit'
-        : left < LOW_THRESHOLD
-          ? 'low'
-          : 'ok',
-    position: Math.min(progress / (1 + OVERDUE_ROOM), 1),
-    progress,
-    overdue: progress >= 1,
-  };
+  return left < CRIT_THRESHOLD ? 'crit' : left < LOW_THRESHOLD ? 'low' : 'ok';
 }
 
 /**

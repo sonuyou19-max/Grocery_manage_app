@@ -13,12 +13,12 @@ import { Pressable } from '@/components/pressable';
 import { PurchaseLedger } from '@/components/purchase-ledger';
 import { Safe } from '@/components/safe';
 import { Segmented } from '@/components/segmented';
-import { StockJar } from '@/components/stock-jar';
+import { StockTile } from '@/components/stock-tile';
 import { cascade } from '@/lib/cascade';
 import { haptics } from '@/lib/haptics';
 import { goBack } from '@/lib/navigate';
 import { basketBalance, basketItems, foodGroupOf, type DisplayGroup } from '@/lib/nutrition';
-import { hasStopped, lastBoughtLabel, normalizeKey, stockGeometry } from '@/lib/pantry-intel';
+import { hasStopped, lastBoughtLabel, normalizeKey, stockTone } from '@/lib/pantry-intel';
 import { usePlusGate } from '@/lib/plus-gate';
 import { useGroceries } from '@/store/groceries';
 import { useLocale } from '@/store/locale';
@@ -239,10 +239,11 @@ export default function FoodScreen() {
                     of === 'pantry'
                       ? (good) =>
                           stats[good.key] ? (
-                            <StockJar
-                              geo={stockGeometry(stats[good.key], now)}
+                            <StockTile
+                              tone={stockTone(stats[good.key], now)}
                               name={good.name}
                               category={good.category}
+                              lid
                             />
                           ) : null
                       : undefined

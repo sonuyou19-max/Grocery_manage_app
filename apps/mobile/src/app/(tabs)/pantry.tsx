@@ -51,7 +51,7 @@ import {
   sinceBoughtLabel,
   statusLabel,
   stillGoodDays,
-  stockGeometry,
+  stockTone,
   type ItemStat,
   type StockTone,
 } from '@/lib/pantry-intel';
@@ -921,7 +921,7 @@ const PantrySwipeRow = memo(function PantrySwipeRow({
     opacity: interpolate(tx.value, [-ACTION_THRESHOLD, 0], [1, 0], Extrapolation.CLAMP),
   }));
 
-  const geo = stockGeometry(item, now);
+  const tone = stockTone(item, now);
   /*
    * Two colours, not three, and neither of them red.
    *
@@ -985,7 +985,7 @@ const PantrySwipeRow = memo(function PantrySwipeRow({
               scrolled column a straight rail to follow. Green while there is
               plenty, yellow when there is not; the words say how long.
             */}
-            <StockTile tone={geo.tone} name={item.display} category={item.category} />
+            <StockTile tone={tone} name={item.display} category={item.category} />
             <View style={styles.bodyText}>
               <View style={styles.nameRow}>
                 <Text style={[type.body, styles.name, { color: colors.ink }]} numberOfLines={1}>
@@ -1001,7 +1001,7 @@ const PantrySwipeRow = memo(function PantrySwipeRow({
                   were all on this line too, ellipsised, and every one of them is
                   a tap away on the sheet with room to be read. */}
               <Text
-                style={[type.sub, styles.status, { color: toneColor[geo.tone] }]}
+                style={[type.sub, styles.status, { color: toneColor[tone] }]}
                 numberOfLines={1}
               >
                 {status}

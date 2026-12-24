@@ -1129,10 +1129,10 @@ check('...and a ceiling, so a slow one cannot vanish for a month',
   const none = new Set();
 
   check('before the swipe it is low', mod.isLowStat(overdue, none, now), true);
-  check('...and its bar is red', mod.stockGeometry(overdue, now).tone, 'crit');
+  check('...and its bar is red', mod.stockTone(overdue, now), 'crit');
 
   check('after the swipe it is not low', mod.isLowStat(snoozed, none, now), false);
-  check('...and its bar is not red', mod.stockGeometry(snoozed, now).tone, 'ok');
+  check('...and its bar is not red', mod.stockTone(snoozed, now), 'ok');
 
   /*
    * But being on a list still wins. A snooze must never hide a row the shopper
