@@ -323,18 +323,19 @@ const FROZEN = new Set<string>([
  */
 const NOT_TO_EAT =
   /^(?:hund|katz|honden|katten|vogel|baby|haar|korper|lichaam|fuss|gesicht|mund|mond|zahn|tand|tooth|wasch|spul|putz|topf|reinig|scheuer|motor|lampen|auto|bade|dusch|sonnen|zonne|gras|blumen|husten|kontakt|contact|toilet)|maschinen/;
-const ENDS_IN: readonly [ItemCategory, RegExp][] = [
+/** Peanut butter and coconut milk are on the shelf, a wild boar is not wine. */
+const ENDS_IN: readonly [ItemCategory, RegExp, RegExp?][] = [
   ['fruit_veg', /...(?:(?:stangen|busch|prinzess|brech|sperzie|snij|tuin)(?:bohnen|bonen)|kohl|kool|(?:feld|kopf|eisberg|eichblatt|pfluck|endivien)salat|(?:veld|krop|ijsberg|eikenblad)sla|beeren|bessen|zwiebeln?|tomaten?|kartoffeln?|aardappel(?:en|s)|pilze?|champignons|paprika|schoten?|mohren|gurken?|apfel|appels?|birnen|kurbis(?:se)?|pompoen|spinat|spinazie|sprossen)$/],
-  ['dairy_eggs', /(?<!erdnuss|nuss|kakao|cacao|pinda|kokos|noten)(?:...)(?<!erdnuss|nuss|kakao|cacao|pinda|kokos|noten|leber)(?:kase|kaas|joghurt|yoghurt|quark|kwark|milch|melk|sahne|rahm|room|butter|boter)$/],
-  ['meat_fish', /...(?<!frucht|kokos|vrucht)(?:fleisch|vlees|wurst|wurstchen|worst|worstjes|schinken|speck|spek|spekjes|filets?|schnitzel|koteletts?|karbonades?|braten|rouladen?|steaks?|hack|gehakt|gehacktes|keulen?|schenkel|rippchen|lachs|zalm|forellen?|garnelen|garnalen)$/],
+  ['dairy_eggs', /...(?:kase|kaas|joghurt|yoghurt|quark|kwark|milch|melk|sahne|rahm|room|butter|boter)$/, /(?:nuss|kakao|cacao|pinda|kokos|noten|leber)[a-z]{4,7}$/],
+  ['meat_fish', /...(?:fleisch|vlees|wurst|wurstchen|worst|worstjes|schinken|speck|spek|spekjes|filets?|schnitzel|koteletts?|karbonades?|braten|rouladen?|steaks?|hack|gehakt|gehacktes|keulen?|schenkel|rippchen|lachs|zalm|forellen?|garnelen|garnalen)$/, /(?:frucht|vrucht|kokos)(?:fleisch|vlees)$/],
   ['bakery', /...(?:brot|brotchen|brood|broodjes?|semmeln?|kuchen|teig|deeg)$/],
-  ['drinks', /...(?:(?<!sch)wein|wijn|bier|saft|sap|limonade|likor|likeur|schnaps|(?:mineral|tafel|quell|mineraal|bron)wass?ser|mineraalwater|bronwater)$/],
+  ['drinks', /...(?:wein|wijn|bier|saft|sap|limonade|likor|likeur|schnaps|(?:mineral|tafel|quell|mineraal|bron)wass?ser|mineraalwater|bronwater)$/, /schwein$/],
   ['pantry', /...(?:mehl|meel|bloem|zucker|suiker|salz|zout|essig|azijn|olie|(?:kern|nuss|samen|raps|lein|distel|keim|brat|speise|pflanzen|kokos|truffel|chili)ol|nudeln|noedels|pasta|(?:lang|rund|basmati|jasmin|natur|voll)korn?reis|rijst|linsen|linzen|bohnen|bonen|erbsen|erwten|bruhe|bouillon|fond|sauce|sosse|saus|senf|mosterd|pulver|poeder|gewurz|kruiden|paste|samen|zaad|zaden|pitten|kerne|nusse|noten|mandeln|flocken|vlokken|griess|sirup|siroop|honig|honing|marmelade|konfiture|jam|schokolade|chocolade|aufstrich|extrakt|extract|aroma|starke|zetmeel|kekse|koekjes|blokjes|wurfel)$/],
 ];
 function byEnding(words: string[]): ItemCategory | null {
   for (const w of [...words].reverse()) {
     if (w.length < 6 || NOT_TO_EAT.test(w)) continue;
-    const hit = ENDS_IN.find(([, end]) => end.test(w));
+    const hit = ENDS_IN.find(([, end, not]) => end.test(w) && !not?.test(w));
     if (hit) return hit[0];
   }
   return null;
