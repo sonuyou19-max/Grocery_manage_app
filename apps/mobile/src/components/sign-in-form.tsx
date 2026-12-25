@@ -4,6 +4,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { FormField, PrimaryButton } from '@/components/form';
 import { Pressable } from '@/components/pressable';
 import { captureException } from '@/lib/monitoring';
+import { isReviewer } from '@/lib/review-access';
 import { readProfileName, useProfileName, writeProfileName } from '@/lib/profile-name';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/store/auth';
@@ -55,7 +56,7 @@ export function useSignIn(onDone: () => void) {
       setError(err);
       return;
     }
-    setNotice(t('auth.codeSent', { email: email.trim() }));
+    setNotice(isReviewer(email) ? null : t('auth.codeSent', { email: email.trim() }));
     setCode('');
     setPhase('code');
   };

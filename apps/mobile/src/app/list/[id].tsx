@@ -59,6 +59,7 @@ import { pictureFor } from "@/lib/item-picture";
 import { haptics } from "@/lib/haptics";
 import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
+import { oneWord } from "@/lib/one-word";
 import { cutGroups, sameRow, useEvent, useGrowing } from "@/lib/row";
 import { settleLayout } from "@/lib/settle-layout";
 import { useItemLeaving } from "@/lib/use-item-leaving";
@@ -67,6 +68,7 @@ import { useAuth } from "@/store/auth";
 import { useGroceries, useList, type Item } from "@/store/groceries";
 import { HoldStill } from "@/store/hold-still";
 import { useHousehold } from "@/store/household";
+import { currencySymbolFor } from "@/i18n/regions";
 import { useLocale } from "@/store/locale";
 import { usePantryIntel, type PurchaseDetail } from "@/store/pantry-intel";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
@@ -665,6 +667,7 @@ function ListDetail() {
                     <Text
                       style={[type.display, styles.onTint]}
                       numberOfLines={2}
+                      {...oneWord(list.name)}
                       accessibilityRole="header"
                     >
                       {list.name}
@@ -1099,7 +1102,7 @@ const SwipeableItemRow = memo(function SwipeableItemRow({
   onDelete: (item: Item) => void;
 }) {
   const { colors } = useTheme();
-  const { t, money } = useLocale();
+  const { t, currency, money } = useLocale();
   const tx = useSharedValue(0); // 0 = closed, -DELETE_WIDTH = open
   const startX = useSharedValue(0);
   const pastThreshold = useSharedValue(false);
@@ -1359,7 +1362,7 @@ const SwipeableItemRow = memo(function SwipeableItemRow({
                 {money(it.priceCents)}
               </Text>
             ) : (
-              <Text style={[type.price, { color: colors.muted }]}>＋ €</Text>
+              <Text style={[type.price, { color: colors.muted }]}>＋ {currencySymbolFor(currency)}</Text>
             )}
           </Pressable>
         </Animated.View>

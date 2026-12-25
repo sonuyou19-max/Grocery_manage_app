@@ -71,7 +71,8 @@ const FAB_RING = 4;
 const RING_SIZE = FAB_SIZE + FAB_RING * 2;
 
 const H_MARGIN = spacing.lg;
-const INNER_PAD = 6;
+// Room for the round ends: "Impostazioni", under the last tab, ran into the curve.
+const INNER_PAD = 12;
 // The active highlight hugs the icon (a compact lozenge), not the whole column.
 const BUBBLE_W = 58;
 const BUBBLE_H = 36;
@@ -379,7 +380,7 @@ function TabButton({
           style={[styles.label, { color: focused ? colors.accent : colors.muted }]}
           numberOfLines={1}
           adjustsFontSizeToFit
-          minimumFontScale={0.8}
+          minimumFontScale={0.7}
         >
           {label}
         </Text>

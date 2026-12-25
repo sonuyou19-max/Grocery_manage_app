@@ -15,6 +15,7 @@ import { forgetProfileName } from '@/lib/profile-name';
 import { syncLexicon } from '@/lib/item-lexicon';
 import { flushOutbox, setOutboxOwner } from '@/lib/outbox';
 import { forgetPushToken } from '@/lib/push';
+import { isReviewer } from '@/lib/review-access';
 import { endLogin, expectSignedIn, readExpiredSession, supabase } from '@/lib/supabase';
 import { useT } from '@/store/locale';
 
@@ -139,6 +140,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       user: session?.user ?? null,
       initializing,
       sendCode: async (email) => {
+        if (isReviewer(email)) return {};
         try {
           const { error } = await supabase.auth.signInWithOtp({
             email: email.trim(),
@@ -154,11 +156,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       },
       verifyCode: async (email, token) => {
         try {
-          const { data, error } = await supabase.auth.verifyOtp({
-            email: email.trim(),
-            token: token.trim(),
-            type: 'email',
-          });
+          const { data, error } = isReviewer(email)
+            ? await supabase.auth.signInWithPassword({ email: email.trim(), password: token.trim() })
+            : await supabase.auth.verifyOtp({
+                email: email.trim(),
+                token: token.trim(),
+                type: 'email',
+              });
           if (error) {
             return { error: cleanError(error, t('authError.codeWrong'), t) };
           }

@@ -118,6 +118,26 @@ const fail = (locale, lines) => {
 };
 
 /**
+ * Korb is on first-name terms with people, in every language. French had half a
+ * household page and all the storage tips in the formal voice, which no single
+ * sentence gives away. German "Sie" and "Ihr" can also mean "they" and "her", so
+ * only what cannot be anything else is looked for.
+ */
+const FORMAL = {
+  fr: /(?<![\p{L}])(?:vous|votre|vos|(?!chez|assez|nez|rez)[\p{L}]{2,}ez)(?![\p{L}])/iu,
+  es: /(?<![\p{L}])ustede?s?(?![\p{L}])/iu,
+  de: /(?<![\p{L}])(?:Ihnen|(?:können|möchten|haben|müssen|sollten) Sie)(?![\p{L}])/u,
+  nl: /(?<![\p{L}])(?:uw|u)(?![\p{L}])/iu,
+  pl: /(?<![\p{L}])(?:Państwo|Państwa|Pana|Pani)(?![\p{L}])/u,
+};
+for (const [locale, formal] of Object.entries(FORMAL)) {
+  const catalog = load(locale);
+  const shape = walk(catalog);
+  const said = [...shape.leaves, ...shape.plurals].filter((path) => Object.values(Object(at(catalog, path))).length > 0 && formal.test(JSON.stringify(at(catalog, path))));
+  if (said.length) fail(locale, said.map((path) => `formal voice: ${path}`));
+}
+
+/**
  * Every language the app offers must have its OWN registered plural rule.
  *
  * This is the check that would have caught the bug, and none of the ones below

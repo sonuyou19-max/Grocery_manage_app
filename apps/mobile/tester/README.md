@@ -6,6 +6,7 @@ Invented people use the real app on a pretend phone. They tap, type, lose the si
 pnpm tester                    every story, two to three minutes
 pnpm tester couple recipe      only these
 pnpm tester:live start alex    a phone you steer yourself, one step at a time
+node tester/store.mjs          the pictures for the app stores, in seven languages
 ```
 
 The report is `tester/out/report/index.html`. Nothing in `tester/out` is committed.
@@ -22,6 +23,7 @@ It needs Playwright with a browser, and ffmpeg for the films. Cloud sessions hav
 | `ai.mjs` | Fixed answers in place of the seven AI helpers. |
 | `homes.mjs` | Alex's household, for stories that do not start on day one. |
 | `live.mjs` | Steering a phone by hand. |
+| `store.mjs`, `store-words.mjs` | The store pictures, and what they say and show in each language. |
 | `run.mjs`, `report.mjs` | Runs the stories side by side and writes the report. |
 
 ## What it cannot tell you

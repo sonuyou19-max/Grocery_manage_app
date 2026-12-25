@@ -11,11 +11,13 @@
  * written from the text in the app rather than kept by hand.
  *
  *   node scripts/check-legal.mjs           checks
- *   node scripts/check-legal.mjs --write   also rewrites the copies in /legal
+ *   node scripts/check-legal.mjs --write   also rewrites the copies in /legal and /site
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { site } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
@@ -56,6 +58,15 @@ const [termsTitle, ...termsRest] = terms.split('\n\n');
 const termsFile = `${termsTitle}\n\n${note.replace('description of how Korb\n> works', 'draft of the\n> terms')}\n\n${termsRest.join('\n\n')}\n`;
 const termsTarget = join(ROOT, 'legal', 'terms-of-service.md');
 if (process.argv.includes('--write')) writeFileSync(termsTarget, termsFile);
+const pages = site(body, terms);
+for (const [path, text] of Object.entries(pages)) {
+  const at = join(ROOT, 'site', path);
+  if (process.argv.includes('--write')) {
+    mkdirSync(dirname(at), { recursive: true });
+    writeFileSync(at, text);
+  }
+  check(`the web page ${path} is up to date`, existsSync(at) && read(at) === text, 'Run: node scripts/check-legal.mjs --write');
+}
 check('so are the published terms', terms !== '' && read(termsTarget) === termsFile,
   'Run: node scripts/check-legal.mjs --write');
 // An iPhone reader is sent to a shop that is not theirs, and Apple refuses the

@@ -35,6 +35,8 @@ export class Server {
     this.fault = null;
     /** Days until the free Plus month is over. */
     this.trialDays = 30;
+    /** Whether Plus is on sale. Off, nothing is locked and nothing says Plus. */
+    this.selling = true;
   }
 
   /* ------------------------------ people ------------------------------ */
@@ -100,7 +102,7 @@ export class Server {
     else if (p.startsWith('/rest/v1/rpc/')) out = this.rpc(p.split('/').pop(), body ?? {}, who);
     else if (p.startsWith('/rest/v1/')) out = this.rest(p.split('/').pop(), method, u, headers, body, who);
     else if (p.startsWith('/functions/v1/')) {
-      out = await answer(p.split('/').pop(), body ?? {});
+      out = await (this.answer ?? answer)(p.split('/').pop(), body ?? {});
     } else out = { status: 404, body: { message: `no such address: ${p}` } };
 
     entry.status = out.status;
@@ -118,6 +120,11 @@ export class Server {
         return { status: 403, body: { code: 'otp_expired', error_code: 'otp_expired', msg: 'Token has expired or is invalid' } };
       }
       return { status: 200, body: this.session(this.person(body.email)) };
+    }
+    if (path === 'token' && u.searchParams.get('grant_type') === 'password') {
+      // Capitals in an address do not matter to Supabase either.
+      const p = this.people.find((x) => x.email === body?.email?.toLowerCase() && x.password && x.password === body.password);
+      return p ? { status: 200, body: this.session(p) } : { status: 400, body: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' } };
     }
     if (path === 'token') {
       const p = this.people.find((x) => `r-${x.id}` === body?.refresh_token);
@@ -272,7 +279,7 @@ export class Server {
           status: 200,
           body: [{
             entitled, trial_ends_at: iso(who.trialEnds), subscribed_until: who.plus ? iso(Date.now() + 200 * DAY) : null,
-            history_cutoff: iso(Date.now() - (entitled ? 365 : 30) * DAY), plus_gate_active: true,
+            history_cutoff: iso(Date.now() - (entitled ? 365 : 30) * DAY), plus_gate_active: this.selling,
           }],
         };
       case 'create_household': {

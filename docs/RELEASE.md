@@ -267,12 +267,14 @@ working feels like being done.
 
 ## 2. Legal
 
-- Fill every `[PLACEHOLDER]` in `/legal/privacy-policy.md`, `/legal/terms-of-service.md`,
-  and the mirrored copy in `apps/mobile/src/lib/legal.ts`.
-- Have them reviewed by a professional.
-- Host both (any static URL) and set `PRIVACY_URL` / `TERMS_URL` in
-  `apps/mobile/src/lib/legal.ts`. The App Store / Play listings require a
-  hosted Privacy Policy URL.
+- The policy and the terms are written once, in `apps/mobile/src/lib/legal.ts`.
+  `node apps/mobile/scripts/check-legal.mjs --write` writes the copies in
+  `/legal` and the web pages in `/site`.
+- Have both reviewed by a professional.
+- Put the folder `/site` online at korb.app. It is plain files, so any web host
+  will do. Both stores ask for the address of the policy, Apple for a help page,
+  and Google for a page about deleting an account. All four are in there.
+- Send an email to support@korb.app and see that it arrives. All of them name it.
 
 ## 3. Monitoring
 
@@ -365,6 +367,8 @@ on conflict (user_id) do update set current_period_end = excluded.current_period
 ## 4. Accounts & tooling
 
 - Apple Developer Program ($99/yr) and Google Play Console ($25 one-time).
+- A personal Google account opened after November 2023 has to run a closed test
+  with 12 people for 14 days in a row before it may publish.
 - `npm i -g eas-cli && eas login`
 - From `apps/mobile/`: `eas init` (writes `extra.eas.projectId` into app.json).
 - Confirm the bundle id / package `app.korb.mobile` is the identity you want —
@@ -489,14 +493,18 @@ eas submit --profile production --platform ios
 eas submit --profile production --platform android
 ```
 
+Korb never records sound, so `app.json` tells the camera plugin to leave the
+microphone out and there is no text about it. If Apple writes back after an upload
+with **ITMS-90683, missing purpose string NSMicrophoneUsageDescription**, set
+`microphonePermission` in `app.json` to one honest sentence ("Korb does not record
+sound.") and build again.
+
+From April 2027 Apple takes only builds made with the iOS 27 SDK.
+
 ## 7. Store listings
 
-- See `docs/STORE_LISTING.md` for name, subtitle, description, keywords, and
-  the data-safety / privacy questionnaire answers.
-- Screenshots must be captured from the running app per device size.
-- After you have the public store URLs, set `APP_DOWNLOAD_URL` in
-  `apps/mobile/src/app/list/[id].tsx` so the WhatsApp invite shares a download
-  link alongside the join code.
+Everything to fill in is in `docs/store/`: texts, form answers, the reviewers'
+account, pictures, and what to change after the first release.
 
 ## Pre-submit smoke test (on a real build, not Expo Go)
 

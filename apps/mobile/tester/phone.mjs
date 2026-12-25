@@ -33,12 +33,12 @@ const ESC = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = (what) => (what instanceof RegExp ? { src: what.source, flags: what.flags.replace('g', '') } : { src: ESC(what), flags: 'i', text: String(what).toLowerCase() });
 
 export class Phone {
-  static async open(browser, server, { name = 'phone', out, language = 'en', region = 'DE', scheme = 'light', width = 390, height = 844, film = true, watch = null, holds = null } = {}) {
+  static async open(browser, server, { name = 'phone', out, language = 'en', region = 'DE', scheme = 'light', width = 390, height = 844, scale = 2, film = true, watch = null, holds = null } = {}) {
     const p = new Phone();
     Object.assign(p, { name, out, server, steps: [], findings: [], offline: false, lines: new Set(), n: 0, watch, started: Date.now(), locale: language });
     if (out) mkdirSync(out, { recursive: true });
     p.ctx = await browser.newContext({
-      viewport: { width, height }, deviceScaleFactor: 2, colorScheme: scheme, hasTouch: true,
+      viewport: { width, height }, deviceScaleFactor: scale, colorScheme: scheme, hasTouch: true,
       locale: { en: 'en-GB', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL', pl: 'pl-PL' }[language],
       timezoneId: 'Europe/Berlin', permissions: ['clipboard-read', 'clipboard-write'],
       ...(film && out ? { recordVideo: { dir: out, size: { width, height } } } : {}),

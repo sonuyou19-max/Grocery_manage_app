@@ -15,6 +15,7 @@ import { TAB_BAR_GAP, TAB_BAR_HEIGHT } from '@/components/floating-tab-bar';
 import { MeshBackground } from '@/components/mesh-background';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
+import { oneWord } from '@/lib/one-word';
 import { useT } from '@/store/locale';
 import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
 
@@ -162,7 +163,7 @@ export function Screen({ title, eyebrow, subtitle, hasFab, headerAction, onBack,
                       and an "n" on a narrow phone. */}
                   <Text
                     style={[type.display, { color: colors.ink }]}
-                    {...(/\s/.test(title.trim()) ? null : { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.6 })}
+                    {...oneWord(title)}
                   >
                     {title}
                   </Text>

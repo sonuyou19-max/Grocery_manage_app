@@ -32,35 +32,36 @@ export function list(server, home, name, position = 0, shop = null) {
 }
 
 /** Alex, who has used Korb for months: two lists, a pantry, prices from four shops. */
-export function alex(server, { trial = 'plus' } = {}) {
+export function alex(server, { trial = 'plus', say = (s) => s, shops = SHOPS } = {}) {
   const me = server.person('alex@example.com');
   me.created_at = iso(200);
   if (trial === 'over') me.trialEnds = Date.now() - 5 * DAY;
   else me.plus = true;
-  const home = store(server, 'households', { id: id(), name: 'Home', created_at: iso(200), invite_code: 'KORB42' });
+  const home = store(server, 'households', { id: id(), name: say('Home'), created_at: iso(200), invite_code: 'KORB42' });
   store(server, 'household_members', { household_id: home.id, user_id: me.id, role: 'owner', display_name: 'Alex', joined_at: iso(200) });
 
-  const weekly = list(server, home, 'Weekly shop', 0, 'rewe');
-  item(server, weekly, 'Tomatoes', 'fruit_veg', { quantity: 500, unit: 'g', price_cents: 229 });
-  item(server, weekly, 'Milk', 'dairy_eggs', { quantity: 2, unit: 'L', price_cents: 238 });
-  item(server, weekly, 'Bread', 'bakery', { price_cents: 349 });
-  item(server, weekly, 'Coffee', 'drinks', { price_cents: 599 });
-  item(server, weekly, 'Dish soap', 'household');
-  const brunch = list(server, home, 'Sunday brunch', 1);
-  item(server, brunch, 'Salmon', 'meat_fish', { price_cents: 899 });
-  item(server, brunch, 'Orange juice', 'drinks', { price_cents: 219 });
+  const weekly = list(server, home, say('Weekly shop'), 0, shops === SHOPS ? 'rewe' : null);
+  item(server, weekly, say('Tomatoes'), 'fruit_veg', { quantity: 500, unit: 'g', price_cents: 229 });
+  item(server, weekly, say('Milk'), 'dairy_eggs', { quantity: 2, unit: 'L', price_cents: 238 });
+  item(server, weekly, say('Bread'), 'bakery', { price_cents: 349 });
+  item(server, weekly, say('Coffee'), 'drinks', { price_cents: 599 });
+  item(server, weekly, say('Dish soap'), 'household');
+  const brunch = list(server, home, say('Sunday brunch'), 1);
+  item(server, brunch, say('Salmon'), 'meat_fish', { price_cents: 899 });
+  item(server, brunch, say('Orange juice'), 'drinks', { price_cents: 219 });
 
-  for (const [name, category, cents, every, ago] of HABITS) {
+  for (const [english, category, cents, every, ago] of HABITS) {
+    const name = say(english);
     store(server, 'pantry_items', {
       id: id(), household_id: home.id, name: key(name), category, stock_level: 1, avg_purchase_interval_days: every, last_purchased_at: iso(ago),
       predicted_out_at: null, created_at: iso(150), item_key: key(name), display_name: name, sample_count: 6, snooze_until: null,
-      keep_stocked: name === 'Milk', cadence_days: null, archived_at: null, home_list_id: weekly.id,
+      keep_stocked: english === 'Milk', cadence_days: null, archived_at: null, home_list_id: weekly.id,
     });
     for (let d = ago, k = 0; d < 140; d += every, k++) {
-      const shop = SHOPS[(k + name.length) % 5];
+      const shop = shops[(k + english.length) % 5];
       store(server, 'price_entries', {
         id: id(), household_id: home.id, item_name: name, store: shop, currency: 'EUR', recorded_at: iso(d), item_key: key(name), quantity: 1,
-        price_cents: Math.round(cents * (shop === 'aldi' ? 0.86 : shop === 'edeka' ? 1.12 : 1)), unit: null, category, bio: false, packs: 1,
+        price_cents: Math.round(cents * (shop === shops[1] ? 0.86 : shop === shops[3] ? 1.12 : 1)), unit: null, category, bio: false, packs: 1,
         brand: null, receipt_id: null, description: null,
       });
     }

@@ -40,7 +40,7 @@ function sentence(text) {
     });
 }
 
-const line = (raw, product, cents, x = {}) => ({
+export const line = (raw, product, cents, x = {}) => ({
   raw, kind: 'item', product, expanded: product, translated: null, brand: null, section: null, multiplier: null,
   multiplierDp: null, unit: null, packSize: null, packUnit: null, unitPriceCents: null, unitPriceDp: null,
   totalCents: cents, confidence: 'high', ...about(product), group: undefined, ...x,

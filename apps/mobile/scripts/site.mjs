@@ -1,0 +1,157 @@
+/**
+ * The web pages the stores ask for: policy, terms, help, and how to have an
+ * account deleted. Plain files in /site, for any web host.
+ *
+ * The policy and the terms are the app's own texts, so the page and the app
+ * cannot say different things. `node scripts/check-legal.mjs --write` writes
+ * them, and without --write it fails when they are out of date.
+ */
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** The little of markdown that lib/legal uses. */
+const inline = (s) =>
+  esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/[\w.]+@[\w.]+\w/g, (m) => `<a href="mailto:${m}">${m}</a>`);
+
+function html(markdown) {
+  const out = [];
+  let list = false;
+  for (const block of markdown.trim().split(/\n+/)) {
+    if (list && !block.startsWith('- ')) {
+      out.push('</ul>');
+      list = false;
+    }
+    if (block.startsWith('# ')) out.push(`<h1>${inline(block.slice(2))}</h1>`);
+    else if (block.startsWith('## ')) out.push(`<h2 id="${slug(block.slice(3))}">${inline(block.slice(3))}</h2>`);
+    else if (block.startsWith('- ')) {
+      if (!list) out.push('<ul>');
+      list = true;
+      out.push(`<li>${inline(block.slice(2))}</li>`);
+    } else out.push(`<p>${inline(block)}</p>`);
+  }
+  if (list) out.push('</ul>');
+  return out.join('\n');
+}
+
+const PAGES = [
+  ['support', 'Help'],
+  ['delete-account', 'Delete your account'],
+  ['privacy', 'Privacy'],
+  ['terms', 'Terms'],
+];
+
+const page = (at, title, about, body) => {
+  const up = at ? '../' : '';
+  const links = PAGES.map(([path, name]) =>
+    path === at ? `<span aria-current="page">${name}</span>` : `<a href="${up}${path}/">${name}</a>`,
+  );
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${about}">
+<link rel="icon" href="${up}icon.png">
+<link rel="stylesheet" href="${up}style.css">
+</head>
+<body>
+<header>
+<a class="mark" href="${up || './'}"><img src="${up}mark.png" alt="" width="44" height="44">Korb</a>
+<nav aria-label="Pages">${links.join('\n')}</nav>
+</header>
+<main>
+${body}
+</main>
+<footer>Korb is made by Sonu Kumar Suman, in Belgium. <a href="mailto:support@korb.app">support@korb.app</a></footer>
+</body>
+</html>
+`;
+};
+
+const HOME = `
+# One basket for the whole household
+
+Korb is a shopping list you share. Add things in your own words, and everyone at home sees the same list. It sorts the list by aisle, reads your receipts, and notices what is about to run out.
+
+Korb is being prepared for the app stores.
+
+## Questions
+
+The answers most people need are on the help page. For anything else, write to support@korb.app.
+`;
+
+const SUPPORT = `
+# Help with Korb
+
+Write to **support@korb.app**. Say which phone you use and what you saw on the screen. A picture of the screen helps. Please leave out receipts and anything else you would rather keep to yourself.
+
+## The sign-in code does not arrive
+
+Look in your spam folder, and check the address you typed. A new code replaces the one before it, so use the latest. If nothing comes after a few minutes, write to us from the address you are trying to sign in with.
+
+## Sharing lists with someone
+
+Open Settings and tap your household. There is a code there to send. The other person installs Korb, signs in, chooses to join a household and enters the code. You then say yes to their request.
+
+## A receipt was read wrongly
+
+Tap a line to correct it before you save. Flat, in good light and with the whole receipt in the picture works best. A long receipt can be photographed in several parts.
+
+## Korb asks about an AI
+
+Reading receipts and recipes, sorting unknown items and the weekly text use an AI made by another company, Anthropic. Korb asks before it sends anything. Lists, sharing, the pantry and store cards work without it. You can change your answer in Settings, under AI help.
+
+## Changing phones
+
+Sign in on the new phone with the same email address, and your household is there. Store cards are kept only on the phone they were added on, so add those again.
+
+## Taking your data with you
+
+Settings, then Download my data, gives you a file with everything Korb holds about you.
+`;
+
+const DELETE = `
+# Delete your Korb account
+
+This page is for the app **Korb: Shared Grocery Lists**, made by Sonu Kumar Suman.
+
+## In the app
+
+- Open Korb and go to **Settings**.
+- Scroll to the end and tap **Delete account**.
+- Read what will be deleted and confirm. It happens at once and cannot be undone.
+
+## Without the app
+
+Write to **support@korb.app** from the email address of your account, and ask for it to be deleted. We may write back to that address to make sure it was you. We delete the account within 30 days.
+
+## What is deleted
+
+- Your account, your email address and the name you chose.
+- Your part in every household. A household you are alone in goes too, with its lists, pantry, prices and receipts.
+- Store cards, which are only on your phone.
+
+## What stays
+
+- Lists in a household that others are still in. They stay with them, without your name.
+- Backups, until our hosting provider overwrites them on its schedule.
+- Counts of how often AI features were used, for about a week. They stop abuse.
+- Words you had sorted, in a word list that does not say who used them.
+
+## Deleting only some of it
+
+You can keep the account and delete a list, a receipt or an item in the app. To have something else removed, write to **support@korb.app**.
+`;
+
+export function site(privacy, terms) {
+  return {
+    'index.html': page('', 'Korb: Shared Grocery Lists', 'A shopping list the whole household shares.', html(HOME)),
+    'support/index.html': page('support', 'Help with Korb', 'Answers and a way to reach us.', html(SUPPORT)),
+    'delete-account/index.html': page('delete-account', 'Delete your Korb account', 'How to delete your Korb account, and what is deleted.', html(DELETE)),
+    'privacy/index.html': page('privacy', 'Korb privacy policy', 'What Korb does with your data.', html(privacy)),
+    'terms/index.html': page('terms', 'Korb terms of service', 'The terms for using Korb.', html(terms)),
+  };
+}

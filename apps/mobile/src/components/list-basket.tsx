@@ -18,6 +18,7 @@ import { haptics } from '@/lib/haptics';
 import { listStatus } from '@/lib/list-status';
 import { basketTint } from '@/lib/list-tint';
 import { SPRING } from '@/lib/motion';
+import { oneWord } from '@/lib/one-word';
 import { supermarketLabel } from '@/lib/supermarkets';
 import type { List } from '@/store/groceries';
 import { useLocale } from '@/store/locale';
@@ -119,7 +120,7 @@ export const ListBasket = memo(function ListBasket({
               importantForAccessibility="no-hide-descendants"
             >
               <View style={hero ? styles.grow : null}>
-                <Text style={[hero ? type.h1 : type.h2, styles.ink]} numberOfLines={2}>
+                <Text style={[hero ? type.h1 : type.h2, styles.ink]} numberOfLines={2} {...oneWord(list.name)}>
                   {list.name}
                 </Text>
                 <Text style={[type.sub, styles.meta]} numberOfLines={2}>

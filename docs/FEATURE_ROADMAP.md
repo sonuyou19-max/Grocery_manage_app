@@ -190,7 +190,7 @@ in Settings.
   in the reader's language (migration 0011 adds `household_recaps.language`).
   Text-expansion pass done: sign-in actions wrap, the lists header hint
   shrinks, tab labels scale down. Store listings translated in
-  `docs/STORE_LISTING_LOCALIZED.md`.
+  `docs/store/texts`.
   - **Still open — native review.** Every locale is an AI draft. Worth a
     native read-through before launch, especially store titles/subtitles,
     which are hard to change later.

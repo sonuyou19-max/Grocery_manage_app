@@ -29,7 +29,7 @@
  *
  * Run with `pnpm --filter mobile check:money`.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -322,6 +322,19 @@ if (!/^€\d+\.\d{2}$/.test(midFlight)) {
   check('a group of the wrong length is refused', cents('1,23,456', '.'), null);
   check('empty is refused', cents('', ','), null);
   check('letters alone are refused', cents('abc', ','), null);
+}
+
+/*
+ * The hint for a missing price said "+ €" on every phone, also where people pay
+ * in pounds. A screen asks for the currency; it never writes one down.
+ */
+{
+  const tsx = readdirSync(join(here, '..', 'src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+  const written = tsx.filter((f) => {
+    const code = readFileSync(join(here, '..', 'src', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+    return /[€£]|\bzł\b/.test(code);
+  });
+  check('no screen writes a currency sign itself', written.join(', '), '');
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);
