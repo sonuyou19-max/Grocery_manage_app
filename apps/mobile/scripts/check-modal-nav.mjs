@@ -603,7 +603,7 @@ const HAS_SURFACE = /<GlassView\b|<Frosted\b|backgroundColor:\s*colors\.(surface
  * is not fine is drawing text and rows straight onto nothing, which is what the
  * receipt picker did.
  */
-const LAYS_OUT_ITSELF = /<(Text|Pressable|View|ScrollView|SectionList|FlatList)[\s>]/;
+const LAYS_OUT_ITSELF = /<(Text|Pressable|View|ScrollView|SheetScrollView|SectionList|FlatList)[\s>]/;
 
 const bare = sheetUsers.filter((rel) =>
   sheetRegions(code(read(rel) ?? '')).some(
@@ -640,14 +640,14 @@ const LISTING_SHEETS = [
 
 const unscrollable = LISTING_SHEETS.filter((rel) => {
   const text = code(read(rel) ?? '');
-  return !/<ScrollView/.test(text) || !/maxHeight:/.test(text);
+  return !/<SheetScrollView/.test(text) || !/maxHeight:/.test(text);
 });
 
 if (unscrollable.length) {
   fail(`${unscrollable.length} listing sheet(s) can no longer scroll within a bound`, [
     ...unscrollable.map((f) => `  ${f}`),
     '',
-    'A sheet that lists rows needs a ScrollView AND a numeric maxHeight on it.',
+    'A sheet that lists rows needs a SheetScrollView AND a numeric maxHeight on it.',
     'Without the cap the list grows until the screen clips it, and the rows',
     'past the fold cannot be reached at all.',
   ]);

@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Keyboard,
   Modal,
   StyleSheet,
   useWindowDimensions,
@@ -26,15 +27,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { Pressable } from "@/components/pressable";
+import { SheetPullArea, useSheetPull } from "@/components/sheet-pull";
 import { useDeferUntilClosed } from "@/lib/modal-nav";
-import { rubberBand, SPRING, springTo } from "@/lib/motion";
+import { SPRING } from "@/lib/motion";
 import { DURATION } from '@/lib/motion';
 import { radii, spacing, useTheme } from "@/theme";
 
@@ -83,8 +81,6 @@ interface SheetApi {
    * actually gone. Navigation and paywalls MUST go through this; see above.
    */
   dismiss: (action?: () => void) => void;
-  /** The pull-down gesture, for sheets that slide. Null for the others. */
-  drag: ReturnType<typeof Gesture.Pan> | null;
   /**
    * Whether this sheet dims the page behind it.
    *
@@ -118,30 +114,17 @@ export function useOnScrim(): boolean {
 }
 
 /**
- * The grab handle for a sliding sheet, with pull-to-dismiss already on it.
- *
- * Offered as a component rather than a raw gesture because WHERE the gesture
- * goes is the whole difficulty. It cannot go on the card: every one of these
- * sheets has a ScrollView in it, and a Pan covering the card fights the scroll
- * for the same downward drag. Bound to the handle — a strip nobody scrolls —
- * both work, which is exactly what item-sheet already did by hand.
- *
- * Renders the bar alone when the sheet is not a sliding one, so a child can use
- * it unconditionally.
+ * The bar at the top of a bottom sheet. It says the sheet can be pulled down;
+ * the pull itself is on the whole card (components/sheet-pull), because a bar
+ * you have to hit precisely is one people decide is broken.
  */
 export function SheetHandle() {
-  const ctx = useContext(Ctx);
   const { colors } = useTheme();
-  const bar = (
-    // A generous target around a small bar: the visible 36x4 is far under the
-    // 44dp minimum, and a handle you have to hit precisely is one users decide
-    // is decorative — which is what was reported.
-    <View style={styles.handleZone} collapsable={false}>
+  return (
+    <View style={styles.handleZone}>
       <View style={[styles.grabber, { backgroundColor: colors.line }]} />
     </View>
   );
-  if (!ctx?.drag) return bar;
-  return <GestureDetector gesture={ctx.drag}>{bar}</GestureDetector>;
 }
 
 /**
@@ -260,6 +243,18 @@ export function Sheet({
   const { height: screenH } = useWindowDimensions();
   const sheetY = useSharedValue(screenH);
 
+  // How far a folding sheet has been pulled. A sliding one is moved by sheetY.
+  const pulled = useSharedValue(0);
+  const pull = useSheetPull({
+    y: motion === "slide" ? sheetY : pulled,
+    open: visible,
+    fold: motion !== "slide",
+    onClose: () => {
+      Keyboard.dismiss();
+      onClose();
+    },
+  });
+
   useEffect(() => {
     if (visible) {
       setMounted(true);
@@ -296,7 +291,7 @@ export function Sheet({
           // 0.82, not 0: shrinking to nothing reads as a card being destroyed.
           // A shallow scale reads as one folding away, which is the thing
           // being said.
-          transform: [{ scale: 0.82 + progress.value * 0.18 }],
+          transform: [{ translateY: pulled.value }, { scale: 0.82 + progress.value * 0.18 }],
         },
   );
 
@@ -325,7 +320,7 @@ export function Sheet({
     opacity:
       motion === "slide"
         ? interpolate(sheetY.value, [0, screenH * 0.7], [1, 0], Extrapolation.CLAMP)
-        : progress.value,
+        : progress.value * interpolate(pulled.value, [0, screenH * 0.7], [1, 0], Extrapolation.CLAMP),
   }));
 
   // Keyed on `mounted`, the Modal's real visibility — not on `visible`, which
@@ -340,48 +335,9 @@ export function Sheet({
     [whenClosed, onClose],
   );
 
-  /*
-   * Pull down to dismiss, for sliding sheets.
-   *
-   * Past 110px of travel, or thrown faster than 800px/s, it goes; otherwise it
-   * springs back carrying the release velocity, so letting go mid-drag
-   * continues the motion rather than restarting it. The numbers are
-   * item-sheet's, deliberately — that sheet is the one users have learned the
-   * feel of, and two bottom sheets with different dismiss thresholds is the
-   * same inconsistency in a subtler form.
-   *
-   * Dismissing just flips `visible`; the effect above then springs from
-   * wherever the finger left the sheet down to screenH, so the hand-off is
-   * continuous without the gesture needing to own the exit.
-   */
-  const drag = useMemo(
-    () =>
-      Gesture.Pan()
-        // Only after a deliberate downward move, so a tap on the handle is
-        // still a tap and a horizontal swipe is left alone.
-        .activeOffsetY(8)
-        .onUpdate((e) => {
-          // Down tracks the finger exactly; up rubber-bands, so dragging a
-          // sheet that is already fully open pushes back instead of nothing
-          // happening.
-          sheetY.value =
-            e.translationY >= 0
-              ? e.translationY
-              : -rubberBand(-e.translationY, 0, 44);
-        })
-        .onEnd((e) => {
-          if (sheetY.value > 110 || e.velocityY > 800) {
-            runOnJS(onClose)();
-          } else {
-            sheetY.value = springTo(0, e.velocityY, SPRING.sheet);
-          }
-        }),
-    [sheetY, onClose],
-  );
-
   const api = useMemo<SheetApi>(
-    () => ({ dismiss, drag: motion === "slide" ? drag : null, scrim }),
-    [dismiss, drag, motion, scrim],
+    () => ({ dismiss, scrim }),
+    [dismiss, scrim],
   );
 
   /*
@@ -415,6 +371,20 @@ export function Sheet({
    * targets themselves, so a tap in the gutter or the cleared strip falls
    * through to the catcher below and closes the sheet, as it always did.
    */
+  const card = (
+    <Animated.View
+      collapsable={false}
+      style={[
+        styles.card,
+        align === "center" ? styles.originCenter : styles.originEnd,
+        cardStyle,
+        cardAnim,
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+
   const body = (
     <View style={styles.fill}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -446,16 +416,7 @@ export function Sheet({
             outgrows the screen cannot shrink and its ScrollView never becomes
             scrollable; it just runs off the edge. */}
         <View pointerEvents="box-none" style={styles.cardWrap}>
-          <Animated.View
-            style={[
-              styles.card,
-              align === "center" ? styles.originCenter : styles.originEnd,
-              cardStyle,
-              cardAnim,
-            ]}
-          >
-            {children}
-          </Animated.View>
+          {align === "center" ? card : <SheetPullArea pull={pull}>{card}</SheetPullArea>}
         </View>
       </View>
     </View>
@@ -501,8 +462,6 @@ export function Sheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // 44dp of grabbable height around a 4dp bar. The bar is the affordance; the
-  // zone is what makes it work with a thumb.
   handleZone: {
     height: 28,
     paddingTop: spacing.sm,

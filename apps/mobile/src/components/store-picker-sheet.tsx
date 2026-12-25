@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { GlassView } from '@/components/glass';
 import { Pressable } from '@/components/pressable';
 import { Sheet, SheetHandle } from '@/components/sheet';
+import { SheetScrollView } from '@/components/sheet-pull';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { haptics } from '@/lib/haptics';
@@ -92,7 +93,7 @@ export function StorePickerSheet({
           <Text style={[type.h2, { color: colors.ink }]}>{t('receipt.storeTitle')}</Text>
         </View>
 
-        <ScrollView {...scrollIndicator} contentContainerStyle={styles.list}>
+        <SheetScrollView {...scrollIndicator} contentContainerStyle={styles.list}>
           {/*
             Typing a new one is FIRST, not buried at the bottom of forty chains.
             The reason somebody opens this picker having already been offered a
@@ -150,7 +151,7 @@ export function StorePickerSheet({
               {value === c.id && <Ionicons name="checkmark" size={20} color={colors.accent} />}
             </Pressable>
           ))}
-        </ScrollView>
+        </SheetScrollView>
       </GlassView>
 
       <TextPromptModal

@@ -1,12 +1,13 @@
 import type { ItemCategory } from "@korb/shared";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BasketIcon, NewBasketIcon } from "@/components/basket-icon";
 import { ItemEmoji } from "@/components/item-emoji";
 import { Pressable } from "@/components/pressable";
 import { Sheet } from "@/components/sheet";
+import { SheetScrollView } from "@/components/sheet-pull";
 import { GlassView } from "@/components/glass";
 import { TextPromptModal } from "@/components/text-prompt-modal";
 import { listStatus, pileOf } from "@/lib/list-status";
@@ -84,7 +85,7 @@ export function ListPickerSheet({
             </Text>
           </View>
 
-          <ScrollView
+          <SheetScrollView
             {...scrollIndicator}
             style={[styles.scroll, { maxHeight: Math.round(height * 0.5) }]}
           >
@@ -106,7 +107,7 @@ export function ListPickerSheet({
                 </View>
               </Pressable>
             ))}
-          </ScrollView>
+          </SheetScrollView>
 
           {/* Under the scroll rather than in it, so it is there however many
               lists a household has. */}

@@ -990,7 +990,7 @@ check(
   check(
     'the header sits outside the scroll area',
     sheet.indexOf('styles.pinnedHead') > 0 &&
-      sheet.indexOf('styles.pinnedHead') < sheet.indexOf('<ScrollView'),
+      sheet.indexOf('styles.pinnedHead') < sheet.indexOf('<SheetScrollView'),
     true,
   );
 

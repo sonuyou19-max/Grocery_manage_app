@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Modal, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -13,6 +14,7 @@ import { Basket, type BasketItem } from '@/components/basket';
 import { GlassView } from '@/components/glass';
 import { PickRow } from '@/components/pick-row';
 import { Pressable } from '@/components/pressable';
+import { SheetPullArea, SheetScrollView, useSheetPull } from '@/components/sheet-pull';
 import { haptics } from '@/lib/haptics';
 import { useDeferUntilClosed } from '@/lib/modal-nav';
 import {
@@ -135,9 +137,20 @@ export function RecipeReviewSheet({
     }
   }, [open, progress, whenReallyClosed]);
 
+  const pulled = useSharedValue(0);
+  const pull = useSheetPull({
+    y: pulled,
+    open,
+    fold: true,
+    onClose: () => {
+      Keyboard.dismiss();
+      onClose();
+    },
+  });
+
   const sheetStyle = useAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateY: (1 - progress.value) * 32 }],
+    transform: [{ translateY: (1 - progress.value) * 32 + pulled.value }],
   }));
   const backdropStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
 
@@ -225,6 +238,8 @@ export function RecipeReviewSheet({
       animationType="none"
       onRequestClose={onClose}
     >
+      {/* Gesture root per Modal window — see sheet.tsx. */}
+      <GestureHandlerRootView style={styles.window}>
       {/* Tap outside to close, as a layer UNDER the card rather than a pair of
           Pressables wrapped around it. An ancestor Pressable claims the JS
           responder on touch down, and on iOS that stops UIScrollView's pan from
@@ -237,7 +252,8 @@ export function RecipeReviewSheet({
         style={[StyleSheet.absoluteFill, styles.dim, backdropStyle]}
       />
       <View pointerEvents="box-none" style={styles.backdrop}>
-        <Animated.View style={sheetStyle}>
+        <SheetPullArea pull={pull}>
+        <Animated.View collapsable={false} style={sheetStyle}>
           <GlassView
             over="content"
             radius={radii.lg}
@@ -309,7 +325,7 @@ export function RecipeReviewSheet({
               </Text>
             )}
 
-            <ScrollView style={styles.scroll} {...scrollIndicator} keyboardShouldPersistTaps="handled">
+            <SheetScrollView style={styles.scroll} {...scrollIndicator} keyboardShouldPersistTaps="handled">
               {rows.map((r) => {
                 const much =
                   r.quantity == null ? null : amount(scaleQuantity(r.quantity, r.unit, factor), r.unit);
@@ -331,7 +347,7 @@ export function RecipeReviewSheet({
                   />
                 );
               })}
-            </ScrollView>
+            </SheetScrollView>
 
             <Pressable
               onPress={confirm}
@@ -344,7 +360,9 @@ export function RecipeReviewSheet({
             </Pressable>
           </GlassView>
         </Animated.View>
+        </SheetPullArea>
       </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -377,6 +395,7 @@ const styles = StyleSheet.create({
   // Its own layer so it can fade with the card instead of snapping on and off
   // with the Modal window.
   dim: { backgroundColor: 'rgba(12,18,10,0.45)' },
+  window: { flex: 1 },
   backdrop: { flex: 1, justifyContent: 'flex-end' },
   card: {
     paddingHorizontal: spacing.lg,

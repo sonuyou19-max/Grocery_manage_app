@@ -14,6 +14,7 @@ import { GlassView } from '@/components/glass';
 import { ItemEmoji } from '@/components/item-emoji';
 import { Pressable } from '@/components/pressable';
 import { Sheet, SheetHandle } from '@/components/sheet';
+import { SheetScrollView } from '@/components/sheet-pull';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { DayPicker } from '@/components/day-picker';
@@ -187,7 +188,7 @@ export function PurchaseSheet({
           </View>
         </View>
 
-        <ScrollView
+        <SheetScrollView
           {...scrollIndicator}
           style={styles.scrollArea}
           contentContainerStyle={styles.content}
@@ -398,7 +399,7 @@ export function PurchaseSheet({
               </StoreOption>
             </ScrollView>
           </Section>
-        </ScrollView>
+        </SheetScrollView>
 
         {/* Pinned, both of them. Save is the point of the sheet and Cancel is
             the way out of it, and neither may be something you have to scroll

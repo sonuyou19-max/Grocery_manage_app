@@ -4,7 +4,6 @@ import { useGoBack } from '@/lib/navigate';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   SectionList,
   StyleSheet,
   Text,
@@ -33,6 +32,7 @@ import { MeshBackground } from '@/components/mesh-background';
 import { Rule, TornEdge } from '@/components/receipt-paper';
 import { PressScale } from '@/components/press-scale';
 import { Sheet, SheetHandle } from '@/components/sheet';
+import { SheetScrollView } from '@/components/sheet-pull';
 import { currencySymbolFor } from '@/i18n';
 import { supermarketLabel } from '@/lib/supermarkets';
 import { DayPicker } from '@/components/day-picker';
@@ -1424,11 +1424,10 @@ export default function ReceiptReviewScreen() {
             The measured header is subtracted for the same reason the purchase
             ledger measures its own — see check-modal-nav, which pins that one.
           */}
-          <ScrollView
+          <SheetScrollView
             {...scrollIndicator}
             style={[styles.pickScroll, { maxHeight: Math.max(140, pickerCap - pickHeadHeight) }]}
             contentContainerStyle={styles.pickList}
-            bounces={false}
           >
             <Pressable
               onPress={() => {
@@ -1482,7 +1481,7 @@ export default function ReceiptReviewScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </SheetScrollView>
         </GlassView>
       </Sheet>
     </View>

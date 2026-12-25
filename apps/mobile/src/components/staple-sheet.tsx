@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState, type PropsWithChildren, type ReactNode } from "react";
 import {
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -14,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pressable } from "@/components/pressable";
 import { Sheet, SheetHandle, useSheetDismiss } from "@/components/sheet";
+import { SheetScrollView } from "@/components/sheet-pull";
 import { useLastPresent } from "@/lib/motion";
 import { GlassView } from "@/components/glass";
 import { ItemEmoji } from "@/components/item-emoji";
@@ -288,7 +288,7 @@ export function StapleSheet({
             </Pressable>
           </View>
         </View>
-        <ScrollView
+        <SheetScrollView
           {...scrollIndicator}
           style={styles.scrollArea}
           contentContainerStyle={styles.content}
@@ -492,7 +492,7 @@ export function StapleSheet({
             onPress={onStopBuying}
             tone="quiet"
           />
-        </ScrollView>
+        </SheetScrollView>
 
         {/* Outside the ScrollView, like the list's item sheet: the way out of a
             sheet must not be something you have to scroll to find. It also

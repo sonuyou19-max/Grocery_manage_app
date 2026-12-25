@@ -1,7 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Fragment, memo, useState } from "react";
 import {
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -10,7 +9,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pressable } from "@/components/pressable";
-import { Sheet, useSheetDismiss } from "@/components/sheet";
+import { Sheet, SheetHandle, useSheetDismiss } from "@/components/sheet";
+import { SheetScrollView } from "@/components/sheet-pull";
 import { ItemEmoji } from "@/components/item-emoji";
 import { TickBox } from "@/components/tick-box";
 import { haptics } from "@/lib/haptics";
@@ -44,7 +44,7 @@ interface WeeklyListSheetProps {
  */
 export function WeeklyListSheet({ visible, onClose, ...body }: WeeklyListSheetProps) {
   return (
-    <Sheet visible={visible} onClose={onClose} scrim gutter={0}>
+    <Sheet visible={visible} onClose={onClose} scrim gutter={0} motion="slide">
       {/* The Modal inside a Sheet only builds its children while it is showing,
           so this starts afresh every time the sheet opens. */}
       <Body onClose={onClose} {...body} />
@@ -95,7 +95,7 @@ function Body({
 
   return (
     <View style={[styles.sheet, { backgroundColor: colors.surface }]}>
-      <View style={[styles.grab, { backgroundColor: colors.line }]} />
+      <SheetHandle />
 
       <View style={styles.header}>
         <Text style={[type.h2, styles.grow, { color: colors.ink }]} accessibilityRole="header">
@@ -139,7 +139,7 @@ function Body({
         )}
       </View>
 
-      <ScrollView
+      <SheetScrollView
         {...scrollIndicator}
         style={[styles.scrollArea, { maxHeight: winH * 0.55 }]}
         contentContainerStyle={styles.body}
@@ -160,7 +160,7 @@ function Body({
             </Fragment>
           )}
         </Growing>
-      </ScrollView>
+      </SheetScrollView>
 
       <BuildFooter
         count={count}
@@ -279,13 +279,6 @@ const styles = StyleSheet.create({
      * is only ever as tall as its content and nothing has to be squeezed.
      */
     overflow: "hidden",
-  },
-  grab: {
-    width: 44,
-    height: 5,
-    borderRadius: 3,
-    alignSelf: "center",
-    marginBottom: spacing.sm,
   },
   header: {
     flexDirection: "row",

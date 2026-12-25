@@ -102,6 +102,7 @@ const TOUCHABLE = [
 /** Anything that scrolls natively and therefore needs the touch to reach it. */
 const SCROLLER = [
   'ScrollView',
+  'SheetScrollView',
   'Animated.ScrollView',
   'FlatList',
   'Animated.FlatList',

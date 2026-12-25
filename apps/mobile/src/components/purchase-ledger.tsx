@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -12,6 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pressable } from "@/components/pressable";
 import { Sheet } from "@/components/sheet";
+import { SheetScrollView } from "@/components/sheet-pull";
 import { GlassView } from "@/components/glass";
 import { ItemEmoji } from "@/components/item-emoji";
 import { PriceLine } from "@/components/price-line";
@@ -173,7 +173,7 @@ export function PurchaseLedger({
           </Pressable>
         </View>
 
-        <ScrollView
+        <SheetScrollView
           /* Shown, not hidden. A year of shopping is a long list and this is
              the only thing on screen that says it continues below the fold —
              which is exactly what "something is hidden down there" looked
@@ -189,7 +189,6 @@ export function PurchaseLedger({
           // short history does not leave empty space with the rows stranded
           // at the top.
           style={[styles.scroll, { maxHeight: scrollCap }]}
-          bounces={false}
         >
           {/* One price is a fact, not a line. It is in the list below. */}
           {history.points.length > 1 && (
@@ -344,7 +343,7 @@ export function PurchaseLedger({
             </View>
             );
           })}
-        </ScrollView>
+        </SheetScrollView>
       </GlassView>
     </Sheet>
   );

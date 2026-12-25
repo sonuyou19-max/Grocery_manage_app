@@ -1,6 +1,5 @@
 import { Children, useState, type ReactNode } from "react";
 import {
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -11,6 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pressable } from "@/components/pressable";
 import { Sheet, SheetHandle } from "@/components/sheet";
+import { SheetScrollView } from "@/components/sheet-pull";
 import { GlassView } from "@/components/glass";
 import { useT } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
@@ -184,7 +184,7 @@ export function OverflowSheet({
             {t("common.inTotal", { count: Children.toArray(children).length })}
           </Text>
         </View>
-        <ScrollView
+        <SheetScrollView
           // The measured ceiling, not a constant: see the note above. flexGrow
           // 0 keeps a SHORT list at its own height, so this is a ceiling and
           // never a floor — three staples still get a three-row sheet.
@@ -193,7 +193,7 @@ export function OverflowSheet({
           {...scrollIndicator}
         >
           {children}
-        </ScrollView>
+        </SheetScrollView>
         <Pressable
           onPress={onClose}
           style={styles.done}

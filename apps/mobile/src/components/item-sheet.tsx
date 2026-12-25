@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, {
   cancelAnimation,
@@ -27,13 +27,14 @@ import { UNITS } from '@korb/shared';
 
 import { Frosted } from '@/components/frosted';
 import { Pressable } from '@/components/pressable';
+import { SheetPullArea, SheetScrollView, useSheetPull } from '@/components/sheet-pull';
 import { SupermarketBadge } from '@/components/supermarket-badge';
 import { canonicalStore, supermarketLabel } from '@/lib/supermarkets';
 import { TextPromptModal } from '@/components/text-prompt-modal';
 import { currencySymbolFor } from '@/i18n';
 import { categoryLabel, CATEGORY_ORDER } from '@/lib/categorize';
 import { haptics } from '@/lib/haptics';
-import { rubberBand, SPRING, springTo, useLastPresent } from '@/lib/motion';
+import { SPRING, useLastPresent } from '@/lib/motion';
 import { rememberItemDetails } from '@/lib/item-memory';
 import { decimalMarkFor } from '@/i18n/regions';
 import {
@@ -193,25 +194,9 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
     );
   };
 
-  // Pull-down on the grab handle / header dismisses the sheet. Routing the
-  // dismiss through requestClose keeps the remember-on-close behaviour in one
-  // place for both the button and the gesture.
-  const dragGesture = Gesture.Pan()
-    .activeOffsetY(8)
-    .onUpdate((e) => {
-      // Downward tracks the finger exactly; upward rubber-bands, so dragging a
-      // sheet that is already fully open pushes back instead of doing nothing.
-      sheetY.value = e.translationY >= 0 ? e.translationY : -rubberBand(-e.translationY, 0, 44);
-    })
-    .onEnd((e) => {
-      if (sheetY.value > 110 || e.velocityY > 800) {
-        runOnJS(requestClose)(e.velocityY);
-      } else {
-        // Spring back carrying the velocity, so releasing mid-drag continues
-        // the motion rather than restarting it.
-        sheetY.value = springTo(0, e.velocityY, SPRING.sheet);
-      }
-    });
+  // Through requestClose like the X and the backdrop, so a pull remembers the
+  // unit and finishes the name too.
+  const pull = useSheetPull({ y: sheetY, open: itemId != null, onClose: requestClose });
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sheetY.value }],
@@ -246,32 +231,28 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
         <Animated.View style={[styles.backdrop, backdropStyle]}>
           <Pressable style={styles.fillPlain} onPress={() => requestClose()} />
         </Animated.View>
-        <Animated.View style={[styles.sheet, sheetStyle]}>
+        <SheetPullArea pull={pull}>
+        <Animated.View collapsable={false} style={[styles.sheet, sheetStyle]}>
           <Frosted
             over="content"
             intensity={scheme === 'dark' ? 40 : 60}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          {/* Drag zone: grab handle + header — pull down to dismiss */}
-          <GestureDetector gesture={dragGesture}>
-            <View collapsable={false}>
-              <View style={[styles.grab, { backgroundColor: colors.line }]} />
-              <View style={[styles.header, styles.headerZone]}>
-                {/* One title now. The sheet used to double as an
-                    "Added to Dairy" confirmation because adding opened it
-                    automatically; it no longer does, so every opening is an
-                    edit and the header can say so plainly. */}
-                <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
-                  {t('itemSheet.editItem')}
-                </Text>
-                <Pressable onPress={() => requestClose()} hitSlop={10}>
-                  <Ionicons name="close" size={24} color={colors.muted} />
-                </Pressable>
-              </View>
-            </View>
-          </GestureDetector>
-          <ScrollView
+          <View style={[styles.grab, { backgroundColor: colors.line }]} />
+          <View style={[styles.header, styles.headerZone]}>
+            {/* One title now. The sheet used to double as an
+                "Added to Dairy" confirmation because adding opened it
+                automatically; it no longer does, so every opening is an
+                edit and the header can say so plainly. */}
+            <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
+              {t('itemSheet.editItem')}
+            </Text>
+            <Pressable onPress={() => requestClose()} hitSlop={10}>
+              <Ionicons name="close" size={24} color={colors.muted} />
+            </Pressable>
+          </View>
+          <SheetScrollView
             {...scrollIndicator}
             style={styles.scrollArea}
             keyboardShouldPersistTaps="handled"
@@ -545,7 +526,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                 </StoreOption>
               </ScrollView>
             </Field>
-          </ScrollView>
+          </SheetScrollView>
 
           {/* Pinned footer — always reachable, above the keyboard */}
           <View
@@ -581,6 +562,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
             </Pressable>
           </View>
         </Animated.View>
+        </SheetPullArea>
       </KeyboardAvoidingView>
       </GestureHandlerRootView>
 

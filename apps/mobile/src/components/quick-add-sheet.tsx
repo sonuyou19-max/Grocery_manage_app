@@ -4,18 +4,13 @@ import {
   ActivityIndicator,
   Keyboard,
   Modal,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
-import {
-  Gesture,
-  GestureDetector,
-  GestureHandlerRootView,
-} from "react-native-gesture-handler";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   cancelAnimation,
@@ -35,9 +30,10 @@ import { Frosted } from "@/components/frosted";
 import { NotePad } from "@/components/note-pad";
 import { PickRow } from "@/components/pick-row";
 import { Pressable } from "@/components/pressable";
+import { SheetPullArea, SheetScrollView, useSheetPull } from "@/components/sheet-pull";
 import { haptics } from "@/lib/haptics";
 import { basketTint } from "@/lib/list-tint";
-import { rubberBand, SPRING, springTo } from "@/lib/motion";
+import { SPRING } from "@/lib/motion";
 import { dedupeByName, findEquivalent } from "@/lib/item-dup";
 import { parseQuickAdd } from "@/lib/quick-add";
 import { FAINT, PRINT } from "@/lib/receipt-paper";
@@ -127,27 +123,7 @@ export function QuickAddSheet({
     );
   };
 
-  /**
-   * Pull down on the grab handle to dismiss — the same gesture the item sheet
-   * has, so every sheet in the app answers to the same movement.
-   *
-   * Scoped to the handle and header rather than the whole sheet on purpose:
-   * this one holds a TextInput and a scrolling review list, and a pan over
-   * those would fight text selection and scrolling.
-   */
-  const dragGesture = Gesture.Pan()
-    .activeOffsetY(8)
-    .onUpdate((e) => {
-      sheetY.value =
-        e.translationY >= 0
-          ? e.translationY
-          : -rubberBand(-e.translationY, 0, 44);
-    })
-    .onEnd((e) => {
-      if (sheetY.value > 110 || e.velocityY > 800)
-        runOnJS(requestClose)(e.velocityY);
-      else sheetY.value = springTo(0, e.velocityY, SPRING.sheet);
-    });
+  const pull = useSheetPull({ y: sheetY, open: visible, onClose: requestClose });
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sheetY.value }],
@@ -237,34 +213,30 @@ export function QuickAddSheet({
           <Pressable style={styles.fillPlain} onPress={() => requestClose()} />
         </Animated.View>
 
-        <Animated.View style={[styles.sheet, sheetStyle]}>
+        <SheetPullArea pull={pull}>
+        <Animated.View collapsable={false} style={[styles.sheet, sheetStyle]}>
           <Frosted
             over="content"
             intensity={scheme === "dark" ? 40 : 60}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          {/* Drag zone: grab handle + header — pull down to dismiss */}
-          <GestureDetector gesture={dragGesture}>
-            <View>
-              <View style={[styles.grab, { backgroundColor: colors.line }]} />
+          <View style={[styles.grab, { backgroundColor: colors.line }]} />
 
-              <View style={styles.header}>
-                <Ionicons name="sparkles" size={20} color={colors.accent} />
-                <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
-                  {t("quickAdd.title")}
-                </Text>
-                <Pressable
-                  onPress={() => requestClose()}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel={t("common.close")}
-                >
-                  <Ionicons name="close" size={24} color={colors.muted} />
-                </Pressable>
-              </View>
-            </View>
-          </GestureDetector>
+          <View style={styles.header}>
+            <Ionicons name="sparkles" size={20} color={colors.accent} />
+            <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
+              {t("quickAdd.title")}
+            </Text>
+            <Pressable
+              onPress={() => requestClose()}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t("common.close")}
+            >
+              <Ionicons name="close" size={24} color={colors.muted} />
+            </Pressable>
+          </View>
 
           {phase === "review" && (
             <View style={styles.top}>
@@ -289,7 +261,7 @@ export function QuickAddSheet({
             </View>
           )}
           {phase === "review" ? (
-            <ScrollView
+            <SheetScrollView
               {...scrollIndicator}
               style={styles.scrollArea}
               contentContainerStyle={styles.rows}
@@ -313,12 +285,12 @@ export function QuickAddSheet({
                   }}
                 />
               ))}
-            </ScrollView>
+            </SheetScrollView>
           ) : (
             /* Scrollable so that on small screens — where the 88%-height cap
                minus the keyboard leaves less room than the content needs — the
                button and mic hint can still be scrolled into view. */
-            <ScrollView
+            <SheetScrollView
               {...scrollIndicator}
               style={styles.scrollArea}
               contentContainerStyle={styles.body}
@@ -376,7 +348,7 @@ export function QuickAddSheet({
                   {t("quickAdd.micHint")}
                 </Text>
               </View>
-            </ScrollView>
+            </SheetScrollView>
           )}
 
           {phase === "review" && (
@@ -417,6 +389,7 @@ export function QuickAddSheet({
               the screen bottom — so no gap ever shows at the sheet's corners. */}
           <Animated.View style={keyboardSpacerStyle} />
         </Animated.View>
+        </SheetPullArea>
       </GestureHandlerRootView>
     </Modal>
   );
