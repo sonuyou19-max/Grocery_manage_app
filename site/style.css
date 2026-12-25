@@ -68,7 +68,8 @@ body:has(main.home) header { padding-inline: max(20px, calc(50vw - 540px)); }
 .handle { position: absolute; inset: 0 11% -6px; border: 13px solid var(--edge); border-bottom: 0; border-radius: 74px 74px 0 0; }
 
 /* The big basket: what is ticked below is in it. */
-.pile { position: relative; height: 176px; }
+/* The ones not in it wait above, unseen, and must not catch a tap meant for what is there. */
+.pile { position: relative; height: 176px; pointer-events: none; }
 .pile div { position: absolute; inset: auto 0 -14px; display: flex; justify-content: center; z-index: 1; }
 .pile .back { bottom: 40px; z-index: 0; }
 .pile img { width: 92px; height: 92px; margin: 0 -46px; opacity: 0; transform: translateY(-150px) rotate(-30deg); transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.6, 1), margin 0.35s, opacity 0.15s; }
