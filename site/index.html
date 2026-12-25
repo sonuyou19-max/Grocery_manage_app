@@ -4,25 +4,140 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Korb: Shared Grocery Lists</title>
-<meta name="description" content="A shopping list the whole household shares.">
+<meta name="description" content="One shopping list for your whole household. It sorts itself and plans ahead.">
+<link rel="canonical" href="https://korb.app/">
+<link rel="alternate" hreflang="en" href="https://korb.app/">
+<link rel="alternate" hreflang="de" href="https://korb.app/de/">
+<link rel="alternate" hreflang="fr" href="https://korb.app/fr/">
+<link rel="alternate" hreflang="it" href="https://korb.app/it/">
+<link rel="alternate" hreflang="es" href="https://korb.app/es/">
+<link rel="alternate" hreflang="nl" href="https://korb.app/nl/">
+<link rel="alternate" hreflang="pl" href="https://korb.app/pl/">
+<link rel="alternate" hreflang="x-default" href="https://korb.app/">
+<meta property="og:title" content="Korb: Shared Grocery Lists">
+<meta property="og:description" content="One shopping list for your whole household. It sorts itself and plans ahead.">
+<meta property="og:image" content="https://korb.app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
+<script src="basket.js" defer></script>
 </head>
 <body>
 <header>
 <a class="mark" href="./"><img src="mark.png" alt="" width="44" height="44">Korb</a>
 <nav aria-label="Pages"><a href="support/">Help</a>
-<a href="delete-account/">Delete your account</a>
 <a href="privacy/">Privacy</a>
 <a href="terms/">Terms</a></nav>
 </header>
-<main>
-<h1>One basket for the whole household</h1>
-<p>Korb is a shopping list you share. Add things in your own words, and everyone at home sees the same list. It sorts the list by aisle, reads your receipts, and notices what is about to run out.</p>
-<p>Korb is being prepared for the app stores.</p>
-<h2 id="questions">Questions</h2>
-<p>The answers most people need are on the help page. For anything else, write to <a href="mailto:support@korb.app">support@korb.app</a>.</p>
+<main class="home">
+<nav class="languages" aria-label="Languages"><span aria-current="page" aria-label="English">EN</span>
+<a href="de/" lang="de" hreflang="de" aria-label="Deutsch">DE</a>
+<a href="fr/" lang="fr" hreflang="fr" aria-label="Français">FR</a>
+<a href="it/" lang="it" hreflang="it" aria-label="Italiano">IT</a>
+<a href="es/" lang="es" hreflang="es" aria-label="Español">ES</a>
+<a href="nl/" lang="nl" hreflang="nl" aria-label="Nederlands">NL</a>
+<a href="pl/" lang="pl" hreflang="pl" aria-label="Polski">PL</a></nav>
+<section class="hero">
+<div class="words">
+<h1>Every list is a basket</h1>
+<p class="lead">Korb is the shopping list your whole household shares. It sorts itself and plans ahead.</p>
+<p class="tag">Coming to the App Store and Google Play</p>
+</div>
+<form class="fill" autocomplete="off">
+<div class="basket green big">
+<div class="pile" aria-hidden="true"><span class="handle"></span>
+<div class="back"><img class="p4" src="pictures/avocado.webp" alt="" width="224" height="224"><img class="p5" src="pictures/egg.webp" alt="" width="224" height="224"><img class="p6" src="pictures/orange-juice.webp" alt="" width="224" height="224"><img class="p7" src="pictures/spaghetti.webp" alt="" width="224" height="224"></div>
+<div><img class="p0" src="pictures/tomato.webp" alt="" width="224" height="224"><img class="p1" src="pictures/milk.webp" alt="" width="224" height="224"><img class="p2" src="pictures/bread.webp" alt="" width="224" height="224"><img class="p3" src="pictures/banana.webp" alt="" width="224" height="224"></div>
+</div>
+<div class="rim"></div>
+<div class="front">
+<p class="name">Weekly shop</p>
+<output data-none="Nothing on it yet" data-counts="[&quot;1 to buy&quot;,&quot;2 to buy&quot;,&quot;3 to buy&quot;,&quot;4 to buy&quot;,&quot;5 to buy&quot;,&quot;6 to buy&quot;,&quot;7 to buy&quot;,&quot;8 to buy&quot;]">3 to buy</output>
+</div>
+</div>
+<fieldset>
+<legend>Tap to fill the basket</legend>
+<label><input type="checkbox" id="g0" checked><img src="pictures/tomato.webp" alt="" width="224" height="224"><span>Tomatoes</span></label>
+<label><input type="checkbox" id="g1" checked><img src="pictures/milk.webp" alt="" width="224" height="224"><span>Milk</span></label>
+<label><input type="checkbox" id="g2" checked><img src="pictures/bread.webp" alt="" width="224" height="224"><span>Bread</span></label>
+<label><input type="checkbox" id="g3"><img src="pictures/banana.webp" alt="" width="224" height="224"><span>Bananas</span></label>
+<label><input type="checkbox" id="g4"><img src="pictures/avocado.webp" alt="" width="224" height="224"><span>Avocados</span></label>
+<label><input type="checkbox" id="g5"><img src="pictures/egg.webp" alt="" width="224" height="224"><span>Eggs</span></label>
+<label><input type="checkbox" id="g6"><img src="pictures/orange-juice.webp" alt="" width="224" height="224"><span>Orange juice</span></label>
+<label><input type="checkbox" id="g7"><img src="pictures/spaghetti.webp" alt="" width="224" height="224"><span>Spaghetti</span></label>
+</fieldset>
+</form>
+</section>
+<section class="baskets">
+<article class="basket blue">
+<div class="peek"><span class="handle"></span><img src="pictures/en/list.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>One list for everyone at home</h2>
+<p>Everyone at home sees the same list, live. Whoever picks up the milk ticks it off, and nobody buys it twice.</p>
+</div>
+</article>
+<article class="basket purple">
+<div class="peek"><span class="handle"></span><img src="pictures/en/quick.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Write the way you talk</h2>
+<p class="said"><q>we’re out of butter, 2 avocados and 500 g rice</q></p>
+<p>Korb turns it into items and sorts them by aisle.</p>
+</div>
+</article>
+<article class="basket teal">
+<div class="peek"><span class="handle"></span><img src="pictures/en/receipt.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>One photo reads the receipt</h2>
+<p>Photograph one, and Korb reads the items, prices and discounts.</p>
+</div>
+</article>
+<article class="basket green">
+<div class="peek"><span class="handle"></span><img src="pictures/en/pantry.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Knows what runs out soon</h2>
+<p>After a few weeks Korb knows how fast things go. It tells you what is about to run out and has this week’s list ready.</p>
+</div>
+</article>
+<article class="basket blue">
+<div class="peek"><span class="handle"></span><img src="pictures/en/recipe.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>From a recipe to a list</h2>
+<p>Paste a link, and the ingredients are on your list, for as many people as you cook for.</p>
+</div>
+</article>
+<article class="basket purple">
+<div class="peek"><span class="handle"></span><img src="pictures/en/insights.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>See where the money goes</h2>
+<p>What you paid last time, and which shop was cheaper.</p>
+</div>
+</article>
+</section>
+<section class="rest">
+<div class="paper">
+<h2>And also</h2>
+<ul>
+<li><strong>Insights</strong> Where your money goes, and how your shopping does for the climate.</li>
+<li><strong>Store cards</strong> Your loyalty cards in one place, kept only on your phone.</li>
+<li><strong>Works without a signal</strong> Your changes are sent once you are back online.</li>
+<li><strong>Korb is free.</strong></li>
+</ul>
+</div>
+<div class="private">
+<h2>Private from the start</h2>
+<p>Use Korb alone and without an account, or sign in to save and share. Your data is stored in the EU. We don’t sell it, and there are no ads. Receipts, recipes and sentences are read by another company’s AI, and Korb asks you before it sends anything. You can download your data or delete your account in Settings at any time.</p>
+<p><a href="privacy/">Privacy</a> <a href="delete-account/">Delete your account</a></p>
+</div>
+</section>
 </main>
-<footer>Korb is made by Sonu Kumar Suman, in Belgium. <a href="mailto:support@korb.app">support@korb.app</a></footer>
+<footer class="home">
+<p>Korb, Sonu Kumar Suman, Belgium. <a href="mailto:support@korb.app">support@korb.app</a></p>
+</footer>
 </body>
 </html>

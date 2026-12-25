@@ -1,11 +1,14 @@
 /**
- * The web pages the stores ask for: policy, terms, help, and how to have an
- * account deleted. Plain files in /site, for any web host.
+ * korb.app: the home page in seven languages (site-home.mjs), and the pages the
+ * stores ask for: policy, terms, help, and how to have an account deleted.
+ * Plain files in /site, for any web host. Nothing is loaded from anywhere else.
  *
  * The policy and the terms are the app's own texts, so the page and the app
  * cannot say different things. `node scripts/check-legal.mjs --write` writes
  * them, and without --write it fails when they are out of date.
  */
+import { home, LANGUAGES, WORDS } from './site-home.mjs';
+
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -35,52 +38,59 @@ function html(markdown) {
   return out.join('\n');
 }
 
-const PAGES = [
-  ['support', 'Help'],
-  ['delete-account', 'Delete your account'],
-  ['privacy', 'Privacy'],
-  ['terms', 'Terms'],
-];
+const PAGES = ['support', 'delete-account', 'privacy', 'terms'];
+const URL = 'https://korb.app/';
 
-const page = (at, title, about, body) => {
+/** `at` is the page's own address under korb.app, `language` that of its words. */
+const page = (at, title, about, body, language = 'en') => {
+  const say = WORDS[language];
+  const isHome = at === '' || at in LANGUAGES;
   const up = at ? '../' : '';
-  const links = PAGES.map(([path, name]) =>
-    path === at ? `<span aria-current="page">${name}</span>` : `<a href="${up}${path}/">${name}</a>`,
+  // The home page has the way to delete an account further down, next to what is kept.
+  const links = PAGES.filter((path) => !isHome || path !== 'delete-account').map((path) =>
+    path === at ? `<span aria-current="page">${say[path]}</span>` : `<a href="${up}${path}/">${say[path]}</a>`,
+  );
+  const homeOf = (l) => (l === 'en' ? '' : `${l}/`);
+  const languages = Object.entries(LANGUAGES).map(([l, name]) =>
+    l === language
+      ? `<span aria-current="page" aria-label="${name}">${l.toUpperCase()}</span>`
+      : `<a href="${up}${homeOf(l) || (up ? '' : './')}" lang="${l}" hreflang="${l}" aria-label="${name}">${l.toUpperCase()}</a>`,
   );
   return `<!doctype html>
-<html lang="en">
+<html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="description" content="${about}">
+<link rel="canonical" href="${URL}${at ? `${at}/` : ''}">
+${isHome ? `${Object.keys(LANGUAGES).map((l) => `<link rel="alternate" hreflang="${l}" href="${URL}${homeOf(l)}">`).join('\n')}\n<link rel="alternate" hreflang="x-default" href="${URL}">\n` : ''}<meta property="og:title" content="${title}">
+<meta property="og:description" content="${about}">
+<meta property="og:image" content="${URL}share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${up}icon.png">
-<link rel="stylesheet" href="${up}style.css">
+<link rel="stylesheet" href="${up}style.css">${isHome ? `\n<script src="${up}basket.js" defer></script>` : ''}
 </head>
 <body>
 <header>
-<a class="mark" href="${up || './'}"><img src="${up}mark.png" alt="" width="44" height="44">Korb</a>
-<nav aria-label="Pages">${links.join('\n')}</nav>
+<a class="mark" href="${isHome ? './' : up}"><img src="${up}mark.png" alt="" width="44" height="44">Korb</a>
+<nav aria-label="${say.pages}">${links.join('\n')}</nav>
 </header>
-<main>
-${body}
+<main${isHome ? ' class="home"' : ''}>
+${isHome ? `<nav class="languages" aria-label="${say.languages}">${languages.join('\n')}</nav>\n` : ''}${body}
 </main>
-<footer>Korb is made by Sonu Kumar Suman, in Belgium. <a href="mailto:support@korb.app">support@korb.app</a></footer>
+<footer${isHome ? ' class="home"' : ''}>
+<p>Korb, Sonu Kumar Suman, ${say.belgium}. <a href="mailto:support@korb.app">support@korb.app</a></p>${isHome && say.english ? `\n<p>${say.english}</p>` : ''}
+</footer>
 </body>
 </html>
 `;
 };
 
-const HOME = `
-# One basket for the whole household
+const LOST = `
+# This page is not here
 
-Korb is a shopping list you share. Add things in your own words, and everyone at home sees the same list. It sorts the list by aisle, reads your receipts, and notices what is about to run out.
-
-Korb is being prepared for the app stores.
-
-## Questions
-
-The answers most people need are on the help page. For anything else, write to support@korb.app.
+The address may be old or mistyped.
 `;
 
 const SUPPORT = `
@@ -147,11 +157,20 @@ You can keep the account and delete a list, a receipt or an item in the app. To 
 `;
 
 export function site(privacy, terms) {
+  const homes = Object.keys(LANGUAGES).map((l) => {
+    const { title, about, body } = home(l);
+    const at = l === 'en' ? '' : l;
+    return [at ? `${at}/index.html` : 'index.html', page(at, title, about, body, l)];
+  });
   return {
-    'index.html': page('', 'Korb: Shared Grocery Lists', 'A shopping list the whole household shares.', html(HOME)),
+    ...Object.fromEntries(homes),
     'support/index.html': page('support', 'Help with Korb', 'Answers and a way to reach us.', html(SUPPORT)),
     'delete-account/index.html': page('delete-account', 'Delete your Korb account', 'How to delete your Korb account, and what is deleted.', html(DELETE)),
     'privacy/index.html': page('privacy', 'Korb privacy policy', 'What Korb does with your data.', html(privacy)),
     'terms/index.html': page('terms', 'Korb terms of service', 'The terms for using Korb.', html(terms)),
+    // Shown at whatever address was wrong, so its links start at the root.
+    '404.html': page('404', 'Page not found', 'This page is not here.', `${html(LOST)}\n<p><a href="../">Korb</a></p>`)
+      .replace(/(href|src)="\.\.\//g, '$1="/')
+      .replace(/<link rel="canonical".*\n/, '<meta name="robots" content="noindex">\n'),
   };
 }

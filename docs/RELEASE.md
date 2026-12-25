@@ -102,6 +102,27 @@ never the truncated display). Host = prefix only (e.g. `send`, not `send.korb.ap
 > record is re-added. Hosting the legal docs is not a reason to stay on Web
 > Hosting DNS: GitHub Pages or Cloudflare Pages serves those fine.
 
+**The website and support@korb.app** need more records in the same place. Leave
+the ones above as they are, sign-in emails depend on them.
+
+| For | Type | Host | Value |
+|---|---|---|---|
+| Website | A | `@` | `75.2.60.5` (Netlify) |
+| Website | CNAME | `www` | `<name of the Netlify project>.netlify.app` |
+| Incoming mail | MX, under **Mail Settings → Custom MX** | `@` | shown by Resend once receiving is switched on for korb.app |
+
+- Delete Namecheap's own `CNAME www → parkingpage…` and `URL Redirect @` first,
+  if they are there. Two answers for one name do not work.
+- In Netlify: project → Domain management → add `korb.app`. The certificate comes
+  by itself once the records are found, which can take a day.
+- `/site` is plain files: no build step. `_headers` holds the safety rules, which
+  Netlify and Cloudflare Pages both read. Netlify's free plan is shared by all
+  projects of the team, and pauses all of them when its monthly credits are used up.
+- Mail to support@korb.app then arrives in Resend, not in a normal mailbox.
+  Resend's free plan counts sent and received mail together: 100 a day, 3,000 a
+  month. Sign-in codes are part of that.
+- The privacy policy names Netlify and Resend for this. Change it if the host changes.
+
 **Known-good values**, resolved 8 Aug 2026 against `8.8.8.8` on BasicDNS. Diff
 against these if delivery ever breaks — drift shows up immediately, and none of
 it is secret (DKIM publishes a *public* key):
@@ -271,9 +292,7 @@ working feels like being done.
   `node apps/mobile/scripts/check-legal.mjs --write` writes the copies in
   `/legal` and the web pages in `/site`.
 - Have both reviewed by a professional.
-- Put the folder `/site` online at korb.app. It is plain files, so any web host
-  will do. Both stores ask for the address of the policy, Apple for a help page,
-  and Google for a page about deleting an account. All four are in there.
+- Put the folder `/site` online at korb.app: see "The website and support@korb.app" in 1a.
 - Send an email to support@korb.app and see that it arrives. All of them name it.
 
 ## 3. Monitoring

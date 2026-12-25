@@ -35,6 +35,14 @@ Everything in a household can be seen and changed by all of its members.
 - Crash reports. They describe the fault, the phone model and the screen you were on, never the contents of your lists or receipts.
 - Short-lived server logs at our hosting provider, which include internet addresses.
 
+## The website, and writing to us
+
+The pages at korb.app set no cookies, count no visitors and load nothing from other companies. The company that hosts them keeps short-lived server logs, which include internet addresses.
+
+If you write to support@korb.app, we use your email address and what you wrote to answer you, and delete both when they are no longer needed for that.
+
+## What we never collect
+
 We do not collect your contacts, precise location, advertising identifiers or payment card details, and we do not sell your data or use it for advertising.
 
 ## AI features
@@ -60,13 +68,14 @@ For a store card, the camera or the picture you choose is used only to read the 
 
 - To provide the service you signed up for: storing and syncing your lists, households, receipts and the notifications you allowed (GDPR Art. 6(1)(b), contract).
 - To run the AI features, only if you said yes to them (GDPR Art. 6(1)(a), consent).
-- To keep the service secure and working: preventing abuse, controlling costs and fixing crashes (GDPR Art. 6(1)(f), legitimate interest).
+- To keep the service secure and working: preventing abuse, controlling costs, fixing crashes and answering what you write to us (GDPR Art. 6(1)(f), legitimate interest).
 
 ## Who processes it for us
 
 - **Supabase** — hosting, database and sign-in. Your data is stored in the EU (Frankfurt).
 - **Anthropic** — reads what the AI features send, as listed above.
-- **Resend** — delivers the email with your sign-in code, and sees your email address.
+- **Resend** — delivers the email with your sign-in code, and carries what you write to support@korb.app. It sees your email address.
+- **Netlify** — hosts the pages at korb.app, and sees the internet address of whoever opens them.
 - **Expo**, and **the maker of your phone's system** (Apple or Google) — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
 - **Sentry** — receives crash reports, stored in the EU (Germany).
 - **The app store you got Korb from**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.

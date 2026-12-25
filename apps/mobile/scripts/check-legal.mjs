@@ -13,10 +13,11 @@
  *   node scripts/check-legal.mjs           checks
  *   node scripts/check-legal.mjs --write   also rewrites the copies in /legal and /site
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SHELF_PICTURES } from './site-home.mjs';
 import { site } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -66,6 +67,25 @@ for (const [path, text] of Object.entries(pages)) {
     writeFileSync(at, text);
   }
   check(`the web page ${path} is up to date`, existsSync(at) && read(at) === text, 'Run: node scripts/check-legal.mjs --write');
+}
+// Every link leads somewhere, and nothing comes from another company: the policy
+// says so, and site/_headers makes a browser refuse it.
+for (const [path, text] of Object.entries(pages)) {
+  const missing = [...text.matchAll(/ (?:href|src)="([^"]+)"/g)].map((m) => m[1]).filter((to) => {
+    if (to.startsWith('mailto:support@korb.app') || to.startsWith('https://korb.app/')) return false;
+    if (/^[a-z]+:|^\/\//.test(to)) return true;
+    const at = to.startsWith('/') ? join(ROOT, 'site', to) : join(ROOT, 'site', dirname(path), to);
+    return !existsSync(/\/$/.test(to) ? join(at, 'index.html') : at);
+  });
+  check(`every link and picture in ${path} is in /site`, missing.length === 0, missing.join(', '));
+  check(`${path} has no style or script written into it`, !/ style="|<style|<script(?! src=)| on[a-z]+="/.test(text), 'site/_headers forbids it');
+}
+for (const file of SHELF_PICTURES) {
+  const from = join(ROOT, 'apps', 'mobile', 'assets', 'pictures', `${file}.webp`);
+  const at = join(ROOT, 'site', 'pictures', `${file}.webp`);
+  if (process.argv.includes('--write')) copyFileSync(from, at);
+  check(`the web page has the app's picture of ${file}`, existsSync(at) && readFileSync(at).equals(readFileSync(from)),
+    'Run: node scripts/check-legal.mjs --write');
 }
 check('so are the published terms', terms !== '' && read(termsTarget) === termsFile,
   'Run: node scripts/check-legal.mjs --write');

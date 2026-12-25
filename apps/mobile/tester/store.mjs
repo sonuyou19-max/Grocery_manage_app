@@ -3,16 +3,18 @@
  *
  *   node tester/store.mjs            all seven languages
  *   node tester/store.mjs de pl      only these
+ *   node tester/store.mjs --site     only the crops for korb.app, from the last run
  *
  * They end up in tester/out/store/<language>/<size>/. The sizes are what the
  * stores ask for: Apple's large iPhone, Apple's medium iPhone (the one it
  * insists on), and Google, which takes nothing longer than twice its width.
+ *
+ * The same screens, cropped, go to /site/pictures for the web page.
  */
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-import ts from 'typescript';
-
+import { appWords } from '../scripts/app-words.mjs';
 import { line, receipt } from './ai.mjs';
 import { HERE, OUT, startApp } from './app.mjs';
 import { alex, item, list, signedIn } from './homes.mjs';
@@ -33,23 +35,10 @@ const PICTURES = { home: GREEN, list: BLUE, quick: PURPLE, receipt: TEAL, pantry
 const REGION = { en: 'GB', de: 'DE', fr: 'FR', it: 'IT', es: 'ES', nl: 'NL', pl: 'PL' };
 const MONEY = { en: ['GBP', 0.85], pl: ['PLN', 3.6] };
 
-const words = process.argv.slice(2);
+const words = process.argv.slice(2).filter((w) => w !== '--site');
+const siteOnly = process.argv.includes('--site');
 const languages = words.length ? words : Object.keys(CAPTIONS);
 for (const l of languages) if (!CAPTIONS[l]) throw new Error(`no language called ${l}`);
-
-/** The app's own words, so a button is found by its name in every language. */
-function appWords(language) {
-  const js = ts.transpileModule(readFileSync(join(APP, 'src', 'i18n', 'locales', `${language}.ts`), 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2019 },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', js)(mod, mod.exports, () => ({}));
-  return (path) => {
-    const v = path.split('.').reduce((o, k) => o?.[k], mod.exports.default);
-    if (typeof v !== 'string') throw new Error(`${language} has no words for ${path}`);
-    return v;
-  };
-}
 
 /** Gives a list an id that the app draws in the n-th of its six basket colours. */
 function paint(server, l, n) {
@@ -65,13 +54,13 @@ function paint(server, l, n) {
   l.id = id;
 }
 
-const stopApp = await startApp();
+const stopApp = siteOnly ? () => {} : await startApp();
 const browser = await playwright().chromium.launch();
-rmSync(join(STORE, 'shots'), { recursive: true, force: true });
+if (!siteOnly) rmSync(join(STORE, 'shots'), { recursive: true, force: true });
 
 async function photograph(language) {
   const say = (name) => THINGS[language][name] ?? name;
-  const t = appWords(language);
+  const t = appWords(language); // so a button is found by its name in every language
   const [currency, rate] = MONEY[language] ?? ['EUR', 1];
   const price = (cents) => (rate === 1 ? cents : Math.max(49, Math.round((cents * rate) / 10) * 10 - 1));
   const shops = [1, 2, 3, 4, 1].map((n) => say(`shop ${n}`));
@@ -226,11 +215,34 @@ async function frame(language) {
   await pg.close();
 }
 
+/** Where the interesting part of a screen starts, in the phone's own pixels. The page shows it standing in a basket. */
+const CROPS = { list: 0, quick: 288, receipt: 24, pantry: 24, recipe: 170, insights: 24 };
+async function forSite(language) {
+  const folder = join(APP, '..', '..', 'site', 'pictures', language);
+  mkdirSync(folder, { recursive: true });
+  const pg = await browser.newPage();
+  for (const [name, top] of Object.entries(CROPS)) {
+    const webp = await pg.evaluate(async ([data, y]) => {
+      const img = new Image();
+      img.src = data;
+      await img.decode();
+      const k = img.width / 390;
+      const c = Object.assign(document.createElement('canvas'), { width: 640, height: 820 });
+      const x = c.getContext('2d');
+      x.imageSmoothingQuality = 'high';
+      x.drawImage(img, 0, y * k, img.width, (img.width * 820) / 640, 0, 0, 640, 820);
+      return c.toDataURL('image/webp', 0.82).split(',')[1];
+    }, [`data:image/png;base64,${readFileSync(join(STORE, 'shots', language, `${name}.png`)).toString('base64')}`, top]);
+    writeFileSync(join(folder, `${name}.webp`), Buffer.from(webp, 'base64'));
+  }
+  await pg.close();
+}
+
 const from = Date.now();
 const queue = [...languages];
 const failed = [];
 await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let l; (l = queue.shift()); ) await photograph(l).then(() => frame(l)).catch((e) => failed.push(`${l}: ${String(e.message ?? e).split('\n')[0]}`));
+  for (let l; (l = queue.shift()); ) await (siteOnly ? forSite(l) : photograph(l).then(() => frame(l)).then(() => forSite(l))).catch((e) => failed.push(`${l}: ${String(e.message ?? e).split('\n')[0]}`));
 }));
 await browser.close();
 stopApp();

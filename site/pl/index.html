@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Korb: lista zakupów</title>
+<meta name="description" content="Jedna lista zakupów dla całego domu. Sama się porządkuje i myśli naprzód.">
+<link rel="canonical" href="https://korb.app/pl/">
+<link rel="alternate" hreflang="en" href="https://korb.app/">
+<link rel="alternate" hreflang="de" href="https://korb.app/de/">
+<link rel="alternate" hreflang="fr" href="https://korb.app/fr/">
+<link rel="alternate" hreflang="it" href="https://korb.app/it/">
+<link rel="alternate" hreflang="es" href="https://korb.app/es/">
+<link rel="alternate" hreflang="nl" href="https://korb.app/nl/">
+<link rel="alternate" hreflang="pl" href="https://korb.app/pl/">
+<link rel="alternate" hreflang="x-default" href="https://korb.app/">
+<meta property="og:title" content="Korb: lista zakupów">
+<meta property="og:description" content="Jedna lista zakupów dla całego domu. Sama się porządkuje i myśli naprzód.">
+<meta property="og:image" content="https://korb.app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<script src="../basket.js" defer></script>
+</head>
+<body>
+<header>
+<a class="mark" href="./"><img src="../mark.png" alt="" width="44" height="44">Korb</a>
+<nav aria-label="Strony"><a href="../support/">Pomoc</a>
+<a href="../privacy/">Prywatność</a>
+<a href="../terms/">Regulamin</a></nav>
+</header>
+<main class="home">
+<nav class="languages" aria-label="Języki"><a href="../" lang="en" hreflang="en" aria-label="English">EN</a>
+<a href="../de/" lang="de" hreflang="de" aria-label="Deutsch">DE</a>
+<a href="../fr/" lang="fr" hreflang="fr" aria-label="Français">FR</a>
+<a href="../it/" lang="it" hreflang="it" aria-label="Italiano">IT</a>
+<a href="../es/" lang="es" hreflang="es" aria-label="Español">ES</a>
+<a href="../nl/" lang="nl" hreflang="nl" aria-label="Nederlands">NL</a>
+<span aria-current="page" aria-label="Polski">PL</span></nav>
+<section class="hero">
+<div class="words">
+<h1>Każda lista to koszyk</h1>
+<p class="lead">Korb to lista zakupów całego domu. Sama się porządkuje i myśli naprzód.</p>
+<p class="tag">Wkrótce w App Store i Google Play</p>
+</div>
+<form class="fill" autocomplete="off">
+<div class="basket green big">
+<div class="pile" aria-hidden="true"><span class="handle"></span>
+<div class="back"><img class="p4" src="../pictures/avocado.webp" alt="" width="224" height="224"><img class="p5" src="../pictures/egg.webp" alt="" width="224" height="224"><img class="p6" src="../pictures/orange-juice.webp" alt="" width="224" height="224"><img class="p7" src="../pictures/spaghetti.webp" alt="" width="224" height="224"></div>
+<div><img class="p0" src="../pictures/tomato.webp" alt="" width="224" height="224"><img class="p1" src="../pictures/milk.webp" alt="" width="224" height="224"><img class="p2" src="../pictures/bread.webp" alt="" width="224" height="224"><img class="p3" src="../pictures/banana.webp" alt="" width="224" height="224"></div>
+</div>
+<div class="rim"></div>
+<div class="front">
+<p class="name">Zakupy na tydzień</p>
+<output data-none="Jeszcze pusta" data-counts="[&quot;Do kupienia: 1&quot;,&quot;Do kupienia: 2&quot;,&quot;Do kupienia: 3&quot;,&quot;Do kupienia: 4&quot;,&quot;Do kupienia: 5&quot;,&quot;Do kupienia: 6&quot;,&quot;Do kupienia: 7&quot;,&quot;Do kupienia: 8&quot;]">Do kupienia: 3</output>
+</div>
+</div>
+<fieldset>
+<legend>Dotknij, żeby włożyć coś do koszyka</legend>
+<label><input type="checkbox" id="g0" checked><img src="../pictures/tomato.webp" alt="" width="224" height="224"><span>Pomidory</span></label>
+<label><input type="checkbox" id="g1" checked><img src="../pictures/milk.webp" alt="" width="224" height="224"><span>Mleko</span></label>
+<label><input type="checkbox" id="g2" checked><img src="../pictures/bread.webp" alt="" width="224" height="224"><span>Chleb</span></label>
+<label><input type="checkbox" id="g3"><img src="../pictures/banana.webp" alt="" width="224" height="224"><span>Banany</span></label>
+<label><input type="checkbox" id="g4"><img src="../pictures/avocado.webp" alt="" width="224" height="224"><span>Awokado</span></label>
+<label><input type="checkbox" id="g5"><img src="../pictures/egg.webp" alt="" width="224" height="224"><span>Jajka</span></label>
+<label><input type="checkbox" id="g6"><img src="../pictures/orange-juice.webp" alt="" width="224" height="224"><span>Sok pomarańczowy</span></label>
+<label><input type="checkbox" id="g7"><img src="../pictures/spaghetti.webp" alt="" width="224" height="224"><span>Spaghetti</span></label>
+</fieldset>
+</form>
+</section>
+<section class="baskets">
+<article class="basket blue">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/list.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Jedna lista dla całego domu</h2>
+<p>Wszyscy w domu widzą tę samą listę, na żywo. Kto weźmie mleko, ten je odhacza, i nikt nie kupi go drugi raz.</p>
+</div>
+</article>
+<article class="basket purple">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/quick.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Pisz tak, jak mówisz</h2>
+<p class="said"><q>skończyło się masło, 2 awokado i 500 g ryżu</q></p>
+<p>Korb zamieni to na produkty i poukłada je według działów.</p>
+</div>
+</article>
+<article class="basket teal">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/receipt.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Jedno zdjęcie czyta paragon</h2>
+<p>Zrób zdjęcie, a Korb odczyta produkty, ceny i rabaty.</p>
+</div>
+</article>
+<article class="basket green">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/pantry.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Wie, co zaraz się skończy</h2>
+<p>Po kilku tygodniach Korb wie, jak szybko coś się zużywa. Podpowie, co zaraz się skończy, i przygotuje listę na ten tydzień.</p>
+</div>
+</article>
+<article class="basket blue">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/recipe.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Od przepisu do listy</h2>
+<p>Wklej link, a składniki trafią na listę, dla tylu osób, dla ilu gotujesz.</p>
+</div>
+</article>
+<article class="basket purple">
+<div class="peek"><span class="handle"></span><img src="../pictures/pl/insights.webp" alt="" width="640" height="820" loading="lazy"></div>
+<div class="rim"></div>
+<div class="front">
+<h2>Zobacz, na co idą pieniądze</h2>
+<p>Ile ostatnio kosztowało i w którym sklepie było taniej.</p>
+</div>
+</article>
+</section>
+<section class="rest">
+<div class="paper">
+<h2>A do tego</h2>
+<ul>
+<li><strong>Analizy</strong> Na co idą twoje pieniądze i jak twoje zakupy wpływają na klimat.</li>
+<li><strong>Karty sklepowe</strong> Wszystkie w jednym miejscu, zapisane tylko w twoim telefonie.</li>
+<li><strong>Także bez zasięgu</strong> Zmiany zostaną wysłane, gdy wrócisz do sieci.</li>
+<li><strong>Korb jest za darmo.</strong></li>
+</ul>
+</div>
+<div class="private">
+<h2>Prywatnie od początku</h2>
+<p>Korzystaj z aplikacji bez konta albo zaloguj się, żeby zapisywać i dzielić listy. Twoje dane są przechowywane w UE. Nie sprzedajemy ich i nie ma tu reklam. Paragony, przepisy i zdania odczytuje AI innej firmy, a Korb pyta, zanim cokolwiek wyśle. W ustawieniach możesz w każdej chwili pobrać swoje dane albo usunąć konto.</p>
+<p><a href="../privacy/">Prywatność</a> <a href="../delete-account/">Usuń konto</a></p>
+</div>
+</section>
+</main>
+<footer class="home">
+<p>Korb, Sonu Kumar Suman, Belgia. <a href="mailto:support@korb.app">support@korb.app</a></p>
+<p>Pomoc, prywatność i regulamin są po angielsku.</p>
+</footer>
+</body>
+</html>

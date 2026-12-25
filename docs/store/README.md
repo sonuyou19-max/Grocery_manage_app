@@ -7,7 +7,7 @@
 | The reviewers' account and the notes for them | `REVIEW.md` |
 | Google's banner and icon | `pictures/`, drawn by `node apps/mobile/scripts/store-banner.mjs` |
 | Screenshots in seven languages | `cd apps/mobile && node tester/store.mjs`, about two minutes, then `tester/out/store/<language>/` |
-| Web pages | `/site`, written by `node apps/mobile/scripts/check-legal.mjs --write` |
+| Web pages | `/site`, written by `node apps/mobile/scripts/check-legal.mjs --write`; the screens on the home page by `node tester/store.mjs` in `apps/mobile` |
 
 `apps/mobile/scripts/check-store-texts.mjs` checks the length of every field and
 that no text names the other store or sells something that is not for sale.
@@ -33,7 +33,7 @@ language read each one before it goes out.
   so an invitation says where to get Korb.
 - Put `https://korb.app/privacy/` and `https://korb.app/terms/` into
   `apps/mobile/src/lib/legal.ts`, once the pages are online.
-- Change "Korb is being prepared for the app stores" in
-  `apps/mobile/scripts/site.mjs`.
+- On korb.app, replace "Coming to the App Store and Google Play" with links to
+  the two stores (`soon` in `apps/mobile/scripts/site-home.mjs`).
 - When Korb Plus goes on sale: the texts, the Purchases answers and the notes for
   the reviewers have to say so first.
