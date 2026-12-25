@@ -122,7 +122,9 @@ Done on 25 December 2026:
   | Sign-in emails | MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priority `10` |
   | Sign-in emails | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
   | Sign-in emails | TXT | `_dmarc` | `v=DMARC1; p=none;` |
-  | Mail to support@korb.app | MX | `@` | `receive-euw1.forge.rmta.net`, priority `10` |
+  | Mail to support@korb.app | MX | `@` | `route1`, `route2` and `route3.mx.cloudflare.net`, priority `53`, `66`, `70` |
+  | Mail to support@korb.app | TXT | `@` | `v=spf1 include:_spf.mx.cloudflare.net ~all` |
+  | Mail to support@korb.app | TXT | `cf2024-1._domainkey` | made and kept by Cloudflare Email Routing |
   | Website | CNAME, proxied | `@` and `www` | `korb-app.pages.dev` |
 
 - `korb.app` and `www.korb.app` added to the Pages project as custom domains.
@@ -130,18 +132,19 @@ Done on 25 December 2026:
 - Nameservers in Namecheap (Domain List → Manage `korb.app` → Nameservers → Custom
   DNS): `anderson.ns.cloudflare.com` and `mimi.ns.cloudflare.com`. DNSSEC is off.
 
-korb.app and www.korb.app have been open since that night, and Resend shows sending
-and receiving as verified.
+korb.app and www.korb.app have been open since that night.
 
 - `/site` is plain files: no build step. `_headers` holds the safety rules. Its
   `no-transform` keeps Cloudflare from adding a visitor counter to the pages, which
   the policy says they do not have, and from scrambling the support address.
-- Mail to support@korb.app arrives in Resend, not in a normal mailbox. Resend's
-  free plan counts sent and received mail together: 100 a day, 3,000 a month.
-  Sign-in codes are part of that. Cloudflare Email Routing would forward it to a
-  normal mailbox instead; then the policy has to say so, and receiving goes off
-  again in Resend.
-- The privacy policy names Cloudflare and Resend for this. Change it if that changes.
+- Mail to support@korb.app is forwarded by Cloudflare Email Routing to the owner's
+  Gmail mailbox, for free. Other addresses at korb.app do not exist and are refused.
+  Replies come from the owner's own address. The target is set in Cloudflare →
+  korb.app → Email Routing and has to be a confirmed address.
+- Receiving is off in Resend on purpose: it counts received mail toward the same
+  limit as the sign-in codes, and it needs the same MX record. Resend only sends.
+- The privacy policy names Cloudflare, Google and Resend for this. Change it if that
+  changes.
 - An older copy is at https://korb-app.netlify.app (Netlify project `korb-app`). It
   is not needed any more and can be deleted.
 
@@ -224,7 +227,7 @@ curl -X POST https://api.resend.com/emails \
 > **MX gotcha (BasicDNS only):** Namecheap does NOT list MX in the Host Records dropdown. Scroll
 > to the separate **MAIL SETTINGS** section, switch it to **Custom MX**, then add
 > the MX row there. Switching to Custom MX disables Namecheap's built-in email
-> forwarding — fine; use Cloudflare Email Routing for `support@` later.
+> forwarding — fine; Cloudflare Email Routing does `support@` now (see above).
 >
 > Skip Resend's **"Enable Receiving"** toggle — not needed (outbound only).
 

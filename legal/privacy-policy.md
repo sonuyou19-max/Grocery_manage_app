@@ -74,8 +74,9 @@ For a store card, the camera or the picture you choose is used only to read the 
 
 - **Supabase** — hosting, database and sign-in. Your data is stored in the EU (Frankfurt).
 - **Anthropic** — reads what the AI features send, as listed above.
-- **Resend** — delivers the email with your sign-in code, and carries what you write to support@korb.app. It sees your email address.
-- **Cloudflare** — hosts the pages at korb.app, and sees the internet address of whoever opens them.
+- **Resend** — delivers the email with your sign-in code. It sees your email address.
+- **Cloudflare** — hosts the pages at korb.app, and sees the internet address of whoever opens them. It also passes on what you write to support@korb.app.
+- **Google** — keeps our mailbox (Gmail), where what you write to support@korb.app arrives.
 - **Expo**, and **the maker of your phone's system** (Apple or Google) — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
 - **Sentry** — receives crash reports, stored in the EU (Germany).
 - **The app store you got Korb from**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
