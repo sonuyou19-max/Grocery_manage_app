@@ -21,11 +21,11 @@ title: The Best Chicken Pot Pie Recipe | Example Kitchen
 name: Chicken Pot Pie
 yield: 6 -> 6
 - {1} <pound> [boneless skinless chicken breasts], cubed = 454 g @ meat
-- {1} <cup> [sliced carrots] = - @ veg
+- {1} <cup> [sliced carrots → sliced carrots | carrots] = - @ veg
 - {1} <cup> [frozen green peas] = - @ frozen
-- {1/2} <cup> [sliced celery] = - @ veg
+- {1/2} <cup> [sliced celery → sliced celery | celery] = - @ veg
 - {1/3} <cup> [butter] = - @ dairy
-- {1/3} <cup> [chopped onion] = - @ veg
+- {1/3} <cup> [chopped onion → chopped onion | onion] = - @ veg
 - {1/3} <cup> [all-purpose flour] = - @ pantry
 - {1/2} <teaspoon> [salt] = - @ pantry
 - {1/4} <teaspoon> [black pepper] = - @ pantry
@@ -37,14 +37,14 @@ yield: 6 -> 6
 @ en-bolognese
 kind: page
 title: Easy spaghetti bolognese
-name: Easy spaghetti bolognese
+name: Easy spaghetti bolognese | Spaghetti bolognese
 yield: Serves 4-6 -> 4
 - {1} <tbsp~> [olive oil] = - @ pantry
 - {4} <rashers> [smoked streaky bacon], finely chopped = - @ meat
 - {2} <medium> [onions], finely chopped = 2 @ veg
 - {2} [carrots], trimmed and finely chopped = 2 @ veg
-- {2} [celery sticks], finely chopped = 2 @ veg
-- {2} [garlic cloves], finely chopped = 2 @ veg
+- {2} [celery sticks → celery sticks | celery], finely chopped = 2? @ veg
+- {2} [garlic cloves → garlic cloves | garlic], finely chopped = 2? @ veg
 - {2-3} <sprigs> [rosemary], leaves picked and finely chopped = - @ veg
 - {500}<g> [beef mince] = 500 g @ meat
 - {2} x 400g <tins> [plum tomatoes] = 800 g @ pantry
@@ -84,7 +84,7 @@ text: Ingredients
 - {1 1/2} <tsp> [baking powder] = - @ pantry
 - {1} <tbsp> [golden caster sugar] = - @ pantry
 - {3} <large> [eggs] = 3 @ dairy
-- {25}<g> [melted butter], plus extra for cooking = 25 g @ dairy
+- {25}<g> [melted butter → melted butter | butter], plus extra for cooking = 25 g @ dairy
 - {200}<ml~> [milk] = 200 ml @ dairy
 - [vegetable oil], for cooking = - @ pantry
 - [maple syrup] and [blueberries], to serve = - @ pantry + - @ veg
@@ -118,7 +118,7 @@ text: • Cook the onions for 5 minutes and add 1 can of tomatoes.
 @ en-video-ramen
 kind: video
 title: 15 Minute Ramen at Home (better than takeout!)
-name: 15 Minute Ramen
+name: 15 Minute Ramen | Ramen
 yield: 2 servings -> 2
 text: The easiest ramen you'll ever make! Get my new cookbook: https://example.com/book
 text: 0:00 Intro
@@ -130,7 +130,7 @@ text: INGREDIENTS (2 servings)
 - {4} <cups~> [chicken stock] = 960 ml @ pantry
 - {2} <tbsp~> [soy sauce] = 30 ml @ pantry
 - {1} <tbsp> [white miso paste] = - @ pantry
-- {2} [soft boiled eggs] = 2 @ dairy
+- {2} [soft boiled eggs → soft boiled eggs | eggs] = 2 @ dairy
 - {4} [green onions] = 4 @ veg
 - {1/2} <lb> [pork belly] = 227 g @ meat
 - [sesame seeds] to garnish = - @ pantry
@@ -146,7 +146,7 @@ yield: Serves 6 -> 6
 - {2} <tbsp> [demerara sugar] = - @ pantry
 - {1/2} <tsp> [ground cinnamon] = - @ pantry
 - {180}<g> [plain flour] = 180 g @ pantry
-- {90}<g> [cold butter], diced = 90 g @ dairy
+- {90}<g> [cold butter → cold butter | butter], diced = 90 g @ dairy
 - {50}<g> [rolled oats] = 50 g @ pantry
 - {500}<ml~> [custard], to serve = 500 ml @ dairy
 
@@ -178,21 +178,21 @@ yield: 4 people -> 4
 - For the slaw: = skip
 - {1/2} <small> [red cabbage], shredded = 1 @ veg
 - {2} [limes] = 2 @ veg
-- {1/2} <cup> [mayonnaise] = - @ pantry
+- {1/2} <cup~> [mayonnaise] = 120 ml @ pantry
 - {1} [jalapeño], deseeded = 1 @ veg
 - To serve: = skip
-- {8} [small corn tortillas] = 8 @ bakery
-- {1} [ripe avocado] = 1 @ veg
+- {8} [small corn tortillas → small corn tortillas | corn tortillas] = 8 @ bakery
+- {1} [ripe avocado → ripe avocado | avocado] = 1 @ veg
 - {a} <handful> of [cilantro] = - @ veg
 - {1} <can> (15 oz) [black beans], drained = 1 @ pantry
 
 @ en-shepherds-pie
 kind: page
 title: Easy Shepherd's Pie Recipe - Jane's Patisserie
-name: Easy Shepherd's Pie
+name: Easy Shepherd's Pie | Shepherd's Pie
 yield: ["6", "6 servings"] -> 6
 - {900} <g> [lamb mince] (or beef mince) = 900 g @ meat
-- {2} [medium carrots], peeled and finely diced = 2 @ veg
+- {2} [medium carrots → medium carrots | carrots], peeled and finely diced = 2 @ veg
 - {1} large [onion], chopped = 1 @ veg
 - {2} <sticks> [celery], diced = - @ veg
 - {3} <tbsp> [tomato purée] = - @ pantry
@@ -212,13 +212,13 @@ yield: null
 text: Banana bread
 text:
 - {3} very ripe [bananas] = 3 @ veg
-- {1/3} <cup~> [melted butter] = 80 ml @ dairy
+- {1/3} <cup~> [melted butter → melted butter | butter] = 80 ml @ dairy
 - {3/4} <cup> [sugar] = - @ pantry
 - {1} [egg], beaten = 1 @ dairy
 - {1} <tsp> [vanilla extract] = - @ pantry
 - {1} <tsp> [baking soda] = - @ pantry
 - {1 1/2} <cups> (190g) [all-purpose flour] = 190 g @ pantry
-- {1/2} <cup> [chopped walnuts], optional = - @ pantry
+- {1/2} <cup> [chopped walnuts → chopped walnuts | walnuts], optional = - @ pantry
 text:
 text: Mash the bananas and mix everything together.
 text: Bake at 350F for 60 minutes.
@@ -230,7 +230,7 @@ title: Greek Chickpea Salad
 yield: Serves 4 -> 4
 - {2} <(15 oz) cans> [chickpeas], drained and rinsed = 2 @ pantry
 - {1} <pint> [cherry tomatoes], halved = - @ veg
-- {1} English [cucumber], chopped = 1 @ veg
+- {1} English [cucumber → cucumber | English cucumber], chopped = 1 @ veg
 - {1/2} small [red onion], thinly sliced = 1 @ veg
 - {4} <oz> [feta cheese], crumbled = 112 g @ dairy
 - {1/4} <cup~> [extra virgin olive oil] = 60 ml @ pantry

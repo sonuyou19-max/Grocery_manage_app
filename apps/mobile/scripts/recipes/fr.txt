@@ -43,7 +43,7 @@ text: Ingrédients
 - {4} [œufs] = 4 @ dairy
 - {1/2} <litre~> de [lait] = 500 ml @ dairy
 - {1} <pincée> de [sel] = - @ pantry
-- {50} <g> de [beurre fondu] = 50 g @ dairy
+- {50} <g> de [beurre fondu → beurre fondu | beurre] = 50 g @ dairy
 - {1} <sachet> de [sucre vanillé] = 1 @ pantry
 - {1} <cuillère à soupe~> de [rhum] = - @ drinks
 text:
@@ -75,7 +75,7 @@ text: • Laisser mijoter 1 h avec 1 verre d'eau
 @ fr-video
 kind: video
 title: GÂTEAU AU YAOURT ultra moelleux 🍋 (recette facile et rapide)
-name: Gâteau au yaourt ultra moelleux
+name: Gâteau au yaourt ultra moelleux | Gâteau au Yaourt
 yield: 8 personnes -> 8
 text: Bonjour à tous ! Aujourd'hui un gâteau au yaourt inratable.
 text: ⏱ 00:00 Présentation ⏱ 01:12 La pâte
@@ -101,7 +101,7 @@ yield: Pour 4 personnes -> 4
 - {1,5} <litre~> de [bouillon de volaille] = 1.5 L @ pantry
 - {15} <cl~> de [vin blanc sec] = 150 ml @ drinks
 - {1/2} [baguette] = 1 @ bakery
-- {150} <g> de [comté râpé] = 150 g @ dairy
+- {150} <g> de [comté râpé → comté râpé | comté] = 150 g @ dairy
 - {1} <cuil. à soupe> de [farine] = - @ pantry
 
 @ fr-saumon
@@ -114,11 +114,11 @@ yield: 4 -> 4
 - {1} <botte> d'[aneth] = 1 @ veg
 - {2} [échalotes] = 2 @ veg
 - {1} <brique~> de [crème liquide] (25 cl) = 250 ml @ dairy
-- {500} <g> de [haricots verts] frais = 500 g @ veg
+- {500} <g> de [haricots verts → haricots verts | haricots verts frais] frais = 500 g @ veg
 - {1} <filet~> d'[huile d'olive] = - @ pantry
 - {1} <noix> de [beurre] = - @ dairy
 - {300} <g> de [petits pois surgelés] = 300 g @ frozen
-- [Fleur de sel], [poivre du moulin] = - @ pantry + - @ pantry
+- [Fleur de sel], [poivre du moulin → poivre du moulin | poivre] = - @ pantry + - @ pantry
 
 @ fr-tajine
 kind: page
@@ -131,9 +131,9 @@ yield: ["4", "4 personnes"] -> 4
 - {1} <boîte> de [pois chiches] = 1 @ pantry
 - {1} <boîte> de [tomates concassées] (400 g) = 400 g @ pantry
 - {1} <c. à café> de [cumin] = - @ pantry
-- {1} <c. à café> de [gingembre] en poudre = - @ pantry
+- {1} <c. à café> de [gingembre → gingembre | gingembre en poudre] en poudre = - @ pantry
 - {1} <dose> de [safran] = 1 @ pantry
-- {1/2} <botte> de [coriandre] fraîche = 1 @ veg
+- {1/2} <botte> de [coriandre → coriandre | coriandre fraîche] fraîche = 1 @ veg
 - {40} <cl~> d'eau = skip
 - {300} <g> de [semoule] = 300 g @ pantry
 
@@ -143,7 +143,7 @@ title: Quiche lorraine : la meilleure recette
 name: Quiche lorraine
 yield: 6 parts -> 6
 - {1} [pâte brisée] = 1 @ bakery
-- {200} <g> de [lardons] fumés = 200 g @ meat
+- {200} <g> de [lardons → lardons | lardons fumés] fumés = 200 g @ meat
 - {3} [œufs] = 3 @ dairy
 - {20} <cl~> de [crème fraîche épaisse] = 200 ml @ dairy
 - {20} <cl~> de [lait] = 200 ml @ dairy
@@ -159,8 +159,8 @@ yield: 8 personnes -> 8
 text: Gâteau au chocolat fondant
 text: Pour 8 personnes
 text: Ingrédients
-- {200} <g> de [chocolat noir] pâtissier = 200 g @ pantry
-- {150} <g> de [beurre] doux = 150 g @ dairy
+- {200} <g> de [chocolat noir → chocolat noir | chocolat noir pâtissier] pâtissier = 200 g @ pantry
+- {150} <g> de [beurre → beurre | beurre doux] doux = 150 g @ dairy
 - {4} [oeufs] = 4 @ dairy
 - {1} <sachet> de [sucre vanillé] = 1 @ pantry
 - {2} <c. à soupe> bombées de [farine] = - @ pantry

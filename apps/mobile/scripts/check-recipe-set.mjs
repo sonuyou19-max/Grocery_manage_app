@@ -6,7 +6,7 @@
  *   pnpm --filter mobile check:recipe-set -- pl --show what the app would show
  */
 import { SHAPES, loadRecipes } from './recipes/load.mjs';
-import { READERS, arrival, importRecipe, mark, nameFaults, standIn } from './recipes/run.mjs';
+import { READERS, arrival, importRecipe, mark, nameFaults, promptMark, recorded, standIn } from './recipes/run.mjs';
 
 const args = process.argv.slice(2).filter((a) => a !== '--');
 const show = args.includes('--show');
@@ -16,11 +16,13 @@ const only = args.find((a) => !a.startsWith('--'));
 const recipes = loadRecipes(only);
 
 let bad = 0;
-for (const [reader, how] of Object.entries(READERS)) {
+const answered = recorded();
+for (const [reader, how] of [...Object.entries(READERS), ['recorded', null]]) {
   const all = [];
   const per = {};
   for (const [i, r] of recipes.entries()) {
-    const result = await importRecipe(arrival(r, i), standIn(r, how));
+    if (reader === 'recorded' && !answered.answers[r.id]) continue;
+    const result = await importRecipe(arrival(r, i), reader === 'recorded' ? () => answered.answers[r.id] : standIn(r, how));
     const m = mark(r, result, { loose: reader === 'absent' || reader === 'translated' });
     all.push(...m.faults);
     if (args.includes('--unknown') && reader === 'careful') for (const x of m.rows) if (x.aisle === 'other' || !x.picture) unknown.add(`${r.lang} ${x.aisle === 'other' ? 'no section' : 'no photo  '} ${x.name}`);
@@ -42,6 +44,10 @@ for (const [reader, how] of Object.entries(READERS)) {
   if (!quiet) for (const f of all) console.log(`   ${f.what.padEnd(8)} ${f.id.padEnd(24)} ${String(f.item).padEnd(30)} got ${JSON.stringify(f.got)} want ${JSON.stringify(f.want)}`);
   bad += all.length;
 }
+const silent = recipes.filter((r) => !answered.answers[r.id]);
+if (silent.length) console.log(`\nNOTE  the real AI was never asked about ${silent.map((r) => r.id).join(', ')}`);
+if (answered.prompt !== promptMark()) console.log('\nNOTE  the instructions to the AI have changed since it was asked. What it says to the new ones is not known (recipes/README.md).');
+
 // The same recipes, in every shape a site may serve them.
 for (const [shape, html] of Object.entries(SHAPES)) {
   const all = [];

@@ -126,9 +126,9 @@ const NO_PICTURE: Partial<Record<ItemCategory, string>> = {
     'groch,grochu,noras,garrofon,pimientos choriceros,' +
     'celery seed,celery seeds,celery salt,' +
     'selleriesamen,fond de veau,rinderfond,kalbsfond,kalfsfond,bouillon de boeuf,brodo di manzo,' +
-    'caldo de carne,bulion wolowy,bulionu wolowego,oleju rzepakowego,olio di colza,' +
+    'caldo de carne,bulion wolowy,bulionu wolowego,olio di colza,' +
     'aceite de colza,raapolie,marzipan,massepain,mazapan,marzapane,marsepein,marcepan,marcepanu,yeast extract,liquid smoke,xanthan gum,' +
-    'lebensmittelfarbe,zimtzucker,sahnesteif,tortenguss,gelierzucker,geleisuiker,pudding mix,pie filling,suszone pomidory,suszonych pomidorow',
+    'lebensmittelfarbe,zimtzucker,sahnesteif,tortenguss,gelierzucker,geleisuiker,pudding mix,pie filling',
   drinks:
     'sherry,dry sherry,marsala,limoncello,cidre,cidre brut,cidre doux,cider,dry cider,sidra,apfelwein,grand marnier,cointreau,triple sec,kirsch,kirschwasser,' +
     'armagnac,grappa,madeira,vin santo,vino marsala,shaoxing wine,cooking wine,kochwein,weinbrand,spirytus,spirytusu,likier,likieru,baileys,kahlua',

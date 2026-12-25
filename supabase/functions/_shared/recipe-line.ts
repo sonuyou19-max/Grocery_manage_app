@@ -482,11 +482,14 @@ const POURS = new RegExp(
     'vinegar|essig|vinaigre|aceto|vinagre|azijn|ocet|octu|juice|saft|\\bjus|succo|zumo|jugo|\\bsap|\\bsok|\\bsoku|' +
     'soy sauce|soja[- ]?(?:sauce|soße|saus)|sauce soja|salsa di soia|salsa de soja|sosu? sojow\\p{L}+|fish sauce|vissaus|' +
     'syrup|sirup|sirop|sciroppo|jarabe|syrop|rum|rhum|vodka|cognac|brandy|marsala|beer|bier|bière|birra|cerveza|' +
-    'cream|sahne|crème liquide|\\bpanna|\\bnata|kookroom|slagroom|water|wasser|\\beau|agua|acqua|wod[ay]|extract|extrakt|extrait)(?![\\p{L}])',
+    'mayonn?aise|mayo|maionese|mayonesa|majonez|majonezu|cream|sahne|crème liquide|\\bpanna|\\bnata|kookroom|slagroom|water|wasser|\\beau|agua|acqua|wod[ay]|extract|extrakt|extrait)(?![\\p{L}])',
   'iu',
 );
 
 const MELTED = /(?<!\p{L})(?:melted|geschmolzen|zerlassen|flüssig|fondue?|fuso|derretid|gesmolten|roztopion|stopion)\p{L}*\s*(?:butter|boter|margarine|masł)|(?:beurre|burro|mantequilla|boter|masł[oa]) (?:fondu|fuso|derretid|roztopion|stopion)/iu;
+
+/** Thick, whatever the AI says: nobody buys 30 ml of tomato paste. */
+const THICK = /schmalz|ghee|tomatenmark|pur[ée]e|puree|\bpast[ae]\b|paste\b|con[cz]entr|koncentrat|erdnussbutter|peanut ?butter|pindakaas|smalec|smalc|\blard\b|saindoux|strutto|manteca/iu;
 
 /** A stalk of these is the vegetable; a stalk of anything else is a bit of one. */
 const STALK_IS_WHOLE = /lauch|porree|\bleeks?\b|poireau|puerro|\bporri?\b|\bprei\b|\bpor[ay]?\b|spargel|aspara|asperge|rhabarber|rhubarb|lemon ?grass|zitronengras|citronnelle|kiełbas/iu;
@@ -511,6 +514,7 @@ export function quantityOf(r: Reading, name = r.name, form = ''): Quantity | nul
   if (m.kind === 'g') return weighed(r.amount * m.each);
   if (m.kind === 'spoon') {
     const said = String(form).toLowerCase();
+    if (THICK.test(name)) return NOTHING;
     return said === 'liquid' || (said !== 'dry' && (POURS.test(name) || MELTED.test(r.text))) ? poured(r.amount * m.each) : NOTHING;
   }
   if (m.kind === 'part') {

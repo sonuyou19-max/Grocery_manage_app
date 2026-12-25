@@ -61,8 +61,10 @@ const { isBlockedHost } = safeFetch;
 globalThis.Deno = globalThis.Deno ?? { serve: () => {}, env: { get: () => '' } };
 const line = compileAt(join(FUNCS, '_shared', 'recipe-line.ts'));
 const page = compileAt(join(FUNCS, '_shared', 'recipe-page.ts'), () => line);
+const polish = compileAt(join(FUNCS, '_shared', 'polish.ts'));
 const importer = compileAt(join(FUNCS, 'recipe-import', 'index.ts'), (spec) =>
   spec.endsWith('/recipe-line.ts') ? line
+    : spec.endsWith('/polish.ts') ? polish
     : spec.endsWith('/recipe-page.ts') ? page
       : { default: class {}, reserveBudget: () => ({}), fetchPage: () => null },
 );
@@ -401,6 +403,63 @@ assert('a multi-word name passes', groundedIn('verse peterselie', 'een handvol v
 // The four-character floor is what stops the prefix rule becoming a licence to
 // match anything. Without it "oil" would ground itself against "olive".
 assert('a short accidental prefix does not ground a word', !groundedIn('oil', 'olive olie'));
+
+// What the real AI did with the saved recipes, one of each kind.
+{
+  const one = (line, name, lang, extra = {}) => {
+    const [got] = __test.sanitizeItems([{ source: line, name, amount: '', measure: '', ...extra }], line, [line], lang);
+    return got && `${got.name} ${got.quantity ?? '-'} ${got.unit ?? ''}`.trim();
+  };
+  for (const [line, name, lang, want, extra] of [
+    // Two cloves are not two bulbs.
+    ['2 garlic cloves, finely chopped', 'garlic', 'en', 'garlic -'],
+    ['2 garlic cloves, finely chopped', 'garlic cloves', 'en', 'garlic cloves 2 pcs'],
+    // A tin or a packet keeps its whole name.
+    ['2 Dosen gehackte Tomaten (à 400 g)', 'Tomaten', 'de', 'gehackte Tomaten 800 g'],
+    ['1 zakje geraspte kaas', 'kaas', 'nl', 'geraspte kaas 1 pcs'],
+    ['1 hoja de laurel', 'laurel', 'es', 'hoja de laurel 1 pcs'],
+    ['100 g gehobelte Mandeln', 'Mandeln', 'de', 'gehobelte Mandeln 100 g'],
+    ['3 large carrots', 'carrots', 'en', 'carrots 3 pcs'],
+    // What it is, without which kind.
+    ['1 kg Kartoffeln, mehligkochend', 'Kartoffeln, mehligkochend', 'de', 'Kartoffeln 1 kg'],
+    ['500 g Mehl (Type 405)', 'Mehl (Type 405)', 'de', 'Mehl 500 g'],
+    // Thick, though it was called liquid.
+    ['2 EL Butterschmalz', 'Butterschmalz', 'de', 'Butterschmalz -', { form: 'liquid' }],
+    ['2 tbsp tomato purée', 'tomato purée', 'en', 'tomato purée -', { form: 'liquid' }],
+    ['2 tbsp olive oil', 'olive oil', 'en', 'olive oil 30 ml', { form: 'liquid' }],
+    // One potato for a kilo of them.
+    ['1 kg ziemniaków', 'ziemniak', 'pl', 'ziemniaki 1 kg'],
+    ['10 suszonych śliwek', 'suszona śliwka', 'pl', 'suszone śliwki 10 pcs'],
+    ['3 liście laurowe', 'liść laurowy', 'pl', 'liście laurowe 3 pcs'],
+    ['2 czerwone cebule', 'czerwona cebula', 'pl', 'czerwone cebule 2 pcs'],
+    ['6 jajek', 'jajka', 'pl', 'jajka 6 pcs'],
+    ['500 g białej kapusty', 'biała kapusta', 'pl', 'biała kapusta 500 g'],
+    // Its ending is not known here, so nothing is half changed.
+    ['10 liści laurowych', 'liść laurowy', 'pl', 'liść laurowy -'],
+  ]) check(`the AI calls "${line}" "${name}"`, one(line, name, lang, extra), want);
+  check('a shouted title keeps no small word in capitals', __test.cleanTitle('GÂTEAU AU YAOURT'), 'Gâteau au Yaourt');
+  check('letters that are always capitals stay', __test.cleanTitle('BBQ SPARERIBS'), 'BBQ Spareribs');
+}
+
+// Polish bends the word after an amount. Its ending may be put back; the word may not change.
+for (const [said, shelf] of [
+  ['500 g białej kapusty', 'biała kapusta'], ['6 jajek', 'jajka'], ['1/2 szklanki cukru', 'cukier'], ['1 łyżka octu', 'ocet'],
+  ['szczypta soli', 'sól'], ['2 łyżki miodu', 'miód'], ['300 g sera', 'ser'], ['2 ząbki czosnku', 'czosnek'],
+  ['250 g twarogu', 'twaróg'], ['1 kg marchwi', 'marchew'], ['3 łyżki soku z cytryny', 'sok z cytryny'], ['200 g łososia', 'łosoś'],
+]) assert(`Polish: "${said}" may be called "${shelf}"`, groundedIn(shelf, said, 'pl'));
+for (const [said, wrong] of [
+  ['500 g białej kapusty', 'white cabbage'], ['szczypta soli', 'salt'], ['1 seler', 'ser'], ['300 g sera', 'seler'],
+  ['250 ml mleka', 'milk'], ['500 g mąki', 'mak'], ['2 marchewki', 'pietruszka'],
+]) assert(`Polish: "${said}" may not become "${wrong}"`, !groundedIn(wrong, said, 'pl'));
+assert('no other language may change an ending like that', !groundedIn('biała kapusta', '500 g białej kapusty', 'de'));
+{
+  const line = '2 jajek i 100 g bułki tartej';
+  const got = __test.sanitizeItems([{ source: line, name: 'jajka', amount: '2' }, { source: line, name: 'bułka tarta', amount: '100', measure: 'g' }], line, [line], 'pl');
+  const es = '2 huevos y 100 g de pan rallado';
+  const two = __test.sanitizeItems([{ source: es, name: 'huevos', amount: '2' }, { source: es, name: 'pan rallado', amount: '100', measure: 'g' }], es, [es], 'es');
+  assert('two amounts on one line go to their own things', two[0].quantity === 2 && two[0].unit === 'pcs' && two[1].quantity === 100 && two[1].unit === 'g');
+  assert('two Polish things on one line keep their own amounts', got.length === 2 && got[0].quantity === 2 && got[1].name === 'bułka tarta' && got[1].quantity === 100 && got[1].unit === 'g');
+}
 
 // --- the repair, which is what the user actually sees ---------------------
 

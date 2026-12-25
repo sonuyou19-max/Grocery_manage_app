@@ -53,6 +53,7 @@ const RECIPE_WORD = 'recipes?|rezepte?|recettes?|ricett[ae]|recetas?|recept(?:en
 const SITE = new RegExp(String.raw`${RECIPE_WORD}|blog|kitchen|küche|kuche|kochen|cuisine|cocina|cucina|rinc[oó]n|keuken|kook|kuchnia|gotowanie|baking|food|\.\w{2,}$`, 'iu');
 
 /** A page is titled for search engines. A shopping list is not. */
+const SAID_IN_CAPITALS = /^(?:BBQ|XXL|XL|BLT|USA|UK|DIY|NYC)$/;
 export function cleanTitle(raw: string): string {
   let name = tidyLine(raw).replace(/\p{Extended_Pictographic}/gu, ' ').replace(/\s+/g, ' ').trim();
   const cut = name.search(/\s[|•»]\s|\s[–—]\s|\s::\s/);
@@ -66,7 +67,8 @@ export function cleanTitle(raw: string): string {
     .replace(new RegExp(String.raw`^(?:(?:the |la |le |il |das |een )?(?:${RECIPE_WORD})\s*(?:de la |de l['’]|des |du |de |d['’]|di |del |della |für |for |voor |na |:)?\s*)(?=\S)`, 'iu'), '')
     .replace(new RegExp(String.raw`[\s,-]+(?:${RECIPE_WORD})$`, 'iu'), '')
     .replace(new RegExp(String.raw`\s*\([^)]*\d+\s*(?:${EATERS})[^)]*\)`, 'giu'), '')
-    // SHOUTED, as videos are titled.
+    // SHOUTED, as videos are titled, and the small words between: "AU YAOURT".
+    .replace(/(?<!\p{L})\p{Lu}{1,3}(?=\s+\p{Lu}{4,}(?!\p{L}))/gu, (w) => (SAID_IN_CAPITALS.test(w) ? w : w.toLowerCase()))
     .replace(/(?<!\p{L})\p{Lu}{4,}(?!\p{L})/gu, (w) => w[0] + w.slice(1).toLowerCase())
     .replace(/\s+/g, ' ')
     .trim();

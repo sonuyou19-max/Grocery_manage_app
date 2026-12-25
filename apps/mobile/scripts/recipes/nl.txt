@@ -4,7 +4,7 @@ title: Boerenkool stamppot met rookworst - Recept
 name: Boerenkool stamppot met rookworst
 yield: 4 personen -> 4
 - {1,5} <kg> [kruimige aardappelen] = 1.5 kg @ veg
-- {600} <g> [gesneden boerenkool] = 600 g @ veg
+- {600} <g> [gesneden boerenkool → gesneden boerenkool | boerenkool] = 600 g @ veg
 - {1} [rookworst] = 1 @ meat
 - {150} <ml~> [melk] = 150 ml @ dairy
 - {50} <g> [boter] = 50 g @ dairy
@@ -68,7 +68,7 @@ text: * Voeg de spinazie toe
 @ nl-video
 kind: video
 title: Zachte APPELTAART van oma | Bakken met Eva
-name: Appeltaart van oma
+name: Appeltaart van oma | Zachte Appeltaart van oma
 yield: 12 stukken -> 12
 text: Welkom bij een nieuwe video! Vandaag maken we appeltaart.
 text: 0:00 Intro
@@ -76,7 +76,7 @@ text: 2:05 Deeg maken
 text:
 text: Ingrediënten (12 stukken):
 - {300} <g> [zelfrijzend bakmeel] = 300 g @ pantry
-- {200} <g> [koude roomboter] = 200 g @ dairy
+- {200} <g> [koude roomboter → koude roomboter | roomboter] = 200 g @ dairy
 - {150} <g> [witte basterdsuiker] = 150 g @ pantry
 - {1} [ei] = 1 @ dairy
 - {1} <kilo> [Goudreinetten] = 1 kg @ veg

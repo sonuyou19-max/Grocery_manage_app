@@ -3,6 +3,7 @@
  * on the server, then what the app makes of its answer. Only two things are
  * stood in for, the web page and the AI.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -62,11 +63,20 @@ class Reader {
     },
   };
 }
-load(join(ROOT, 'supabase', 'functions', 'recipe-import', 'index.ts'), {
+const server = load(join(ROOT, 'supabase', 'functions', 'recipe-import', 'index.ts'), {
   'npm:@anthropic-ai/sdk@0.39.0': { default: Reader },
   '../_shared/rate-limit.ts': { reserveBudget: async () => ({ denied: null, charge: (ask) => ask() }) },
   '../_shared/safe-fetch.ts': { fetchPage: async () => page },
 });
+
+/** Changes whenever the instructions to the AI do: recorded answers are to one of these. */
+export const promptMark = () => createHash('sha256').update(server.__test.SYSTEM_PROMPT).digest('hex').slice(0, 16);
+
+/** What the real AI answered when it was asked (record.mjs). */
+export const recorded = () => {
+  const file = join(HERE, 'answers.json');
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { prompt: '', answers: {} };
+};
 
 /** One recipe in, the function's answer out. `reader(payload)` stands for the AI. */
 export async function importRecipe(input, reader) {
@@ -162,11 +172,13 @@ export function mark(recipe, result, { loose = false } = {}) {
   }
   if ((result.servings ?? null) !== recipe.servings) fault('servings', '', result.servings, recipe.servings);
   const title = app.cleanRecipeName(result.name);
-  if (!same(title.replace(/\d/g, ''), recipe.name) && !same(title, recipe.name)) fault('title', '', title, recipe.name);
+  if (!recipe.names.some((n) => same(title.replace(/\d/g, ''), n) || same(title, n))) fault('title', '', title, recipe.name);
 
   // Same thing twice in one recipe is one row, and the amounts belong together.
   const want = [];
-  for (const w of recipe.rows.flatMap((r) => r.want ?? [])) {
+  for (let w of recipe.rows.flatMap((r) => r.want ?? [])) {
+    // Nobody there to turn "kapusty" into "kapusta": the line's own word stands.
+    if (loose) w = { ...w, name: w.said, names: [w.said] };
     const twin = want.find((x) => key(x.name) === key(w.name) && x.unit === w.unit);
     if (twin && twin.quantity != null) twin.quantity += w.quantity;
     else if (!twin) want.push({ ...w });
@@ -175,7 +187,7 @@ export function mark(recipe, result, { loose = false } = {}) {
   const left = [...rows];
   let unsorted = 0;
   for (const w of want) {
-    let at = left.findIndex((r) => key(r.name) === key(w.name));
+    let at = left.findIndex((r) => w.names.some((n) => key(r.name) === key(n)));
     if (at < 0) at = left.findIndex((r) => ` ${key(r.name)} `.includes(` ${key(w.name)} `));
     if (at < 0) at = left.findIndex((r) => key(r.name) && ` ${key(w.name)} `.includes(` ${key(r.name)} `));
     // "Maple syrup and blueberries" in one row: nobody was there to part them.
@@ -185,8 +197,8 @@ export function mark(recipe, result, { loose = false } = {}) {
       continue;
     }
     const [got] = left.splice(at, 1);
-    if (!same(got.name, w.name)) fault('name', w.name, got.name, w.name);
-    if (amount(got) !== amount(w)) fault('amount', w.name, amount(got), amount(w));
+    if (!w.names.some((n) => same(got.name, n))) fault('name', w.name, got.name, w.name);
+    if (amount(got) !== amount(w) && !(w.orNone && got.quantity == null)) fault('amount', w.name, amount(got), amount(w));
     if (got.aisle === 'other') unsorted += 1;
     else if (loose && / (?:and|und|et|y|e|en|i) /.test(key(got.name).replace(key(w.name), ''))) continue;
     else if (!w.aisle.includes(got.aisle)) fault('section', w.name, got.aisle, w.aisle.join(' or '));

@@ -21,18 +21,24 @@ function ingredient(marked, where) {
   if (cut < 0) throw new Error(`${where}: no " = " in "${marked}"`);
   const left = marked.slice(0, cut).trim();
   const right = marked.slice(cut + 3).trim();
-  const line = left.replace(/[{}<>[\]]/g, '').replace(/~/g, '').trim();
+  const line = left.replace(/ → [^\]]*(?=\])/g, '').replace(/[{}<>[\]]/g, '').replace(/~/g, '').trim();
   if (right === 'skip') return { line, want: [], read: [] };
 
-  const names = [...left.matchAll(/\[([^\]]*)\]/g)].map((m) => plain(m[1].trim()));
+  // "[białej kapusty → biała kapusta]": what the line says, and what a shelf does.
+  // "→ sliced carrots | carrots": either will do.
+  const said = [...left.matchAll(/\[([^\]]*)\]/g)].map((m) => plain(m[1].trim()).split(' → '));
+  const shelf = said.map((s) => s.at(-1).split(' | '));
+  const names = shelf.map((s) => s[0]);
   const outs = right.split(' + ').map((o) => {
-    const m = /^(-|[\d.]+)(?: (kg|g|ml|L|pcs))? @ ([\w|]+)$/.exec(o.trim());
-    if (!m || m[3].split('|').some((a) => !AISLE[a])) throw new Error(`${where}: cannot read "= ${right}"`);
+    // "2?": two of them, or no amount when the name leaves out what was counted.
+    const m = /^(-|[\d.]+)(\?)?(?: (kg|g|ml|L|pcs))? @ ([\w|]+)$/.exec(o.trim());
+    if (!m || m[4].split('|').some((a) => !AISLE[a])) throw new Error(`${where}: cannot read "= ${right}"`);
     return {
       quantity: m[1] === '-' ? null : Number(m[1]),
-      unit: m[1] === '-' ? null : (m[2] ?? 'pcs'),
+      orNone: Boolean(m[2]),
+      unit: m[1] === '-' ? null : (m[3] ?? 'pcs'),
       // "veg|pantry": shops differ, and so may Korb.
-      aisle: m[3].split('|').map((a) => AISLE[a]),
+      aisle: m[4].split('|').map((a) => AISLE[a]),
     };
   });
   if (names.length !== outs.length) throw new Error(`${where}: ${names.length} names, ${outs.length} answers`);
@@ -40,7 +46,7 @@ function ingredient(marked, where) {
   const measure = /<([^>]*)>/.exec(left)?.[1] ?? '';
   return {
     line,
-    want: names.map((name, i) => ({ name, ...outs[i] })),
+    want: names.map((name, i) => ({ name, names: shelf[i], said: said[i][0], ...outs[i] })),
     // What a careful reader reports for this line: copied, never worked out.
     read: names.map((name) => ({
       name,
@@ -79,7 +85,8 @@ export function loadRecipes(only) {
         const [said, means] = value.split(' -> ');
         now.yield = said === 'null' ? null : said.startsWith('[') ? JSON.parse(said) : said;
         now.servings = means ? Number(means) : null;
-      } else if (key in now) now[key] = value;
+      } else if (key === 'name') now.names = value.split(' | '), now.name = now.names[0];
+      else if (key in now) now[key] = value;
       else throw new Error(`${where}: unknown "${key}"`);
     });
   }

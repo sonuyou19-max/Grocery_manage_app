@@ -23,8 +23,8 @@ yield: 20 Stücke -> 20
 - {500} <g> [Mehl] (Type 405) = 500 g @ pantry
 - {1} <Würfel> [frische Hefe] (42 g) = 42 g @ dairy
 - {80} <g> [Zucker] = 80 g @ pantry
-- {250} <ml~> [lauwarme Milch] = 250 ml @ dairy
-- {80} <g> [weiche Butter] = 80 g @ dairy
+- {250} <ml~> [lauwarme Milch → lauwarme Milch | Milch] = 250 ml @ dairy
+- {80} <g> [weiche Butter → Butter] = 80 g @ dairy
 - {1} [Ei] (Größe M) = 1 @ dairy
 - Für den Belag: = skip
 - {1,5} <kg> [Äpfel] (z. B. Boskop) = 1.5 kg @ veg
@@ -85,7 +85,7 @@ text:
 - {1} <Glas> [Gewürzgurken] = 1 @ pantry
 - {200} <g> [Fleischwurst] = 200 g @ meat
 - {1} <Dose> [Erbsen] = 1 @ pantry
-- {4} <EL> [Mayonnaise] = - @ pantry
+- {4} <EL~> [Mayonnaise] = 60 ml @ pantry
 - {150} <g> [Naturjoghurt] = 150 g @ dairy
 - {2} <EL~> [Weißweinessig] = 30 ml @ pantry
 - [Salz], [Pfeffer] = - @ pantry + - @ pantry
@@ -118,10 +118,10 @@ text: *Werbung* Meine Pfanne: https://example.com/pfanne #pasta #lachs
 @ de-web
 kind: web
 title: Frikadellen wie bei Mutti - Kochblog
-name: Frikadellen wie bei Mutti
+name: Frikadellen wie bei Mutti | Frikadellen
 yield: ergibt 8 Stück -> 8
 - {500} <g> [gemischtes Hackfleisch] = 500 g @ meat
-- {1} [altbackenes Brötchen] = 1 @ bakery
+- {1} [altbackenes Brötchen → altbackenes Brötchen | Brötchen] = 1 @ bakery
 - {1} <mittelgroße> [Zwiebel] = 1 @ veg
 - {1} [Ei] = 1 @ dairy
 - {1} <EL> [mittelscharfer Senf] = - @ pantry
@@ -174,7 +174,7 @@ yield: 4 -> 4
 - {2} <EL> [Butterschmalz] = - @ dairy|pantry
 - {3} <EL> [Tomatenmark] = - @ pantry
 - {2} <EL> [Paprikapulver], edelsüß = - @ pantry
-- {250} <ml> trockener [Rotwein] = 250 ml @ drinks
+- {250} <ml> trockener [Rotwein → Rotwein | trockener Rotwein] = 250 ml @ drinks
 - {¾} <l> [Rinderbrühe] = 750 ml @ pantry
 - {1} <TL> [Kümmel], gemahlen = - @ pantry
 - {2} [Lorbeerblätter] = 2 @ veg|pantry

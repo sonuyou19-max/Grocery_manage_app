@@ -1,7 +1,7 @@
 # The saved recipes
 
-74 recipes in the seven languages of the app, 1,434 ingredient names, and what
-must come out of each. They are here so that every change to the recipe import
+74 recipes in the seven languages of the app, about 1,500 ingredient names, and
+what must come out of each. They are here so that every change to the recipe import
 can be tested against the same recipes as the last one.
 
     cd apps/mobile
@@ -15,9 +15,25 @@ can be tested against the same recipes as the last one.
 No AI is called and nothing is paid for. The real import function and the real
 app code run; only the web page and the AI are stood in for.
 
+## What the real AI said
+
+The real AI was asked about every recipe once, on 25 December 2026, for 5.5
+cents. `answers.json` has its answers word for word, and `recorded` in the test
+replays them for free.
+
+They are its answers to the instructions of that day. When `SYSTEM_PROMPT` in
+`recipe-import/index.ts` or the model changes, or a recipe is added, the test
+says so in a NOTE. Then ask again with `record.mjs`. **That costs money** (about
+6 cents for all) and needs a temporary function on the server; the top of the
+file says how. Recipes it has already answered are not asked again.
+
+A new answer may use another word that is just as good. Read the differences, and
+allow the good ones as below. The rest are to be fixed.
+
 ## What is tested
 
-Every recipe goes through five kinds of AI, from good to useless:
+Every recipe goes through the recorded answers, and through five made-up kinds of
+AI, from good to useless:
 
 | | |
 |---|---|
@@ -58,7 +74,8 @@ people's recipes are theirs. Put it in the file of its language:
 | `{1}` | the amount |
 | `<kg>` | the measure, with `~` when the thing is liquid |
 | `[Kartoffeln]` | the thing to buy |
-| `= 1 kg` | what must be on the list; `-` for no amount, a bare number for pieces |
+| `[mąki → mąka]` | after the arrow, what a shopper would write; `→ garlic cloves \| garlic` when either is right. `name:` takes `\|` too |
+| `= 1 kg` | what must be on the list; `-` for no amount, a bare number for pieces; `2?` two of them or no amount |
 | `@ veg` | the section: veg, dairy, meat, bakery, pantry, frozen, drinks, home, other. `veg\|pantry` when either is right |
 | `= skip` | must not be on the list |
 
@@ -66,6 +83,7 @@ people's recipes are theirs. Put it in the file of its language:
 
 - `supabase/functions/_shared/recipe-page.ts` finds the list on a page or in a text
 - `supabase/functions/_shared/recipe-line.ts` reads one line: amount, measure, name
+- `supabase/functions/_shared/polish.ts` puts Polish names back in their shelf form
 - `supabase/functions/recipe-import/index.ts` puts them together and asks the AI
 - `src/lib/recipe.ts` turns the answer into rows
 - `src/lib/item-category.ts`, `picture-aisle.ts`, `picture-words.ts` choose section and photo

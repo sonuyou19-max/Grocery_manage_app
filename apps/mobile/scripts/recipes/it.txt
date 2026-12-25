@@ -38,11 +38,11 @@ text: Dosi per 8 persone
 text:
 text: Ingredienti
 - {500} <g> di [mascarpone] = 500 g @ dairy
-- {5} [uova] fresche = 5 @ dairy
+- {5} [uova → uova | uova fresche] fresche = 5 @ dairy
 - {100} <gr> di [zucchero] = 100 g @ pantry
 - {300} <g> di [savoiardi] = 300 g @ bakery
 - {300} <ml~> di [caffè] = 300 ml @ pantry
-- [cacao amaro] in polvere q.b. = - @ pantry
+- [cacao amaro → cacao amaro | cacao amaro in polvere] in polvere q.b. = - @ pantry
 - {2} <cucchiai~> di [marsala] = 30 ml @ drinks
 text:
 text: Preparazione
@@ -72,7 +72,7 @@ text: • Servire con 1 cucchiaio di olio
 @ it-video
 kind: video
 title: Pizza fatta in casa come in pizzeria 🍕 | Cucina facile
-name: Pizza fatta in casa
+name: Pizza fatta in casa | Pizza fatta in casa come in pizzeria
 yield: per 2 pizze -> 2
 text: Ciao a tutti! Oggi prepariamo la pizza. Iscrivetevi!
 text: 0:00 Intro
@@ -81,7 +81,7 @@ text:
 text: INGREDIENTI per 2 pizze:
 - {500} <g> di [farina Manitoba] = 500 g @ pantry
 - {350} <ml~> di acqua = skip
-- {3} <g> di [lievito di birra] fresco = - @ dairy
+- {3} <g> di [lievito di birra → lievito di birra | lievito di birra fresco] fresco = - @ dairy
 - {10} <g> di [sale] = - @ pantry
 - {250} <g> di [mozzarella] = 250 g @ dairy
 - {1} <scatola> di [pelati] = 1 @ pantry
@@ -151,7 +151,7 @@ title: Torta di mele della nonna
 yield: 8 persone -> 8
 text: Torta di mele della nonna
 text: Ingredienti per 8 persone:
-- {3} [mele] Golden = 3 @ veg
+- {3} [mele → mele | mele Golden] Golden = 3 @ veg
 - {300} <gr> di [farina 00] = 300 g @ pantry
 - {150} <gr> di [zucchero] = 150 g @ pantry
 - {3} [uova] = 3 @ dairy

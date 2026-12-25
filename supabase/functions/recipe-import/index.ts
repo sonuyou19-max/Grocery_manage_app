@@ -29,6 +29,7 @@
 import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
 import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
+import { asMany, sameWord } from '../_shared/polish.ts';
 import { reserveBudget } from '../_shared/rate-limit.ts';
 import {
   convertAmount,
@@ -43,6 +44,7 @@ import {
   tidyLine,
   tidyName,
   withoutHow,
+  type Reading,
   type Shelf,
   type Unit,
 } from '../_shared/recipe-line.ts';
@@ -202,6 +204,18 @@ is NOT a signal to answer in English.
   "een handvol verse peterselie"     -> "verse peterselie" NOT "parsley"
   "2 spicchi d'aglio"                -> "aglio"           NOT "garlic"
 
+ONE EXCEPTION, for recipes written in Polish. After an amount Polish bends the
+word ("białej kapusty"), and no shelf label reads like that. There, and only
+there, write name in the nominative: the same words, only their endings changed,
+one or many as the line has it.
+
+  "500 g białej kapusty"             -> "biała kapusta"
+  "6 jajek"                          -> "jajka"
+  "1 łyżka soku z cytryny"           -> "sok z cytryny"
+  "2 ząbki czosnku"                  -> "czosnek"
+
+source is still copied exactly as it stands, in Polish too.
+
 Delete: quantities, units, and preparation ("finely diced", "at room
 temperature", "gesiebt", "émincé"). Keep the thing you buy, spelled exactly as
 the source spells it, with every word that says WHICH one to buy: "smoked
@@ -305,16 +319,28 @@ function wordsOf(text: string): string[] {
  * licence to match anything: "onion" and "oignon" share only "o" and "oi"
  * respectively in the wrong order, so the pair that started this fails.
  */
-function groundedIn(name: string, source: string): boolean {
+function groundedIn(name: string, source: string, language = ''): boolean {
   const hay = wordsOf(source);
   if (hay.length === 0) return false;
   return wordsOf(name).every((w) =>
     hay.some((h) => {
+      if (language === 'pl' && sameWord(w, h)) return true;
       const need = Math.min(4, w.length, h.length);
       if (w.length <= 3 || h.length <= 3) return w === h;
       return w.slice(0, need) === h.slice(0, need) && (w.startsWith(h) || h.startsWith(w));
     }),
   );
+}
+
+/** Where a name begins in its line, though its ending may differ there. */
+function placeOf(name: string, line: string, language: string, from = 0): number {
+  const at = line.toLowerCase().indexOf(name.toLowerCase(), from);
+  const first = wordsOf(name)[0];
+  if (at >= 0 || language !== 'pl' || !first) return at;
+  for (const m of line.matchAll(/\p{L}+/gu)) {
+    if (m.index >= from && sameWord(first, m[0].toLowerCase())) return m.index;
+  }
+  return -1;
 }
 
 /**
@@ -336,7 +362,7 @@ function nameFromSource(source: string): string {
  * recipe here". Ingredients are flat objects, so each complete one can be taken
  * on its own, whatever happened to the last.
  */
-function readAnswer(raw: string): { name: string | null; servings: number | null; items: unknown[] } {
+function readAnswer(raw: string): { name: string | null; language: string; servings: number | null; items: unknown[] } {
   const items: unknown[] = [];
   for (const [text] of raw.matchAll(/\{[^{}]*\}/g)) {
     try {
@@ -354,7 +380,8 @@ function readAnswer(raw: string): { name: string | null; servings: number | null
   } catch {
     title = null;
   }
-  return { name: title, servings: Number.isFinite(servings) ? servings : null, items };
+  const language = /"language"\s*:\s*"([a-z]{2})/i.exec(head)?.[1].toLowerCase() ?? '';
+  return { name: title, language, servings: Number.isFinite(servings) ? servings : null, items };
 }
 
 interface OutItem {
@@ -398,7 +425,7 @@ const letters = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/g
  * come out in their own order, read from the line itself and not from the
  * model's copy of it, and one the model left out is put back.
  */
-function sanitizeItems(raw: unknown, haystack = '', given: string[] = []): OutItem[] {
+function sanitizeItems(raw: unknown, haystack = '', given: string[] = [], language = ''): OutItem[] {
   const entries = (Array.isArray(raw) ? raw : [])
     .slice(0, MAX_LINES)
     .filter((e): e is Record<string, unknown> => Boolean(e) && typeof e === 'object');
@@ -418,7 +445,7 @@ function sanitizeItems(raw: unknown, haystack = '', given: string[] = []): OutIt
   const out: OutItem[] = [];
   given.forEach((line, i) => {
     const said = answers.get(i);
-    if (said) out.push(...itemsFrom(said, line, true, hay));
+    if (said) out.push(...itemsFrom(said, line, true, hay, language));
     // Left out. With an amount it is an ingredient, whatever the model thought.
     else if (readLine(line).amount != null) out.push(...itemsFromLine(line));
   });
@@ -432,7 +459,7 @@ function sanitizeItems(raw: unknown, haystack = '', given: string[] = []): OutIt
   });
   for (const [source, said] of bySource) {
     const real = source.length > 1 && !source.startsWith('#') && (hay === '' || hay.includes(source.toLowerCase()));
-    out.push(...itemsFrom(said, source.startsWith('#') ? '' : source, real, hay));
+    out.push(...itemsFrom(said, source.startsWith('#') ? '' : source, real, hay, language));
   }
   return out;
 }
@@ -445,8 +472,30 @@ function apart(line: string, n: number): string[] | null {
   return parts.length === n ? parts : null;
 }
 
+/** Bay leaves, where the leaf belongs to the name and counts all the same. */
+const namedAfterPart = (r: Reading): boolean => r.measure?.kind === 'part' && r.name.toLowerCase().startsWith(r.word.toLowerCase());
+
+/** Flaked, ground and whole almonds are three packets. */
+const CUT_IS_THE_PRODUCT = /almond|mandel|amande|almendra|mandorl|migda|coconut|kokos|\bcoco\b|\bcocco\b|h[ae][sz]elnu|noisette|avellana|nocciol/iu;
+
+/**
+ * A tin or a packet is bought by all of its name: "2 Dosen gehackte Tomaten"
+ * cut down to "Tomaten" is a kilo off the vegetable stand. So is a bay leaf.
+ */
+function productName(name: string, r: Reading): string {
+  const packed = r.measure?.kind === 'tin' || r.measure?.kind === 'whole';
+  return (packed || namedAfterPart(r) || CUT_IS_THE_PRODUCT.test(name)) && r.name.length <= 40 && ` ${r.name.toLowerCase()} `.includes(` ${name.toLowerCase()} `) ? r.name : name;
+}
+
+/** "2 garlic cloves" called "garlic": two of it would be two whole bulbs. */
+function countsParts(r: Reading, name: string): boolean {
+  if (r.measure || r.name.toLowerCase() === name.toLowerCase()) return false;
+  const kept = wordsOf(name);
+  return wordsOf(r.name).some((w) => !kept.includes(w) && readLine(`1 ${w} x`).measure?.kind === 'part');
+}
+
 /** The entries the model gave for one line. Nearly always one. */
-function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsReal: boolean, hay: string): OutItem[] {
+function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsReal: boolean, hay: string, language: string): OutItem[] {
   const out: OutItem[] = [];
   const text = tidyLine(source);
   if (sourceIsReal && isHeading(text)) return out;
@@ -464,28 +513,39 @@ function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsR
      * "huile d'olive" became "Olive oil" — and we rebuild the name from the
      * source line instead of shipping the rewrite.
      */
-    if (sourceIsReal && (!name || !groundedIn(name, text))) name = halves?.[i] ?? nameFromSource(text);
+    if (sourceIsReal && (!name || !groundedIn(name, text, language))) name = halves?.[i] ?? nameFromSource(text);
+    // "Kartoffeln, mehligkochend", "Mehl (Type 405)": what it is, then which.
+    const [first, ...rest] = name.split(/\s*(?:[,;]\s|\()/);
+    if (rest.length && first.length > 1 && !seasonings(name) && !/\s(?:and|und|et|y|e|en|i)\s/i.test(rest.join(' '))) name = first;
     // Neither the line nor the ingredient is anywhere on the page: invented.
-    if (!name || (!sourceIsReal && hay !== '' && !groundedIn(name, hay))) return [];
+    if (!name || (!sourceIsReal && hay !== '' && !groundedIn(name, hay, language))) return [];
     return isWater(name) ? [] : [{ e, name }];
   });
 
   let from = 0;
-  named.forEach(({ e, name }, i) => {
-    if (named.findIndex((n) => n.name === name) !== i) return;
+  named.forEach(({ e, name: given }, i) => {
+    let name = given;
+    if (named.findIndex((n) => n.name === given) !== i) return;
     /*
      * Two things on one line share its words, not its number: "2 huevos y pan
      * rallado" is two eggs. Each is read from its own stretch of the line.
      */
     let part = text;
     if (named.length > 1) {
-      const next = named[i + 1] ? text.toLowerCase().indexOf(named[i + 1].name.toLowerCase(), from) : -1;
-      const own = text.toLowerCase().indexOf(name.toLowerCase(), from);
-      part = own < 0 ? (i === 0 ? text : name) : text.slice(from, next > own ? next : undefined);
+      const next = named[i + 1] ? placeOf(named[i + 1].name, text, language, from) : -1;
+      const own = placeOf(name, text, language, from);
+      // "2 eggs and 100 g flour": with its amount said, the first one is done.
+      const said = own >= 0 && /\d/.test(text.slice(from, own));
+      const end = said ? own + name.length : next > own ? next : undefined;
+      part = own < 0 ? (i === 0 ? text : name) : text.slice(from, end);
       if (i > 0) part = part.replace(/^[\s,&+]*(?:(?:and|und|et|y|e|en|i|oraz|with|mit|avec|con|met|z)\s+)?/iu, '');
       from = own < 0 ? from : own + name.length;
     }
     const r = readLine(part);
+    if (sourceIsReal && named.length === 1) {
+      if (language === 'pl') name = asMany(name, text, r.amount, r.measure != null && !namedAfterPart(r));
+      name = productName(name, r);
+    }
     const amount = String(e.amount ?? '');
     const measure = String(e.measure ?? '');
     const form = String(e.form ?? '');
@@ -494,7 +554,7 @@ function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsR
      * The amount, read off the line. What the model reported is asked for two
      * things only: whether it pours, and an amount this line does not state.
      */
-    let q = sourceIsReal ? quantityOf(r, name, form) : null;
+    let q = sourceIsReal ? (countsParts(r, name) ? { quantity: null, unit: null } : quantityOf(r, name, form)) : null;
     if (sourceIsReal && r.amount != null && !r.measure && measure && metricInLine(part) == null) {
       const other = convertAmount(r.amount, measure, form);
       if (other.quantity == null && readLine(`1 ${measure} x`).measure) q = other;
@@ -621,7 +681,7 @@ Deno.serve(async (req) => {
   if (servings == null && answer.servings != null && new RegExp(`(?<!\\d)${answer.servings}(?!\\d)`).test(shownText)) {
     servings = clampServings(answer.servings);
   }
-  const items = answer.items.length > 0 ? sanitizeItems(answer.items, shownText, lines ?? []) : [];
+  const items = answer.items.length > 0 ? sanitizeItems(answer.items, shownText, lines ?? [], answer.language) : [];
 
   if (items.length === 0) return plainly(Response.json({ error: 'no_recipe' }, { status: 422 }));
 
