@@ -102,31 +102,34 @@ never the truncated display). Host = prefix only (e.g. `send`, not `send.korb.ap
 > record is re-added. Hosting the legal docs is not a reason to stay on Web
 > Hosting DNS: GitHub Pages or Cloudflare Pages serves those fine.
 
-**The website is meant for Cloudflare Pages**, and korb.app itself can only point
-there when Cloudflare looks after the domain. So the nameservers move from
-Namecheap to Cloudflare, and from then on every record lives in Cloudflare:
-changing one in Namecheap does nothing any more.
+**The website is on Cloudflare Pages**, and korb.app itself can only point there
+when Cloudflare looks after the domain. So the nameservers move from Namecheap to
+Cloudflare, and from then on every record lives in Cloudflare: changing one in
+Namecheap does nothing any more.
 
-1. **Pages project** `korb-app`: Workers & Pages → Create application → Get started
-   → Drag and drop your files → a zip of what is inside `/site`. A later version is
-   a new upload to the same project. A project made this way cannot be tied to
-   GitHub afterwards.
-2. **Domain**: Onboard a domain → `korb.app` → Free. Cloudflare looks for the
-   existing records but promises nothing, so compare them with this list **before**
-   changing the nameservers. Sign-in emails stop when one of the first four is gone.
+Done on 25 December 2026:
 
-   | For | Type | Name | Value |
-   |---|---|---|---|
-   | Sign-in emails | TXT | `resend._domainkey` | see the known-good values below |
-   | Sign-in emails | MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priority `10` |
-   | Sign-in emails | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
-   | Sign-in emails | TXT | `_dmarc` | `v=DMARC1; p=none;` |
-   | Mail to support@korb.app | MX | `@` | `receive-euw1.forge.rmta.net`, priority `10` |
+- Pages project `korb-app` with what is inside `/site`, online at
+  https://korb-app.pages.dev. A later version is a new upload to the same project
+  (`wrangler pages deploy site --project-name=korb-app --branch=main`, or drag and
+  drop in the dashboard).
+- korb.app added to Cloudflare on the Free plan with these records. Sign-in emails
+  stop when one of the first four is gone.
 
-3. **Namecheap**: Domain List → Manage `korb.app` → Nameservers → Custom DNS → the
-   two names Cloudflare gives. DNSSEC was off on 25 December 2026; it has to be.
-4. Once Cloudflare calls the domain **Active**: Pages project → Custom domains → add
-   `korb.app` and `www.korb.app`. Cloudflare makes those two records itself.
+  | For | Type | Name | Value |
+  |---|---|---|---|
+  | Sign-in emails | TXT | `resend._domainkey` | see the known-good values below |
+  | Sign-in emails | MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priority `10` |
+  | Sign-in emails | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+  | Sign-in emails | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+  | Mail to support@korb.app | MX | `@` | `receive-euw1.forge.rmta.net`, priority `10` |
+  | Website | CNAME, proxied | `@` and `www` | `korb-app.pages.dev` |
+
+- `korb.app` and `www.korb.app` added to the Pages project as custom domains.
+
+Still to do, only possible in Namecheap: Domain List → Manage `korb.app` →
+Nameservers → Custom DNS → `anderson.ns.cloudflare.com` and `mimi.ns.cloudflare.com`.
+DNSSEC was off on that day; it has to be.
 
 - `/site` is plain files: no build step. `_headers` holds the safety rules. Its
   `no-transform` keeps Cloudflare from adding a visitor counter to the pages, which
