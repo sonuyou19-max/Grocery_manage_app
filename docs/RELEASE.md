@@ -108,11 +108,16 @@ the ones above as they are, sign-in emails depend on them.
 | For | Type | Host | Value |
 |---|---|---|---|
 | Website | A | `@` | `75.2.60.5` (Netlify) |
-| Website | CNAME | `www` | `<name of the Netlify project>.netlify.app` |
-| Incoming mail | MX, under **Mail Settings → Custom MX** | `@` | shown by Resend once receiving is switched on for korb.app |
+| Website | CNAME | `www` | `korb-app.netlify.app` |
+| Incoming mail | MX, under **Mail Settings → Custom MX** | `@` | `receive-euw1.forge.rmta.net`, priority `10` (Resend, receiving is switched on) |
 
-- Delete Namecheap's own `CNAME www → parkingpage…` and `URL Redirect @` first,
-  if they are there. Two answers for one name do not work.
+- On 25 December 2026 there was nothing at `@` or `www`, so nothing has to be
+  deleted first. korb.app had no MX record either: until this one is in,
+  support@korb.app receives nothing.
+- The site has been online at https://korb-app.netlify.app since that day (Netlify
+  project `korb-app`). To update it, upload the folder `/site` to that project again.
+- Netlify's free plan adds a "Powered by Netlify" badge to the pages. Switch it off
+  under Project configuration → General.
 - In Netlify: project → Domain management → add `korb.app`. The certificate comes
   by itself once the records are found, which can take a day.
 - `/site` is plain files: no build step. `_headers` holds the safety rules, which
