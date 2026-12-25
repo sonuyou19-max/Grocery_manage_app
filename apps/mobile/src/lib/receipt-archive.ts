@@ -3,7 +3,9 @@ import type { ItemCategory } from '@korb/shared';
 import { reportWriteFailure } from '@/lib/monitoring';
 import { normalizeKey } from '@/lib/pantry-intel';
 import type { ReceiptPurchase, ScannedReceipt } from '@/lib/receipt';
-import type { Decisions } from '@/lib/receipt-review';
+import { isForeign, type LineBefore } from '@/lib/receipt-commit';
+import { priceMissing, restoreDecisions, type Decisions } from '@/lib/receipt-review';
+import { storeIdFor } from '@/lib/supermarkets';
 import { supabase } from '@/lib/supabase';
 
 /**
@@ -371,4 +373,24 @@ export async function saveCorrectedReceipt(
     })
     .eq('id', receiptId);
   reportWriteFailure('receipts.reconciled', error);
+}
+
+/**
+ * What this receipt put on the list, line by line, before today's corrections.
+ *
+ * Worked out the way planCommit did it at the time: no price for one nobody
+ * could read or in another currency, and the shop by its chain where we know it.
+ */
+export function linesBefore(scan: SavedScan, ownCurrency: string): Map<string, LineBefore> {
+  const { store: printed, currency } = scan.receipt;
+  const store = storeIdFor(printed) ?? printed;
+  const decisions = restoreDecisions(scan);
+  const out = new Map<string, LineBefore>();
+  for (const p of scan.purchases) {
+    const d = decisions.get(p.key);
+    if (!d?.include) continue;
+    const priceless = isForeign(currency, ownCurrency) || priceMissing(p, d);
+    out.set(p.key, { priceCents: priceless ? null : d.priceCents, packs: d.packs, store });
+  }
+  return out;
 }

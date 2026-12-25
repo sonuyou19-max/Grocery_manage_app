@@ -6,7 +6,8 @@ import {
   type ReceiptPurchase,
   type ScannedReceipt,
 } from '@/lib/receipt';
-import { storeIdFor } from '@/lib/supermarkets';
+import { findEquivalent } from '@/lib/item-dup';
+import { canonicalStore, storeIdFor } from '@/lib/supermarkets';
 import { supabase } from '@/lib/supabase';
 import { priceMissing, type Decisions } from '@/lib/receipt-review';
 
@@ -374,10 +375,11 @@ export function purchaseInstant(purchasedAt: string | null, now: number): number
  * line with what was actually bought — rows ticked, prices patched, unlisted
  * lines added as already-bought.
  *
- * `amend` is a correction made later, and it touches NOTHING on any list. The
- * reason is not caution, it is that there is no list left to touch: the sweep
- * deletes checked rows once a shop is over, so the rows this receipt ticked are
- * usually gone within days. Ticking again weeks later would either do nothing
+ * `amend` is a correction made later, and it plans NOTHING for any list. The
+ * reason is not caution, it is that there is usually no list left to touch: the
+ * sweep deletes checked rows once a shop is over, so the rows this receipt ticked
+ * are gone within days. The exception is a price put right the same evening, and
+ * correctedRows has it. Ticking again weeks later would either do nothing
  * or, worse, tick a row somebody had written for NEXT week's shop — the same
  * word, a different intention. Adding unlisted lines would put groceries bought
  * a fortnight ago onto today's list as things to buy.
@@ -387,6 +389,71 @@ export function purchaseInstant(purchasedAt: string | null, now: number): number
  * from, and it outlives every list it came off.
  */
 export type CommitMode = 'import' | 'amend';
+
+/** A row of a list as it stands now, with what an import would have put on it. */
+export interface BoughtRow {
+  listId: string;
+  id: string;
+  name: string;
+  checked: boolean;
+  priceCents: number | null;
+  packs: number;
+  store: string | null;
+}
+
+/** What this receipt said about one of its lines before it was corrected. */
+export interface LineBefore {
+  priceCents: number | null;
+  packs: number;
+  store: string | null;
+}
+
+/**
+ * The rows a correction has to follow onto a list.
+ *
+ * A price misread at import is on the list too, and somebody who corrects it an
+ * hour later used to find the old one still standing there: the history said
+ * 1,29 and the list 12,90.
+ *
+ * Only a row that still holds exactly what this receipt put on it, and is still
+ * ticked. That is the whole guard. A row to be bought belongs to the next shop,
+ * and a ticked one with another price is another purchase, or somebody has put
+ * it right by hand already. Nothing is ticked and nothing is added.
+ */
+export function correctedRows(
+  rows: readonly BoughtRow[],
+  before: ReadonlyMap<string, LineBefore>,
+  purchases: readonly PlannedPurchase[],
+): { listId: string; itemId: string; patch: ItemRowPatch }[] {
+  const out: { listId: string; itemId: string; patch: ItemRowPatch }[] = [];
+  const taken = new Set<string>();
+  for (const { key, name, detail } of purchases) {
+    const was = before.get(key);
+    if (!was) continue;
+    const candidates = rows.filter(
+      (r) =>
+        r.checked &&
+        !taken.has(r.id) &&
+        r.priceCents === was.priceCents &&
+        r.packs === was.packs &&
+        canonicalStore(r.store) === canonicalStore(was.store),
+    );
+    const row = findEquivalent(candidates, name);
+    if (!row) continue;
+    taken.add(row.id);
+    out.push({
+      listId: row.listId,
+      itemId: row.id,
+      patch: {
+        ...listAmount(detail.quantity, detail.unit),
+        packs: detail.packs,
+        ...(detail.priceCents == null ? null : { priceCents: detail.priceCents }),
+        store: detail.store,
+      },
+    });
+  }
+  return out;
+}
 
 export function planCommit(
   receipt: ScannedReceipt,

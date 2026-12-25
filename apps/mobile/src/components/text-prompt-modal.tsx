@@ -90,8 +90,8 @@ function Body({
   const t = useT();
   const dismiss = useSheetDismiss();
 
+  const trimmed = value.trim();
   const submit = () => {
-    const trimmed = value.trim();
     if (trimmed) dismiss(() => onSubmit(trimmed));
   };
 
@@ -121,12 +121,18 @@ function Body({
             {t("common.cancel")}
           </Text>
         </Pressable>
+        {/* Grey while there is nothing to save, rather than a button that does
+            nothing when it is pressed. */}
         <Pressable
           onPress={submit}
+          disabled={!trimmed}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !trimmed }}
           style={[
             styles.btn,
             styles.confirm,
             { backgroundColor: colors.accent },
+            !trimmed && styles.off,
           ]}
         >
           <Text style={[type.body, { color: colors.accentInk }]}>
@@ -139,6 +145,7 @@ function Body({
 }
 
 const styles = StyleSheet.create({
+  off: { opacity: 0.45 },
   card: { borderRadius: radii.lg, padding: spacing.xl, gap: spacing.lg },
   input: {
     height: 46,

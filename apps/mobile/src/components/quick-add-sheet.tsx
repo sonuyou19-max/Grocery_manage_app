@@ -210,7 +210,7 @@ export function QuickAddSheet({
           handle below is inert. */}
       <GestureHandlerRootView style={styles.fill}>
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fillPlain} onPress={() => requestClose()} />
+          <Pressable style={styles.fillPlain} onPress={() => requestClose()} accessibilityRole="button" accessibilityLabel={t('common.close')} />
         </Animated.View>
 
         <SheetPullArea pull={pull}>

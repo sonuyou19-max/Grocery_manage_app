@@ -60,6 +60,7 @@ import { basketTint } from "@/lib/list-tint";
 import { rubberBand, SPRING, springTo } from "@/lib/motion";
 import { cutGroups, sameRow, useEvent, useGrowing } from "@/lib/row";
 import { settleLayout } from "@/lib/settle-layout";
+import { useItemLeaving } from "@/lib/use-item-leaving";
 import { supermarketLabel } from "@/lib/supermarkets";
 import { useAuth } from "@/store/auth";
 import { useGroceries, useList, type Item } from "@/store/groceries";
@@ -120,7 +121,8 @@ function ListDetail() {
   const { t, money } = useLocale();
   const { openOrRedirect } = usePlusRoute();
   const list = useList(id);
-  const { addItem, toggleItem, deleteItem, setClaim, shoppersOnline } =
+  const leaving = useItemLeaving();
+  const { addItem, toggleItem, setClaim, shoppersOnline } =
     useGroceries();
   const { user } = useAuth();
   const { household, members } = useHousehold();
@@ -295,7 +297,7 @@ function ListDetail() {
   const onRowToggle = useEvent((it: Item) => handleToggle(it));
   const onRowEdit = useEvent((it: Item) => openEdit(it));
   const onRowDelete = useEvent((it: Item) => {
-    if (list) deleteItem(list.id, it.id);
+    if (list) leaving.remove(list.id, it)();
   });
   const onRowClaim = useEvent((it: Item) => {
     haptics.tick();

@@ -125,11 +125,12 @@ export default function ClimateScreen() {
     void hydrateSwaps();
   }, []);
 
-  // Quantised to the hour rather than read fresh, or every memo below becomes a
-  // dependency of the clock and recomputes on each render. Same reasoning as the
-  // Insights tab's minute. An hour is plenty: nothing here changes faster.
-  const hour = Math.floor(Date.now() / 3_600_000);
-  const now = useMemo(() => hour * 3_600_000, [hour]);
+  // Quantised rather than read fresh, or every memo below becomes a dependency
+  // of the clock and recomputes on each render. To the minute, because the card
+  // on Insights that opens this page does the same: on the hour, something
+  // bought a month ago to the day was counted here and not there, 40 next to 39.
+  const minute = Math.floor(Date.now() / 60_000);
+  const now = useMemo(() => minute * 60_000, [minute]);
 
   const tracked = useMemo(
     () => Object.values(stats).filter((s) => !hasStopped(s)),

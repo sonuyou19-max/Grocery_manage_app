@@ -246,7 +246,7 @@ export function RecipeReviewSheet({
           ever starting — the ingredient list below could not be scrolled, while
           Android (which terminates the responder on intercept) was fine. See
           components/sheet.tsx, which had the same shape for the same reason. */}
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
       <Animated.View
         pointerEvents="none"
         style={[StyleSheet.absoluteFill, styles.dim, backdropStyle]}

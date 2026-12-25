@@ -308,7 +308,7 @@ export function PurchaseSheet({
                 <TextInput
                   value={priceText}
                   onChangeText={setPriceText}
-                  placeholder="0.00"
+                  placeholder={`0${decimal}00`}
                   placeholderTextColor={colors.muted}
                   keyboardType="decimal-pad"
                   style={[styles.priceInput, { color: colors.ink }]}

@@ -186,7 +186,7 @@ export default function PaywallScreen() {
       <MeshBackground />
       <Safe style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.header}>
-          <Pressable onPress={() => goBack()} hitSlop={12} disabled={busy}>
+          <Pressable onPress={() => goBack()} hitSlop={12} disabled={busy} accessibilityRole="button" accessibilityLabel={t('common.close')}>
             <Ionicons name="close" size={26} color={colors.ink} />
           </Pressable>
         </View>

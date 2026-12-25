@@ -86,8 +86,19 @@ const lifted = [
 const reviewLib = readFileSync(join(SRC, 'lib', 'receipt-review.ts'), 'utf8');
 const missingRule = reviewLib.match(/export function priceMissing[\s\S]*?\r?\n\}/)?.[0] ?? '';
 
+// And for what counts as the same item: the list's own rule, not a copy of it.
+const strip = (t) => t.replace(/^import\s[^;]*?;/gm, '');
+const pantryLib = readFileSync(join(SRC, 'lib', 'pantry-intel.ts'), 'utf8');
+const sameItem = [
+  pantryLib.match(/^const PG_SPACE = .*$/m)?.[0] ?? '',
+  pantryLib.match(/export (?:function|const) normalizeKey[\s\S]*?\r?\n\}?;?(?=\r?\n)/)?.[0] ?? '',
+  strip(readFileSync(join(SRC, 'lib', 'item-plural.ts'), 'utf8')),
+  strip(readFileSync(join(SRC, 'lib', 'item-dup.ts'), 'utf8')),
+];
+
 const source = [
   supermarkets,
+  ...sameItem,
   lifted[0],
   missingRule,
   commit
@@ -100,7 +111,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
 const {
-  planCommit, purchaseInstant, printedInstant, hourUnknown, bareDay, isFutureDay, storeIdFor, listAmount,
+  planCommit, purchaseInstant, printedInstant, hourUnknown, bareDay, isFutureDay, storeIdFor, listAmount, correctedRows,
   canonicalStore, chainsFor, findShops, getSupermarket, shopColors, SUPERMARKETS,
 } = mod;
 
@@ -763,6 +774,42 @@ eq('an id stays the id', canonicalStore('albert_heijn'), 'albert_heijn');
 eq('two branches told apart stay two shops', canonicalStore('Rewe am Bahnhof'), 'Rewe am Bahnhof');
 eq('an own shop is left alone', canonicalStore('Indian Store'), 'Indian Store');
 eq('no shop is no shop', canonicalStore(null), null);
+
+/* -------------------------------------------- a correction, and the list */
+
+console.log('\ncorrectedRows');
+{
+  const milkRow = { listId: 'L1', id: 'r1', name: 'Milk', checked: true, priceCents: 1290, packs: 1, store: 'rewe' };
+  const was = new Map([['a', { priceCents: 1290, packs: 1, store: 'rewe' }]]);
+  const detail = { priceCents: 129, quantity: 1, unit: 'l', packs: 1, store: 'rewe', brand: null, description: null, at: 0, dayOnly: false };
+  const now = [{ key: 'a', name: 'Milk', category: 'dairy_eggs', detail }];
+  const run = (rows, before = was, lines = now) => correctedRows(rows, before, lines);
+
+  eq('the price put right on the receipt is put right on the list', run([milkRow]), [
+    { listId: 'L1', itemId: 'r1', patch: { quantity: 1, unit: 'L', packs: 1, priceCents: 129, store: 'rewe' } },
+  ]);
+  eq('a row still to buy is next week’s', run([{ ...milkRow, checked: false }]), []);
+  eq('another price is another purchase', run([{ ...milkRow, priceCents: 119 }]), []);
+  eq('...as is another number of packs', run([{ ...milkRow, packs: 2 }]), []);
+  eq('...and another shop', run([{ ...milkRow, store: 'aldi' }]), []);
+  eq('another item is left alone', run([{ ...milkRow, name: 'Butter' }]), []);
+  eq('the list may say it in the plural', run([{ ...milkRow, name: 'Carrots' }], was, [{ ...now[0], name: 'Carrot' }]).length, 1);
+  eq('a line that was left out before has no row', run([milkRow], new Map()), []);
+  eq(
+    'two rows of the same thing each get their own line',
+    run(
+      [milkRow, { ...milkRow, id: 'r2' }],
+      new Map([['a', was.get('a')], ['b', was.get('a')]]),
+      [now[0], { ...now[0], key: 'b', detail: { ...detail, priceCents: 139 } }],
+    ).map((x) => [x.itemId, x.patch.priceCents]),
+    [['r1', 129], ['r2', 139]],
+  );
+  eq(
+    'a price that is still missing does not wipe the one typed on the list',
+    'priceCents' in run([{ ...milkRow, priceCents: null }], new Map([['a', { priceCents: null, packs: 1, store: 'rewe' }]]), [{ ...now[0], detail: { ...detail, priceCents: null } }])[0].patch,
+    false,
+  );
+}
 
 /* The catalogue itself: a wrong id in a country's list is a hole in a picker, and
    two shops answering to one spelling file under whichever comes first. */

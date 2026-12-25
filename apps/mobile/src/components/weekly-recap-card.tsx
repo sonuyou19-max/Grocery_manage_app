@@ -249,7 +249,12 @@ export function WeeklyRecapCard() {
           {t('weekly.recapThisWeek')}
         </Text>
         {phase === 'ready' || phase === 'error' ? (
-          <Pressable onPress={() => void run(true)} hitSlop={10}>
+          <Pressable
+            onPress={() => void run(true)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={t('weekly.recapAgain')}
+          >
             <Ionicons name="refresh-outline" size={18} color={colors.muted} />
           </Pressable>
         ) : null}

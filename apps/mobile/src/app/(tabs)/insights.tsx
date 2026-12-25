@@ -28,6 +28,7 @@ import { InsightsTeaser } from "@/components/insights-teaser";
 import { PlusBadge } from "@/components/plus-badge";
 import { Screen } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
+import { useSheetDismiss } from "@/components/sheet";
 import { SupermarketBadge } from "@/components/supermarket-badge";
 import { WeeklyRecapCard } from "@/components/weekly-recap-card";
 import { SpendTrendChart } from "@/components/spend-trend-chart";
@@ -1040,11 +1041,19 @@ function SignedInInsights() {
             </RankedRow>
           ))}
         {showing === "moves" &&
-          moves.map((m) => <MoveRow key={m.key} move={m} />)}
+          moves.map((m) => (
+            <AfterSheet key={m.key} open={() => openHistory(m.name)}>
+              {(go) => <MoveRow move={m} onPress={go} />}
+            </AfterSheet>
+          ))}
         {showing === "stores" &&
           storeSpend.map((s) => <StoreRow key={s.store ?? "none"} spend={s} />)}
         {showing === "cheaper" &&
-          cheaper.map((h) => <CheaperRow key={h.name} hint={h} />)}
+          cheaper.map((h) => (
+            <AfterSheet key={h.name} open={() => openHistory(h.name)}>
+              {(go) => <CheaperRow hint={h} onPress={go} />}
+            </AfterSheet>
+          ))}
       </OverflowSheet>
 
       <PurchaseLedger
@@ -1147,6 +1156,22 @@ function MoveRow({ move, onPress }: { move: PriceMove; onPress?: () => void }) {
   );
 }
 
+/**
+ * A row of the overflow sheet that opens the ledger, which is a sheet as well:
+ * this one has to be gone first. The rows under "View all" did nothing when
+ * tapped, while the same three on the card opened.
+ */
+function AfterSheet({
+  open,
+  children,
+}: {
+  open: () => void;
+  children: (go: () => void) => ReactNode;
+}) {
+  const dismiss = useSheetDismiss();
+  return children(() => dismiss(open));
+}
+
 function StoreRow({ spend }: { spend: StoreSpend }) {
   const { colors } = useTheme();
   const { t, money } = useLocale();
@@ -1198,7 +1223,7 @@ function CheaperRow({ hint, onPress }: { hint: CheaperHint; onPress?: () => void
             eye reaches it second. */}
         <Text style={[type.sub, styles.dearPrice, { color: colors.muted }]}>
           {t("insights.cheaperVs", {
-            price: perUnitPrice(hint.dearCents, hint.perUnit),
+            price: perUnitPrice(hint.lastCents, hint.perUnit),
           })}
         </Text>
       </View>

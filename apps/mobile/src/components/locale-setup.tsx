@@ -76,7 +76,7 @@ export function LocaleSetup({
       <Safe style={styles.fill} edges={['top', 'bottom']}>
         <View style={styles.header}>
           {onCancel ? (
-            <Pressable onPress={onCancel} hitSlop={12}>
+            <Pressable onPress={onCancel} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.close')}>
               <Ionicons name="close" size={26} color={colors.ink} />
             </Pressable>
           ) : (

@@ -33,7 +33,7 @@ export default function LegalScreen() {
   const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
-  const { language } = useLocale();
+  const { t, language } = useLocale();
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const md = legalDoc(doc === 'terms' ? 'terms' : 'privacy', language);
   const lines = md.split('\n');
@@ -43,7 +43,7 @@ export default function LegalScreen() {
       <MeshBackground />
       <Safe style={styles.safe} edges={['top']}>
         <View style={styles.header}>
-          <Pressable onPress={() => goBack()} hitSlop={12}>
+          <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.back')}>
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
           </Pressable>
         </View>

@@ -55,16 +55,21 @@ const Ctx = createContext<AuthContext | null>(null);
 
 type TFn = (key: string, options?: Record<string, unknown>) => string;
 
-/** Turn raw/verbose auth errors into a short, human, localized message. */
+/**
+ * What went wrong, in the reader's language.
+ *
+ * Never the server's own sentence. It is always English, and it used to be
+ * passed through whenever it was short enough: "Token has expired or is
+ * invalid" is what somebody in Lyon read after mistyping a code. `fallback` is
+ * what usually goes wrong at that step; only what needs different advice has a
+ * sentence of its own.
+ */
 function cleanError(raw: unknown, fallback: string, t: TFn): string {
-  const msg = raw instanceof Error ? raw.message : typeof raw === 'string' ? raw : '';
-  if (!msg) return fallback;
-  // A JSON blob or a huge string means an unexpected server/transport failure.
-  if (msg.trim().startsWith('{') || msg.length > 140) return fallback;
-  if (/otp|magic link|email/i.test(msg) && /send|deliver|smtp|500/i.test(msg)) {
-    return t('authError.sendFailed');
-  }
-  return msg;
+  if (isAuthRetryableFetchError(raw)) return t('authError.network');
+  const { status, code } = (raw ?? {}) as { status?: number; code?: string };
+  if (status === 429) return t('authError.tooMany');
+  if (code === 'email_address_invalid') return t('authError.emailInvalid');
+  return fallback;
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {

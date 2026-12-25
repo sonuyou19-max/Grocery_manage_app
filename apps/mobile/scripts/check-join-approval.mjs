@@ -245,7 +245,7 @@ assert(
  */
 assert(
   'a pending request stops on the screen instead of navigating',
-  /if \('status' in result && result\.status === 'pending'\) \{[\s\S]{0,120}?setSent\([\s\S]{0,60}?return;/.test(screenCode),
+  /if \('status' in result && result\.status === 'pending'\) \{[\s\S]{0,120}?setSent\([\s\S]{0,120}?return;/.test(screenCode),
 );
 const storeCode = code(client);
 assert(

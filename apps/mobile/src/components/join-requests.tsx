@@ -51,9 +51,13 @@ import { radii, spacing, type, useTheme } from '@/theme';
  * is more use than an empty screen and a housemate wondering why nothing
  * happens.
  */
-export function JoinRequests() {
+export function JoinRequests({ householdId }: {
+  /** Only the ones for this household, on its own page. All of them otherwise. */
+  householdId?: string;
+} = {}) {
   const { colors } = useTheme();
-  const { incomingRequests, isOwnerOf, decideRequest, markRequestsSeen } = useHousehold();
+  const { incomingRequests: all, isOwnerOf, decideRequest, markRequestsSeen } = useHousehold();
+  const incomingRequests = householdId ? all.filter((r) => r.household_id === householdId) : all;
   const { showToast } = useToast();
   const t = useT();
   const [busy, setBusy] = useState<string | null>(null);

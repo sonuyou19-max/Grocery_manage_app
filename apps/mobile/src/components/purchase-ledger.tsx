@@ -168,7 +168,7 @@ export function PurchaseLedger({
               {t("ledger.subtitle", { count: rows.length })}
             </Text>
           </View>
-          <Pressable onPress={onClose} hitSlop={10}>
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("common.close")}>
             <Ionicons name="close" size={24} color={colors.muted} />
           </Pressable>
         </View>

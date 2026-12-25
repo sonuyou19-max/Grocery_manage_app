@@ -33,7 +33,7 @@ export default function HouseholdSetupScreen() {
   const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
-  const { createHousehold, requestJoin, myName } = useHousehold();
+  const { createHousehold, requestJoin, myName, household, households, setActiveHousehold } = useHousehold();
   const { user } = useAuth();
   const { width } = useWindowDimensions();
   const { name: savedName, ready: nameReady, remember } = useProfileName();
@@ -57,7 +57,10 @@ export default function HouseholdSetupScreen() {
    * somebody staring at a household they did not join, wondering whether it
    * worked.
    */
-  const [sent, setSent] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ id: string | null; name: string } | null>(null);
+  // The answer can arrive while this is still on screen: the owner is often
+  // sitting next to the person who asked.
+  const letIn = sent?.id != null && households.some((h) => h.id === sent.id);
 
   // On device first, then whatever the user's memberships already call them.
   const knownName = (savedName || myName || '').trim();
@@ -104,7 +107,7 @@ export default function HouseholdSetupScreen() {
      * and the only sensible reading is "take me there".
      */
     if ('status' in result && result.status === 'pending') {
-      setSent(result.household?.name ?? '');
+      setSent({ id: result.household?.id ?? null, name: result.household?.name ?? '' });
       return;
     }
     /**
@@ -164,25 +167,45 @@ export default function HouseholdSetupScreen() {
         <MeshBackground />
         <Safe style={styles.rootTransparent} edges={['top', 'bottom']}>
           <View style={styles.header}>
-            <Pressable onPress={() => goBack()} hitSlop={12}>
+            <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.back')}>
               <Ionicons name="chevron-back" size={26} color={colors.ink} />
             </Pressable>
           </View>
           <View style={styles.body}>
-            {/* Their basket, with your tag beside it and not on it yet. */}
+            {/* Their basket, with your tag beside it and not on it yet. Then on it. */}
             <View style={styles.sent}>
               <SharedBasket own={false} width={Math.min(basketW, 260)} size={40}>
-                <View style={[styles.space, { borderColor: '#FFFFFF' }]} />
+                {letIn ? (
+                  <NameTag name={me} color={myColor} />
+                ) : (
+                  <View style={[styles.space, { borderColor: '#FFFFFF' }]} />
+                )}
               </SharedBasket>
-              <View style={styles.sentTag}>
-                <NameTag name={me} color={myColor} />
-              </View>
+              {!letIn && (
+                <View style={styles.sentTag}>
+                  <NameTag name={me} color={myColor} />
+                </View>
+              )}
             </View>
-            <Text style={[type.h1, { color: colors.ink }]}>{t('join.sentTitle')}</Text>
-            <Text style={[type.bodyRegular, { color: colors.muted }]}>
-              {sent ? t('join.sentBody', { name: sent }) : t('join.sentBodyGeneric')}
+            <Text style={[type.h1, { color: colors.ink }]} accessibilityLiveRegion="polite">
+              {t(letIn ? 'join.letInTitle' : 'join.sentTitle')}
             </Text>
-            <PrimaryButton label={t('common.done')} onPress={() => goBack()} />
+            <Text style={[type.bodyRegular, { color: colors.muted }]}>
+              {letIn
+                ? t('join.letInBody', { household: sent.name })
+                : sent.name
+                  ? t('join.sentBody', { name: sent.name })
+                  : t('join.sentBodyGeneric')}
+            </Text>
+            <PrimaryButton
+              label={t(letIn ? 'join.letInOpen' : 'common.done')}
+              onPress={() => {
+                // Another household is another set of lists: the app starts over on
+                // Lists, this screen with it, and a back() has nowhere left to go.
+                if (letIn && sent.id && sent.id !== household?.id) setActiveHousehold(sent.id);
+                else goBack();
+              }}
+            />
           </View>
         </Safe>
       </View>
@@ -195,7 +218,7 @@ export default function HouseholdSetupScreen() {
       <Safe style={styles.rootTransparent} edges={['top', 'bottom']}>
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <View style={styles.header}>
-          <Pressable onPress={() => goBack()} hitSlop={12}>
+          <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.back')}>
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
           </Pressable>
         </View>

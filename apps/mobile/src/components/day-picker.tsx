@@ -82,12 +82,19 @@ export function DayPicker({
     setCursor((c) => addMonths(c.year, c.month, delta));
   };
 
+  /** The arrows are named after where they lead: "November 2026". */
+  const nameOf = (delta: number) => {
+    const to = addMonths(cursor.year, cursor.month, delta);
+    return monthLabel(to.year, to.month, language);
+  };
+
   return (
     <View style={styles.wrap}>
       <View style={styles.head}>
         <Pressable
           onPress={() => step(-1)}
           accessibilityRole="button"
+          accessibilityLabel={nameOf(-1)}
           hitSlop={10}
           style={styles.arrow}
         >
@@ -100,6 +107,7 @@ export function DayPicker({
           onPress={() => step(1)}
           disabled={nextBlocked}
           accessibilityRole="button"
+          accessibilityLabel={nameOf(1)}
           hitSlop={10}
           style={[styles.arrow, nextBlocked && styles.off]}
         >

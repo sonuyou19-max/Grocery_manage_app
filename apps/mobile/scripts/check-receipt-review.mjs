@@ -696,16 +696,25 @@ assert(
   "amend mode is what keeps the plan off the shopping list — see CommitMode",
 );
 /*
- * The list is untouched by a correction, and that is not caution. The rows this
- * receipt ticked were swept days ago; today's list belongs to next week's shop,
- * and ticking or adding to it would be acting on the wrong trip.
+ * A correction ticks and adds nothing on a list, and that is not caution. The
+ * rows this receipt ticked are usually swept by now; today's list belongs to
+ * next week's shop, and either would be acting on the wrong trip.
+ *
+ * It does put a price right on a row that still shows the misread one, and only
+ * through correctedRows, which knows that row from any other.
  */
 const amendBlock = /if \(amending && receiptId\) \{[\s\S]*?return;\n\s*\}/.exec(sheet)?.[0] ?? '';
 assert(amendBlock.length > 0, '...in a block of its own');
 assert(
-  !/toggleItem|addBoughtItem|updateItem/.test(amendBlock),
-  '...that touches no shopping list',
+  !/toggleItem|addBoughtItem/.test(amendBlock),
+  '...that ticks and adds nothing on a list',
   'the rows it once ticked no longer exist, and the rows that do belong to a different shop',
+);
+assert(
+  (amendBlock.match(/updateItem\(/g) ?? []).length === 1 &&
+    /of correctedRows\(bought, was, plan\.purchases\)\) \{\s*updateItem\(listId, itemId, patch\);/.test(amendBlock),
+  '...and corrects only the rows that are this receipt’s own',
+  'updating by name alone would put this price on next week’s milk',
 );
 
 /* ------------------------ the receipt's own four facts, in one row ------- */

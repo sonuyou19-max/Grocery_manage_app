@@ -688,7 +688,7 @@ export default function ReceiptCaptureScreen() {
           <Text style={styles.hint}>
             {full ? t('receipt.hintFull') : t('receipt.hint', { max: MAX_SHOTS })}
           </Text>
-          <Pressable onPress={() => goBack()} style={styles.close} hitSlop={12}>
+          <Pressable onPress={() => goBack()} style={styles.close} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.close')}>
             <Ionicons name="close" size={22} color="#FFFFFF" />
           </Pressable>
         </View>

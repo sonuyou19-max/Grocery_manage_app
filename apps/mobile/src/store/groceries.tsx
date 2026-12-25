@@ -214,6 +214,19 @@ interface GroceriesContext {
   renameItem: (listId: string, itemId: string, name: string) => RenameResult;
   deleteItem: (listId: string, itemId: string) => void;
   /**
+   * Put back what `deleteItem` took, exactly as it was. False when the same
+   * thing has been added again in the meantime: then there is nothing to undo.
+   */
+  restoreItem: (listId: string, item: Item) => boolean;
+  /**
+   * Take an item to another list with everything known about it.
+   *
+   * 'there' means that list already has it to buy, and nothing was moved: two
+   * rows of milk is not what anybody meant, and picking one of them would lose
+   * an amount or a price somebody typed.
+   */
+  moveItem: (fromListId: string, itemId: string, toListId: string) => 'moved' | 'there' | 'gone';
+  /**
    * Claim an item ("I'm getting this") or release it. A no-op on local lists.
    * Any member can release any claim — see migration 0015 for why.
    */
@@ -240,6 +253,46 @@ interface GroceriesContext {
   known: boolean;
   /** The last read got no answer. Another one is already on its way. */
   unreachable: boolean;
+}
+
+/**
+ * Whether a list already has this to buy.
+ *
+ * Only unticked rows: those are what the database keeps unique per name, and a
+ * ticked one is this week's milk, already in the basket.
+ */
+const spokenFor = (items: readonly Item[], item: Item): boolean =>
+  items.some((it) => it.id === item.id) ||
+  (!item.checked && findEquivalent(items.filter((it) => !it.checked), item.name) != null);
+
+const without = (lists: List[], ids: readonly string[]): List[] =>
+  lists.map((l) =>
+    l.items.some((it) => ids.includes(it.id))
+      ? { ...l, items: l.items.filter((it) => !ids.includes(it.id)) }
+      : l,
+  );
+
+const withItem = (lists: List[], listId: string, item: Item): List[] =>
+  lists.map((l) => (l.id === listId ? { ...l, items: [...l.items, item] } : l));
+
+/** What moving an item means, decided once for both backends. */
+function planMove(
+  lists: readonly List[],
+  fromListId: string,
+  itemId: string,
+  toListId: string,
+): { kind: 'gone' | 'there' } | { kind: 'move'; item: Item; leaving: string[] } {
+  const item = lists.find((l) => l.id === fromListId)?.items.find((it) => it.id === itemId);
+  if (!item) return { kind: 'gone' };
+  // A list made a moment ago is not in `lists` yet, and has nothing on it.
+  const there = lists.find((l) => l.id === toListId)?.items ?? [];
+  if (fromListId === toListId || spokenFor(there, item)) return { kind: 'there' };
+  return {
+    kind: 'move',
+    // "I'll get this" was about the other list.
+    item: { ...item, claimedBy: null, claimedAt: null },
+    leaving: [item.id],
+  };
 }
 
 /** Exported for store/hold-still and nothing else. Read it through the hook. */
@@ -662,6 +715,19 @@ function LocalGroceriesProvider({ children }: PropsWithChildren) {
         setLists((prev) =>
           prev.map((l) => (l.id === listId ? { ...l, items: l.items.filter((it) => it.id !== itemId) } : l)),
         ),
+      restoreItem: (listId, item) => {
+        const items = visibleLists.find((l) => l.id === listId)?.items;
+        if (!items || spokenFor(items, item)) return false;
+        setLists((prev) => withItem(prev, listId, item));
+        return true;
+      },
+      moveItem: (fromListId, itemId, toListId) => {
+        const plan = planMove(visibleLists, fromListId, itemId, toListId);
+        if (plan.kind !== 'move') return plan.kind;
+        setLists((prev) => withItem(without(prev, plan.leaving), toListId, plan.item));
+        rememberItemList(plan.item.name, toListId);
+        return 'moved';
+      },
       // Claiming and presence are meaningless on a local list — there is nobody
       // else on it. No-ops rather than errors, so the UI can call them
       // unconditionally and simply render nothing.
@@ -1301,6 +1367,25 @@ function CloudGroceriesProvider({
       resolveIfUnknown(listId, id, p.name, p.category, unit);
     };
 
+    /** A row that already exists here, with every column it has. */
+    const wholeRow = (listId: string, item: Item): OutboxRow => ({
+      id: item.id,
+      list_id: listId,
+      name: item.name,
+      category: item.category,
+      quantity: item.quantity,
+      unit: item.unit,
+      packs: item.packs,
+      price_cents: item.priceCents,
+      store: item.store,
+      bio: item.bio,
+      checked: item.checked,
+      checked_at: item.checkedAt ? new Date(item.checkedAt).toISOString() : null,
+      claimed_by: item.claimedBy,
+      claimed_at: item.claimedAt ? new Date(item.claimedAt).toISOString() : null,
+      added_by: user?.id ?? null,
+    });
+
     return {
       lists: visibleLists,
       addList: (name, id = uuidv4()) => {
@@ -1526,6 +1611,44 @@ function CloudGroceriesProvider({
           verb: 'delete',
           match: [['id', 'eq', itemId]],
         });
+      },
+      restoreItem: (listId, item) => {
+        const items = visibleLists.find((l) => l.id === listId)?.items;
+        if (!items || spokenFor(items, item)) return false;
+        // Somebody else's "I'll get this" cannot be put back for them: the
+        // database gives a claim to whoever writes it (migration 0051).
+        const back =
+          item.claimedBy === user?.id ? item : { ...item, claimedBy: null, claimedAt: null };
+        setLists((prev) => withItem(prev, listId, back));
+        queueWrite({
+          op: 'list_items.restore',
+          table: 'list_items',
+          verb: 'insert',
+          rows: [wholeRow(listId, back)],
+        });
+        return true;
+      },
+      moveItem: (fromListId, itemId, toListId) => {
+        const plan = planMove(visibleLists, fromListId, itemId, toListId);
+        if (plan.kind !== 'move') return plan.kind;
+        setLists((prev) => withItem(without(prev, plan.leaving), toListId, plan.item));
+        // Gone from one and in the other, rather than one update of list_id:
+        // both are something the outbox already knows how to lay over the rows
+        // of a single list while they wait. Same id, so they go in order.
+        queueWrite({
+          op: 'list_items.moveOut',
+          table: 'list_items',
+          verb: 'delete',
+          match: [['id', 'in', plan.leaving]],
+        });
+        queueWrite({
+          op: 'list_items.moveIn',
+          table: 'list_items',
+          verb: 'insert',
+          rows: [wholeRow(toListId, plan.item)],
+        });
+        rememberItemList(plan.item.name, toListId);
+        return 'moved';
       },
       setClaim: (listId, itemId, claimed) => {
         const claimedBy = claimed ? user?.id ?? null : null;

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/form';
 import { InviteTag } from '@/components/invite-tag';
+import { JoinRequests } from '@/components/join-requests';
 import { memberColors } from '@/components/member-avatars';
 import { MeshBackground } from '@/components/mesh-background';
 import { NameTag } from '@/components/name-tag';
@@ -59,7 +60,7 @@ export default function HouseholdScreen() {
         <MeshBackground />
         <Safe style={styles.safe} edges={['top']}>
           <View style={styles.header}>
-            <Pressable onPress={() => goBack()} hitSlop={12}>
+            <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('common.back')}>
               <Ionicons name="chevron-back" size={26} color={colors.ink} />
             </Pressable>
           </View>
@@ -165,6 +166,10 @@ export default function HouseholdScreen() {
             </Text>
           </View>
 
+          {/* The invitation goes out from this page, so the answer to it belongs
+              here as much as on the dashboard. */}
+          <JoinRequests householdId={household.id} />
+
           {/* Switching normally happens from the dashboard, but offering it here
               stops a household reached from Settings being a dead end. */}
           {!isActive && (
@@ -220,6 +225,7 @@ export default function HouseholdScreen() {
         title={t('settings.renameTitle')}
         placeholder={t('settings.householdNamePlaceholder')}
         confirmLabel={t('common.save')}
+        initialValue={household.name}
         onCancel={() => setRenaming(false)}
         onSubmit={submitRename}
       />

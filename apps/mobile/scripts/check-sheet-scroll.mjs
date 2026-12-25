@@ -304,7 +304,7 @@ assert(
  * there, still be full-bleed, and still close the sheet.
  */
 const sheet = code(readFileSync(join(SRC, 'components', 'sheet.tsx'), 'utf8'));
-const catcher = /<Pressable\s+style=\{StyleSheet\.absoluteFill\}\s+onPress=\{onClose\}\s*\/>/.test(
+const catcher = /<Pressable\s+style=\{StyleSheet\.absoluteFill\}\s+onPress=\{onClose\}[^>]*\/>/.test(
   sheet,
 );
 assert(

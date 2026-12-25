@@ -39,6 +39,8 @@
     "check:barcode": "node scripts/check-barcode.mjs",
     "check:purchase-log": "node scripts/check-purchase-log.mjs",
     "check:usual-buys": "node scripts/check-usual-buys.mjs",
+    "check:button-names": "node scripts/check-button-names.mjs",
+    "check:second-thoughts": "node scripts/check-second-thoughts.mjs",
     "check:stacked-bar": "node scripts/check-stacked-bar.mjs",
     "check:stock-bar": "node scripts/check-stock-bar.mjs",
     "check:pantry-intel": "node scripts/check-pantry-intel.mjs",

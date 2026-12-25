@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useGoBack } from '@/lib/navigate';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   SectionList,
   StyleSheet,
   Text,
@@ -78,16 +79,19 @@ import {
 } from '@/lib/receipt-review';
 import {
   claimReceipt,
+  correctedRows,
   isForeign,
   bareDay,
   isFutureDay,
   planCommit,
   printedInstant,
   purchaseInstant,
+  type BoughtRow,
   type ListRow,
 } from '@/lib/receipt-commit';
 import { takeRun, type ScanRun } from '@/lib/receipt-run';
 import {
+  linesBefore,
   loadScan,
   packScan,
   saveCorrectedReceipt,
@@ -207,6 +211,8 @@ export default function ReceiptReviewScreen() {
   const amending = receiptId != null;
   const { lists, toggleItem, updateItem, addBoughtItem } = useGroceries();
   const { logPurchase, amendReceipt, stats } = usePantryIntel();
+  /** Saved, or found to be saved already: from here on, leaving loses nothing. */
+  const [kept, setKept] = useState(false);
   const { activeId } = useHousehold();
   const { showToast } = useToast();
 
@@ -346,6 +352,8 @@ export default function ReceiptReviewScreen() {
       : receipt.decimalComma
         ? ','
         : '.';
+  /** An amount as it goes into a field: with the mark it will be read back by. */
+  const typed = (cents: number) => (cents / 100).toFixed(2).replace('.', decimal);
 
   const [editing, setEditing] = useState<Editing>(null);
   const [picking, setPicking] = useState<string | null>(null);
@@ -370,6 +378,47 @@ export default function ReceiptReviewScreen() {
   const onPickHeadLayout = (e: LayoutChangeEvent) =>
     setPickHeadHeight(e.nativeEvent.layout.height);
   const [committing, setCommitting] = useState(false);
+
+  /*
+   * LEAVING ASKS FIRST, WHILE THERE IS SOMETHING TO LOSE.
+   *
+   * A scan is held by this screen alone: one stray swipe back and the photos,
+   * the wait and every line put right were gone without a word. A reopened
+   * receipt is safe in the database, so there it asks only once something has
+   * been changed.
+   */
+  const corrected = useMemo(
+    () =>
+      saved != null &&
+      (Object.keys(edits).length > 0 ||
+        JSON.stringify([...decisions]) !== JSON.stringify([...restoreDecisions(saved)])),
+    [saved, edits, decisions],
+  );
+  const atStake =
+    !kept && !committing && (amending ? corrected : (source?.purchases.length ?? 0) > 0);
+  const letGo = usePreventRemove(atStake, ({ repeat }) => {
+    haptics.snap();
+    Alert.alert(
+      t(amending ? 'receipt.leaveEdits' : 'receipt.leaveScan'),
+      t(amending ? 'receipt.leaveEditsBody' : 'receipt.leaveScanBody'),
+      [
+        { text: t('receipt.leaveStay'), style: 'cancel' },
+        {
+          text: t('receipt.leaveGo'),
+          style: 'destructive',
+          onPress: () => {
+            setKept(true);
+            repeat();
+          },
+        },
+      ],
+    );
+  });
+  const leave = () => {
+    setKept(true);
+    letGo();
+    goBack();
+  };
 
   const list = amending ? undefined : lists.find((l) => l.id === id);
   /*
@@ -685,12 +734,20 @@ export default function ReceiptReviewScreen() {
      * row this receipt wrote and writes the corrected set in its place, then
      * rebuilds the pantry for both sides of the change.
      *
-     * The shopping list is deliberately untouched. See CommitMode: the rows
-     * this receipt ticked were swept away days ago, and today's list belongs to
-     * next week's shop.
+     * Nothing is ticked or added on a list. See CommitMode: the rows this
+     * receipt ticked are usually swept away by now, and today's list belongs to
+     * next week's shop. A row that is still there with the old price on it is
+     * brought along; see correctedRows for how it is told apart.
      */
     if (amending && receiptId) {
       amendReceipt(receiptId, plan.purchases);
+      if (saved) {
+        const bought: BoughtRow[] = lists.flatMap((l) => l.items.map((it) => ({ ...it, listId: l.id })));
+        const was = linesBefore(saved, own);
+        for (const { listId, itemId, patch } of correctedRows(bought, was, plan.purchases)) {
+          updateItem(listId, itemId, patch);
+        }
+      }
       await saveScan(
         receiptId,
         packScan(receipt, source.purchases, decisions, plan.purchases),
@@ -713,7 +770,7 @@ export default function ReceiptReviewScreen() {
       });
       haptics.success();
       showToast(t('receipt.amended', { count: plan.purchases.length }));
-      goBack();
+      leave();
       return;
     }
 
@@ -721,6 +778,7 @@ export default function ReceiptReviewScreen() {
 
     if (claim.kind !== 'ok') {
       setCommitting(false);
+      if (claim.kind === 'duplicate') setKept(true);
       showToast(t(claim.kind === 'duplicate' ? 'receipt.alreadyImported' : 'receipt.importFailed'));
       return;
     }
@@ -774,7 +832,7 @@ export default function ReceiptReviewScreen() {
     showToast(t('receipt.imported', { count: plan.purchases.length }));
     // back(), not replace: the list is the screen under this one, and it
     // re-renders from the same store with the rows now ticked.
-    goBack();
+    leave();
   };
 
   const renderRow = (p: ReceiptPurchase, first: boolean) => {
@@ -943,7 +1001,7 @@ export default function ReceiptReviewScreen() {
                       setEditing({
                         key: p.key,
                         field: 'price',
-                        text: noPrice ? '' : (unitCents / 100).toFixed(2),
+                        text: noPrice ? '' : typed(unitCents),
                       })
                     }
                     onDone={commitEdit}
@@ -1161,7 +1219,7 @@ export default function ReceiptReviewScreen() {
                           setEditing({
                             key: RECEIPT_KEY,
                             field: 'paid',
-                            text: (receipt.paidCents / 100).toFixed(2),
+                            text: typed(receipt.paidCents),
                           })
                         }
                         onDone={commitEdit}
@@ -1185,7 +1243,7 @@ export default function ReceiptReviewScreen() {
                           setEditing({
                             key: RECEIPT_KEY,
                             field: 'discount',
-                            text: (receipt.discountCents / 100).toFixed(2),
+                            text: typed(receipt.discountCents),
                           })
                         }
                         onDone={commitEdit}

@@ -19,6 +19,8 @@ interface ListPickerSheetProps {
   visible: boolean;
   /** Heading, e.g. "Add Milk to". Defaults to the localized "Add to list". */
   title?: string;
+  /** The list it is on now, when it is being moved: not somewhere to move it. */
+  except?: string;
   /** What is being put somewhere, drawn beside the heading. */
   items?: readonly { display: string; category: ItemCategory }[];
   onCancel: () => void;
@@ -47,6 +49,7 @@ interface ListPickerSheetProps {
 export function ListPickerSheet({
   visible,
   title,
+  except,
   items = [],
   onCancel,
   onPick,
@@ -89,7 +92,7 @@ export function ListPickerSheet({
             {...scrollIndicator}
             style={[styles.scroll, { maxHeight: Math.round(height * 0.5) }]}
           >
-            {lists.map((l) => (
+            {lists.filter((l) => l.id !== except).map((l) => (
               <Pressable
                 key={l.id}
                 style={styles.row}

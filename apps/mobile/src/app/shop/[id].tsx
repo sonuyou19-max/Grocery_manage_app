@@ -34,6 +34,7 @@ import { haptics } from '@/lib/haptics';
 import { basketTint } from '@/lib/list-tint';
 import { DURATION, SPRING } from '@/lib/motion';
 import { cutGroups, sameRow, useEvent, useGrowing } from '@/lib/row';
+import { supermarketLabel } from '@/lib/supermarkets';
 import { useAuth } from '@/store/auth';
 import { useGroceries, useList, type Item } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
@@ -202,7 +203,7 @@ export default function ShoppingModeScreen() {
             </Text>
             {list.store && (
               <Text style={[type.sub, { color: colors.muted }]} numberOfLines={1}>
-                {list.store}
+                {supermarketLabel(list.store) ?? list.store}
               </Text>
             )}
             {/* Renders nothing when you're shopping alone. */}

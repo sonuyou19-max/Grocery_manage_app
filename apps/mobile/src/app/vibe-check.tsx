@@ -215,6 +215,16 @@ function SignedInVibeCheck() {
     });
   };
 
+  /**
+   * Closed without choosing a list: the card has not been answered, so it comes
+   * back. It used to be gone, neither on a list nor in the stack.
+   */
+  const putBack = () => {
+    const key = pendingPick?.key;
+    setPendingPick(null);
+    if (key) setHandled((prev) => new Set([...prev].filter((k) => k !== key)));
+  };
+
   const pickList = (listId: string, listName: string) => {
     const card = pendingPick;
     setPendingPick(null);
@@ -423,7 +433,7 @@ function SignedInVibeCheck() {
         visible={pendingPick != null}
         title={pendingPick ? t('pantry.addTo', { item: pendingPick.display }) : t('pantry.addToList')}
         items={pendingPick ? [pendingPick] : []}
-        onCancel={() => setPendingPick(null)}
+        onCancel={putBack}
         onPick={pickList}
       />
     </View>

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UNITS } from '@korb/shared';
 
 import { Frosted } from '@/components/frosted';
+import { ListPickerSheet } from '@/components/list-picker-sheet';
 import { Pressable } from '@/components/pressable';
 import { SheetPullArea, SheetScrollView, useSheetPull } from '@/components/sheet-pull';
 import { SupermarketBadge } from '@/components/supermarket-badge';
@@ -46,6 +47,7 @@ import {
   unitPriceParts,
 } from '@/lib/purchase-log';
 import { orderedStoreOptions, recordStoreUse, useStorePrefs } from '@/lib/store-prefs';
+import { useItemLeaving } from '@/lib/use-item-leaving';
 import { useGroceries, useItem } from '@/store/groceries';
 import { useLocale } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
@@ -76,7 +78,8 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();
   const { t, currency, money, region, unitName } = useLocale();
-  const { updateItem, renameItem, deleteItem } = useGroceries();
+  const { updateItem, renameItem } = useGroceries();
+  const leaving = useItemLeaving();
   const liveItem = useItem(listId, itemId ?? undefined);
   const storePrefs = useStorePrefs();
 
@@ -88,6 +91,14 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
   const [qtyText, setQtyText] = useState('');
   const [priceText, setPriceText] = useState('');
   const [customStore, setCustomStore] = useState(false);
+  const [moving, setMoving] = useState(false);
+  /** What to say once the sheet is gone. Said sooner, it is said behind it. */
+  const farewell = useRef<(() => void) | null>(null);
+  const closed = () => {
+    onClose();
+    farewell.current?.();
+    farewell.current = null;
+  };
 
   // We drive enter/exit ourselves (Modal animationType="none"): sheetY is the
   // sheet's offset from its resting place — screen height when hidden, 0 when
@@ -189,7 +200,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
       screenH,
       { ...SPRING.sheet, velocity },
       (finished) => {
-        if (finished) runOnJS(onClose)();
+        if (finished) runOnJS(closed)();
       },
     );
   };
@@ -229,7 +240,12 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
         style={styles.fill}
       >
         <Animated.View style={[styles.backdrop, backdropStyle]}>
-          <Pressable style={styles.fillPlain} onPress={() => requestClose()} />
+          <Pressable
+            style={styles.fillPlain}
+            onPress={() => requestClose()}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.close')}
+          />
         </Animated.View>
         <SheetPullArea pull={pull}>
         <Animated.View collapsable={false} style={[styles.sheet, sheetStyle]}>
@@ -248,7 +264,12 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
             <Text style={[type.h2, { color: colors.ink, flex: 1 }]}>
               {t('itemSheet.editItem')}
             </Text>
-            <Pressable onPress={() => requestClose()} hitSlop={10}>
+            <Pressable
+              onPress={() => requestClose()}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
+            >
               <Ionicons name="close" size={24} color={colors.muted} />
             </Pressable>
           </View>
@@ -380,7 +401,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                         priceCents: totalFor(t, itemObj.packs, decimalMarkFor(region)),
                       });
                     }}
-                    placeholder="0.00"
+                    placeholder={`0${decimalMarkFor(region)}00`}
                     placeholderTextColor={colors.muted}
                     keyboardType="decimal-pad"
                     style={[styles.priceInput, { color: colors.ink }]}
@@ -526,6 +547,21 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                 </StoreOption>
               </ScrollView>
             </Field>
+
+            {/* For the milk that was put on the wrong list. It used to take
+                deleting it here and typing it again there. */}
+            <Pressable
+              onPress={() => {
+                // Finish the name first: the item that moves is the one named.
+                commitName();
+                setMoving(true);
+              }}
+              accessibilityRole="button"
+              style={styles.move}
+            >
+              <Ionicons name="arrow-redo-outline" size={19} color={colors.accent} />
+              <Text style={[type.body, { color: colors.accent }]}>{t('itemSheet.move')}</Text>
+            </Pressable>
           </SheetScrollView>
 
           {/* Pinned footer — always reachable, above the keyboard */}
@@ -545,7 +581,7 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
                 if (!itemObj) return;
                 haptics.tick();
                 requestClose();
-                deleteItem(listId, itemObj.id);
+                farewell.current = leaving.remove(listId, itemObj);
               }}
               accessibilityRole="button"
               accessibilityLabel={t('listDetail.removeItem')}
@@ -576,6 +612,20 @@ export function ItemSheet({ listId, itemId, onClose }: ItemSheetProps) {
           patch({ store: canonicalStore(value) });
           recordStoreUse(value);
           setCustomStore(false);
+        }}
+      />
+
+      <ListPickerSheet
+        visible={moving}
+        title={t('itemSheet.moveTo', { item: itemObj.name })}
+        except={listId}
+        items={[{ display: itemObj.name, category: itemObj.category }]}
+        onCancel={() => setMoving(false)}
+        onPick={(id, listName) => {
+          setMoving(false);
+          haptics.tick();
+          requestClose();
+          farewell.current = leaving.move(listId, itemObj, { id, name: listName });
         }}
       />
     </Modal>
@@ -854,6 +904,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  move: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
   remove: {
     width: 52,
     height: 52,

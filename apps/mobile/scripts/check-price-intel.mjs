@@ -36,7 +36,9 @@ const compile = (file, req) => {
 
 const pantryIntel = compile('pantry-intel.ts', () => ({}));
 const purchaseLog = compile('purchase-log.ts', () => ({}));
+const priceHistory = compile('price-history.ts', () => purchaseLog);
 const priceIntel = compile('price-intel.ts', (spec) => {
+  if (spec === '@/lib/price-history') return priceHistory;
   if (spec === '@/lib/pantry-intel') return pantryIntel;
   if (spec === '@/lib/purchase-log') return purchaseLog;
   return {};
@@ -54,8 +56,14 @@ const check = (name, actual, expected) => {
   }
 };
 
-/** A priced purchase. quantity/unit default to "not given"; packs to one. */
+/**
+ * A priced purchase. quantity/unit default to "not given"; packs to one. Each one
+ * is a day after the one written before it, so the last in a list is the last one
+ * bought.
+ */
+let day = 0;
 const buy = (name, store, priceCents, quantity = null, unit = null, packs = 1) => ({
+  at: (day += 1) * 864e5,
   name,
   store,
   priceCents,
@@ -69,12 +77,12 @@ const buy = (name, store, priceCents, quantity = null, unit = null, packs = 1) =
 // €1.20 for 1 L at Lidl, €2.00 for 2 L at Carrefour. Carrefour is cheaper per
 // litre — €1.00 against €1.20 — and the old code said Lidl, confidently.
 const mixedQty = cheaperStoreHints([
-  buy('Milk', 'lidl', 120, 1, 'L'),
   buy('Milk', 'carrefour', 200, 2, 'L'),
+  buy('Milk', 'lidl', 120, 1, 'L'),
 ]);
 check('the bigger bottle wins when it is cheaper per litre', mixedQty[0]?.cheapStore, 'carrefour');
 check('...and the figures shown are per unit', mixedQty[0]?.cheapCents, 100);
-check('...with the dearer one also per unit', mixedQty[0]?.dearCents, 120);
+check('...with the one paid last also per unit', mixedQty[0]?.lastCents, 120);
 check('...labelled with the unit they are per', mixedQty[0]?.perUnit, 'L');
 
 /* --------------------------------------------------- units never cross */
@@ -82,7 +90,7 @@ check('...labelled with the unit they are per', mixedQty[0]?.perUnit, 'L');
 // Litres against kilos is meaningless whatever the numbers say.
 check(
   'litres are never compared with kilos',
-  cheaperStoreHints([buy('Rice', 'lidl', 200, 1, 'kg'), buy('Rice', 'aldi', 100, 1, 'L')]).length,
+  cheaperStoreHints([buy('Rice', 'aldi', 100, 1, 'L'), buy('Rice', 'lidl', 200, 1, 'kg')]).length,
   0,
 );
 
@@ -90,13 +98,13 @@ check(
 // compared with other bare prices — never assumed to be a single unit.
 check(
   'a quantified price is never compared with an unquantified one',
-  cheaperStoreHints([buy('Oil', 'lidl', 300, 3, 'L'), buy('Oil', 'aldi', 200)]).length,
+  cheaperStoreHints([buy('Oil', 'lidl', 300, 3, 'L'), buy('Oil', 'aldi', 200), buy('Oil', 'aldi', 400, 3, 'kg')]).length,
   0,
 );
 
 /* --------------------------------------------- plain prices still work */
 
-const flat = cheaperStoreHints([buy('Bread', 'lidl', 250), buy('Bread', 'aldi', 180)]);
+const flat = cheaperStoreHints([buy('Bread', 'aldi', 180), buy('Bread', 'lidl', 250)]);
 check('unquantified prices still compare', flat[0]?.cheapStore, 'aldi');
 check('...and carry no unit label', flat[0]?.perUnit, null);
 check('...at face value', flat[0]?.cheapCents, 180);
@@ -111,37 +119,60 @@ check(
 );
 check(
   'an item with no shop is skipped',
-  cheaperStoreHints([buy('Eggs', null, 300), buy('Eggs', 'aldi', 100)]).length,
+  cheaperStoreHints([buy('Eggs', 'aldi', 100), buy('Eggs', null, 300)]).length,
   0,
 );
-// The lowest price seen at each shop is the one that counts — a one-off
-// premium buy should not make your usual shop look expensive.
-const repeats = cheaperStoreHints([
-  buy('Coffee', 'lidl', 900),
-  buy('Coffee', 'lidl', 500),
-  buy('Coffee', 'aldi', 700),
-]);
-check('the cheapest seen at each shop is used', repeats[0]?.cheapStore, 'lidl');
-check('...which is the low one, not the last one', repeats[0]?.cheapCents, 500);
+
+/* ----------------------------------------------- against what you paid last */
+
+/*
+ * The card set the cheapest shop against the dearest. A household that had moved
+ * to the cheap one long ago was told about it every week, and the saving it was
+ * already making was counted again under "View all".
+ */
+const moved = (...log) => cheaperStoreHints(log.map(([store, cents]) => buy('Coffee', store, cents)));
+check('already buying it at the cheap shop is no news', moved(['rewe', 699], ['rewe', 699], ['aldi', 499]).length, 0);
+const still = moved(['aldi', 499], ['rewe', 599], ['rewe', 699])[0];
+check('still buying it at the dear one is', [still?.cheapStore, still?.cheapCents], ['aldi', 499]);
+check('...against the price paid last, not the dearest or the middle one', [still?.lastStore, still?.lastCents], ['rewe', 699]);
+check('a last price below the other shop’s says nothing', moved(['rewe', 699], ['aldi', 499], ['rewe', 449]).length, 0);
+check(
+  'one special offer does not make a shop cheap',
+  moved(['aldi', 299], ['aldi', 749], ['aldi', 749], ['rewe', 699]).length,
+  0,
+);
+check(
+  'one dear jar does not send you elsewhere from the cheapest shop you know',
+  moved(['lidl', 500], ['lidl', 500], ['aldi', 700], ['lidl', 900]).length,
+  0,
+);
+check(
+  'a third of a cent is not a saving anybody can see',
+  cheaperStoreHints([buy('Oats', 'aldi', 299, 3, 'kg'), buy('Oats', 'rewe', 100, 1, 'kg')]).length,
+  0,
+);
+// The order of the log is not the order of the days.
+const shuffled = [buy('Coffee', 'aldi', 499), buy('Coffee', 'rewe', 699)];
+check('"last" is read off the date, not off the list', cheaperStoreHints(shuffled.reverse())[0]?.lastCents, 699);
 
 /* -------------------------------------- one row per item, biggest first */
 
 // Milk logged both ways, each way with two shops. Both buckets are valid; the
 // bigger saving is the one worth showing, and only one row about milk.
 const twoBuckets = cheaperStoreHints([
-  buy('Milk', 'lidl', 120, 1, 'L'),
   buy('Milk', 'aldi', 110, 1, 'L'),
-  buy('Milk', 'carrefour', 300),
+  buy('Milk', 'lidl', 120, 1, 'L'),
   buy('Milk', 'delhaize', 150),
+  buy('Milk', 'carrefour', 300),
 ]);
 check('an item logged two ways yields one row', twoBuckets.length, 1);
 check('...and it is the bigger saving', twoBuckets[0]?.cheapCents, 150);
 
 const ordered = cheaperStoreHints([
-  buy('Tea', 'lidl', 200),
   buy('Tea', 'aldi', 190),
-  buy('Jam', 'lidl', 400),
+  buy('Tea', 'lidl', 200),
   buy('Jam', 'aldi', 100),
+  buy('Jam', 'lidl', 400),
 ]);
 check('the biggest saving is listed first', ordered[0]?.name, 'Jam');
 
@@ -159,7 +190,7 @@ check(
 
 check(
   'a zero quantity does not divide by zero',
-  cheaperStoreHints([buy('Milk', 'lidl', 120, 0, 'L'), buy('Milk', 'aldi', 100, 0, 'L')]).length,
+  cheaperStoreHints([buy('Milk', 'aldi', 100, 0, 'L'), buy('Milk', 'lidl', 120, 0, 'L')]).length,
   0,
 );
 check('an empty log gives no hints', cheaperStoreHints([]).length, 0);
@@ -169,7 +200,7 @@ check(
   0,
 );
 // Spelling and case must not split one item into two.
-const drift = cheaperStoreHints([buy('milk', 'lidl', 200), buy('Milk', 'aldi', 100)]);
+const drift = cheaperStoreHints([buy('Milk', 'aldi', 100), buy('milk', 'lidl', 200)]);
 check('spelling drift still groups as one item', drift.length, 1);
 
 /* ------------------------------------- the same bug, one level further up */
@@ -198,7 +229,7 @@ check('spelling drift still groups as one item', drift.length, 1);
   ])[0];
   check('a multipack is priced per litre, not per line', hint.cheapCents, 89);
   check('...so the cheaper shop is the cheaper shop', hint.cheapStore, 'delhaize');
-  check('...and the dearer one is named as dearer', [hint.dearStore, hint.dearCents], ['colruyt', 109]);
+  check('...and the other is what was paid last', [hint.lastStore, hint.lastCents], ['colruyt', 109]);
 
   /*
    * What the same two purchases produced with the count dropped, kept as the
@@ -206,8 +237,8 @@ check('spelling drift still groups as one item', drift.length, 1);
    * card showed.
    */
   const without = cheaperStoreHints([
-    { name: 'Milk', store: 'delhaize', priceCents: 356, quantity: 1, unit: 'l' },
-    { name: 'Milk', store: 'colruyt', priceCents: 109, quantity: 1, unit: 'l' },
+    { at: 1, name: 'Milk', store: 'colruyt', priceCents: 109, quantity: 1, unit: 'l' },
+    { at: 2, name: 'Milk', store: 'delhaize', priceCents: 356, quantity: 1, unit: 'l' },
   ])[0];
   check('without the count it named the wrong shop', without.cheapStore, 'colruyt');
 }
@@ -223,6 +254,8 @@ check('spelling drift still groups as one item', drift.length, 1);
   const screen = strip(readFileSync(join(HERE, '..', 'src', 'app', '(tabs)', 'insights.tsx'), 'utf8'));
   check('PricedItem carries the pack count', /packs\?: number \| null;/.test(lib), true);
   check('...and Insights actually sends it', /packs: p\.packs,/.test(screen), true);
+  check('the row says it is what you paid last', /cheaperVs", \{\s*price: perUnitPrice\(hint\.lastCents, hint\.perUnit\)/.test(screen), true);
+  check('a row under "View all" opens too, once that sheet is gone', /<AfterSheet key=\{h\.name\} open=\{\(\) => openHistory\(h\.name\)\}>/.test(screen) && /dismiss\(open\)/.test(screen), true);
 }
 
 /*

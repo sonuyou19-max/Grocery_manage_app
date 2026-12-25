@@ -125,7 +125,7 @@ export default function CardsScreen() {
       <MeshBackground />
       <Safe style={styles.safe} edges={["top"]}>
         <View style={styles.header}>
-          <Pressable onPress={() => goBack()} hitSlop={12}>
+          <Pressable onPress={() => goBack()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t("common.back")}>
             <Ionicons name="chevron-back" size={26} color={colors.ink} />
           </Pressable>
           <View style={styles.grow}>

@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ItemEmoji } from '@/components/item-emoji';
 import { Pressable } from '@/components/pressable';
 import { recallItemList } from '@/lib/item-home-list';
-import { isDue, normalizeKey, type ItemStat } from '@/lib/pantry-intel';
+import { isDue, isSnoozed, normalizeKey, type ItemStat } from '@/lib/pantry-intel';
 import { purchaseCounts, usualBuys } from '@/lib/usual-buys';
 import { useGroceries, type List } from '@/store/groceries';
 import { useT } from '@/store/locale';
@@ -82,8 +82,16 @@ export function ListPantryStrip({ list }: { list: List }) {
      * before this device wrote the home list to it.
      */
     const homeOf = (s: ItemStat) => s.homeList ?? recallItemList(s.display);
+    /*
+     * And not what somebody has just said no to. Leaving coffee out of this
+     * week's list and finding it on offer on that same list is being asked
+     * twice; it is back when the pause is over, like everywhere else.
+     */
+    const now = Date.now();
     return usualBuys(
-      Object.values(stats).filter((s) => !onList.has(s.key) && homeOf(s) === list.id),
+      Object.values(stats).filter(
+        (s) => !onList.has(s.key) && !isSnoozed(s, now) && homeOf(s) === list.id,
+      ),
       purchaseCounts(purchases),
     );
   }, [stats, purchases, list.items, list.id]);

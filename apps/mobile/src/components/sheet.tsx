@@ -34,6 +34,7 @@ import { SheetPullArea, useSheetPull } from "@/components/sheet-pull";
 import { useDeferUntilClosed } from "@/lib/modal-nav";
 import { SPRING } from "@/lib/motion";
 import { DURATION } from '@/lib/motion';
+import { useT } from "@/store/locale";
 import { radii, spacing, useTheme } from "@/theme";
 
 /**
@@ -227,6 +228,7 @@ export function Sheet({
   motion = "scale",
   children,
 }: SheetProps) {
+  const t = useT();
   /*
    * The Modal has to outlive `visible` so the closing animation has something
    * to play on — RN would otherwise tear the window down on the same frame the
@@ -387,7 +389,7 @@ export function Sheet({
 
   const body = (
     <View style={styles.fill}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t("common.close")} />
 
       {/* Its own layer rather than a colour on the catcher, because it has to
           fade and the catcher must not: animating the view that owns the touch
