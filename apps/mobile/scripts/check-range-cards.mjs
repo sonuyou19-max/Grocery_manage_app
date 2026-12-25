@@ -66,15 +66,16 @@ const card = code(readFileSync(join(SRC, 'components', 'range-card.tsx'), 'utf8'
 /* ============================ 1. the ranges, and what is derived from them = */
 
 /*
- * Every `const xRange = useState<Range>(…)`. Read rather than listed, so a
- * fifth range added tomorrow is covered without anyone remembering this file.
+ * Every `const xRange = useState<Range>(…)`, and the climate one, which is shared
+ * with its page. Read rather than listed, so a fifth range added tomorrow is
+ * covered without anyone remembering this file.
  */
-const ranges = [...screen.matchAll(/const \[(\w+), set\w+\] = useState<Range>/g)].map(
+const ranges = [...screen.matchAll(/const \[(\w+), set\w+\] = (?:useState<Range>|useClimateRange\(\))/g)].map(
   (m) => m[1],
 );
 
 assert(
-  'the screen still declares its ranges as useState<Range>',
+  'the screen still declares its four ranges where they can be read',
   ranges.length >= 4,
   [`found ${ranges.length}: ${ranges.join(', ') || 'none'} — the pattern this file reads has changed`],
 );
@@ -278,6 +279,32 @@ assert(
     'Drawn inside the branch, an empty window would take the control with it —',
     'the same fault as the card, on a screen where it is harder to escape.',
   ].filter(Boolean),
+);
+
+/* ============================ 5. what opens from a card keeps its range === */
+
+/*
+ * Twelve months on the climate card opened a page about thirty days: 181
+ * purchases became 35 under the same title. The page could be told, and nothing
+ * told it. One value for both leaves nothing to tell, in either direction.
+ */
+assert(
+  'the climate page reads the same range as its card',
+  /= useClimateRange\(\)/.test(climate) && /ecoRange, setEcoRange\] = useClimateRange\(\)/.test(screen),
+  ['A range of its own starts at thirty days whatever the card says.'],
+);
+assert(
+  '...and nothing on that page keeps a second one',
+  !/useState<Range>/.test(climate),
+);
+assert('...which starts over with Insights, like the others', /useEffect\(\(\) => startOver, \[\]\)/.test(screen));
+
+const overflow = code(readFileSync(join(SRC, 'components', 'overflow-sheet.tsx'), 'utf8'));
+assert(
+  'a full list says which range it is showing',
+  /range \? `\$\{t\(`range\.\$\{range\}`\)\}/.test(overflow) &&
+    /showing === "stores" \? storeRange : showing === "staples" \? stapleRange : undefined/.test(screen),
+  ['The picker stays on the card, so without it the choice looks forgotten.'],
 );
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`);

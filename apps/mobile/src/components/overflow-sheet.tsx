@@ -9,6 +9,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Pressable } from "@/components/pressable";
+import type { Range } from "@/components/range-picker";
 import { Sheet, SheetHandle } from "@/components/sheet";
 import { SheetScrollView } from "@/components/sheet-pull";
 import { GlassView } from "@/components/glass";
@@ -108,12 +109,19 @@ const MIN_SCROLL = 160;
 export function OverflowSheet({
   visible,
   title,
+  range,
   onClose,
   children,
 }: {
   visible: boolean;
   /** The card's own title — this is the same list, not a new place. */
   title: string;
+  /**
+   * The window the card was set to, for a list that has one. The picker stays on
+   * the card, so without this nothing here says whether 31 times is a month or a
+   * year, and the choice looks as if it had been forgotten.
+   */
+  range?: Range;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -181,6 +189,7 @@ export function OverflowSheet({
             three false ones as children.
           */}
           <Text style={[type.sub, { color: colors.muted }]}>
+            {range ? `${t(`range.${range}`)} · ` : ""}
             {t("common.inTotal", { count: Children.toArray(children).length })}
           </Text>
         </View>

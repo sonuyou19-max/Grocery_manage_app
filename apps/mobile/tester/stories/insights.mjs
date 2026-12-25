@@ -67,8 +67,12 @@ export default {
       const shares = words.filter((w, i) => /^\d+$/.test(w) && words[i + 1] === '%').map(Number);
       const all = shares.reduce((a, b) => a + b, 0);
       await p.expect(() => shares.length > 2 && Math.abs(all - 100) <= 1, `the shares of the basket add up to ${all} percent`);
-      await p.tap(/^View all \d+ staples/);
+      await p.tap('Last 30 days');
+      await p.tap('Last 12 months');
+      await p.tap(/^View all \d+ staples/, { scroll: true });
       await p.expect('Bananas');
+      await p.expect(/Last 12 months · \d+ in total/, 'the full list should say which months it is about');
+      await p.shot();
       await p.pullDown();
     });
     await p.step('Looks at the climate side', async () => {
@@ -80,6 +84,27 @@ export default {
       const all = shares.reduce((a, b) => a + b, 0);
       await p.expect(() => shares.length === 3 && Math.abs(all - 100) <= 1, `low, medium and high add up to ${all} percent`);
       await p.expect(/out of 100/);
+    });
+    await p.step('Asks the climate mix about a whole year', async () => {
+      const count = async () => Number((await p.words()).match(/(\d+) purchases/)?.[1]);
+      const short = await count();
+      await p.tap('Last 30 days');
+      await p.tap('Last 12 months');
+      const year = await count();
+      await p.expect(() => year > short, `a year should hold more than the ${short} purchases of a month, the card says ${year}`);
+      await p.tap('See your heavy hitters', { scroll: true });
+      await p.expect('Last 12 months', 'the page behind the card should be about the same year');
+      const there = await count();
+      await p.expect(() => there === year, `the card counts ${year} purchases, its page ${there}`);
+      await p.shot();
+      await p.tap('Last 12 months');
+      await p.tap('Last 3 months');
+      const quarter = await count();
+      await p.back();
+      await p.scroll(-9999);
+      await p.expect('Last 3 months', 'and what is chosen there should be on the card afterwards');
+      const back = await count();
+      await p.expect(() => back === quarter && back < year, `the page counted ${quarter} purchases, the card now says ${back}`);
     });
   },
 };

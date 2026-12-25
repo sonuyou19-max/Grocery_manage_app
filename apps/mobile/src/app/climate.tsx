@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 
 import type { ItemCategory } from "@korb/shared";
-import { router, useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useGoBack } from '@/lib/navigate';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -31,12 +31,8 @@ import { cascade } from "@/lib/cascade";
 import { ItemEmoji } from "@/components/item-emoji";
 import { ListPickerSheet } from "@/components/list-picker-sheet";
 import { MeshBackground } from "@/components/mesh-background";
-import {
-  RangePicker,
-  RANGES,
-  withinRange,
-  type Range,
-} from "@/components/range-picker";
+import { RangePicker, withinRange } from "@/components/range-picker";
+import { useClimateRange } from "@/lib/climate-range";
 import { heavyHitters } from "@/lib/eco";
 import { haptics } from "@/lib/haptics";
 import { ecoScoreFor } from "@/lib/item-carbon";
@@ -98,21 +94,8 @@ type Part = "heavy";
 export default function ClimateScreen() {
   const goBack = useGoBack();
   const { colors } = useTheme();
-  /*
-   * The window the card was showing, handed over on the way in, and adjustable
-   * here afterwards.
-   *
-   * Read defensively rather than cast: route params arrive as strings from a URL
-   * and a deep link can carry anything. An unknown value falls back to the same
-   * default the card starts on, so a bad link shows the ordinary screen instead
-   * of an empty one.
-   */
-  const params = useLocalSearchParams<{ range?: string }>();
-  const [range, setRange] = useState<Range>(
-    (RANGES as readonly string[]).includes(params.range ?? "")
-      ? (params.range as Range)
-      : "month",
-  );
+  // The card's own window, not a copy of it. See lib/climate-range.
+  const [range, setRange] = useClimateRange();
   const { t, language, region } = useLocale();
   const { stats, purchases } = usePantryIntel();
   const insets = useSafeAreaInsets();

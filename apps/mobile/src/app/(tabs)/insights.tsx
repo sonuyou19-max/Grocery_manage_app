@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   LayoutAnimation,
   ScrollView,
@@ -66,6 +66,7 @@ import {
   type PriceMove,
 } from "@/lib/purchase-log";
 import { settleLayout } from "@/lib/settle-layout";
+import { startOver, useClimateRange } from "@/lib/climate-range";
 import { supermarketLabel } from "@/lib/supermarkets";
 import { useLastPresent } from "@/lib/motion";
 import { usePlusGate } from "@/lib/plus-gate";
@@ -251,7 +252,9 @@ function SignedInInsights() {
   const [spendRange, setSpendRange] = useState<Range>("month");
   const [storeRange, setStoreRange] = useState<Range>("month");
   const [stapleRange, setStapleRange] = useState<Range>("month");
-  const [ecoRange, setEcoRange] = useState<Range>("month");
+  // The one that has a page behind it with a picker of its own, so it is shared.
+  const [ecoRange, setEcoRange] = useClimateRange();
+  useEffect(() => startOver, []);
   // One state, not one flag per card: only ever one sheet is up, and four
   // booleans would let a bug open two Modals at once — which on Android is the
   // stacked-window hazard lib/modal-nav.ts exists for.
@@ -1028,6 +1031,9 @@ function SignedInInsights() {
       <OverflowSheet
         visible={expanded !== null}
         title={showing ? t(SHEET_TITLE[showing]) : ""}
+        range={
+          showing === "stores" ? storeRange : showing === "staples" ? stapleRange : undefined
+        }
         onClose={() => setExpanded(null)}
       >
         {/* The sheet shows the SAME rows the card does, from the same arrays,
