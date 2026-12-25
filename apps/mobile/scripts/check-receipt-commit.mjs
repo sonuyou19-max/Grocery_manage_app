@@ -841,7 +841,9 @@ assert(
 );
 
 assert(
-  /recordPurchase\(statsRef\.current, name, category, detail\?\.at \?\? Date\.now\(\)\)/.test(intel),
+  // The one exception is off-and-on again, which is no new purchase and keeps
+  // the time of the one it puts back.
+  /const when = target\?\.again && target\.open \? target\.open\.at : \(detail\?\.at \?\? now\);\s+const next = recordPurchase\(statsRef\.current, name, category, when\);/.test(intel),
   'the burn-rate model gets the same instant as the log',
   'otherwise a backdated receipt teaches the pantry the shopping happened today',
 );
@@ -871,8 +873,8 @@ assert(
 }
 
 assert(
-  /description: entry\.description \?\? null,/.test(intel),
-  'the description is written',
+  /description: entry\.description \?\? open\?\.description \?\? null,/.test(intel),
+  'the description is written, and a tick over a receipt does not blank it',
 );
 
 assert(

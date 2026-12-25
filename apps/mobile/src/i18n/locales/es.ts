@@ -114,6 +114,7 @@ const es = {
     retake: 'Repetir',
     useShot: 'Usar foto',
     offBy: '%{amount} de diferencia con el total del tique — revisa los importes.',
+    offByAll: 'Con las líneas que dejaste fuera suma %{sum}, pero se pagó %{paid} — revisa los importes.',
     problemLine: { one: '%{count} línea no cuadra', other: '%{count} líneas no cuadran' },
     problemGoods: 'Las líneas suman %{got}, y leímos el subtotal como %{printed}.',
     problemPaid: 'Las líneas suman %{got}, y leímos el total pagado como %{printed}.',

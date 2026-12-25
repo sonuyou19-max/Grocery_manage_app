@@ -129,6 +129,7 @@ const pl = {
     retake: 'Zrób ponownie',
     useShot: 'Użyj zdjęcia',
     offBy: 'Różnica %{amount} wobec kwoty z paragonu — sprawdź kwoty.',
+    offByAll: 'Z pominiętymi pozycjami wychodzi %{sum}, a zapłacono %{paid} — sprawdź kwoty.',
     problemLine: { one: '%{count} pozycja się nie zgadza', few: '%{count} pozycje się nie zgadzają', many: '%{count} pozycji się nie zgadza', other: '%{count} pozycji się nie zgadza' },
     problemGoods: 'Pozycje dają %{got}, a subtotal odczytaliśmy jako %{printed}.',
     problemPaid: 'Pozycje dają %{got}, a zapłaconą kwotę odczytaliśmy jako %{printed}.',

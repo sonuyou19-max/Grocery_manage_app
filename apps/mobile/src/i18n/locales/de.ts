@@ -114,6 +114,7 @@ const de = {
     retake: 'Neu aufnehmen',
     useShot: 'Foto nehmen',
     offBy: '%{amount} Unterschied zum Bonbetrag — prüf die Beträge.',
+    offByAll: 'Mit den weggelassenen Zeilen sind es %{sum}, bezahlt wurden aber %{paid} — prüf die Beträge.',
     problemLine: { one: '%{count} Zeile geht nicht auf', other: '%{count} Zeilen gehen nicht auf' },
     problemGoods: 'Die Zeilen ergeben %{got}, und wir haben die Zwischensumme als %{printed} gelesen.',
     problemPaid: 'Die Zeilen ergeben %{got}, und wir haben den Gesamtbetrag als %{printed} gelesen.',

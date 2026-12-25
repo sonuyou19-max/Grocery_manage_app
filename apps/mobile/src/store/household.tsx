@@ -183,7 +183,7 @@ interface HouseholdContext {
   outgoingRequests: JoinRequest[];
   /**
    * Households this user asked to join and now belongs to, until they have
-   * been told. Choosing one, or `acknowledgeLetIn`, takes it off.
+   * been told. Choosing a household, or `acknowledgeLetIn`, takes it off.
    */
   letInto: Household[];
   /** Go to one of them on their behalf, with the telling still to do. */
@@ -422,13 +422,23 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
     AsyncStorage.setItem(ACTIVE_KEY, householdId).catch(() => {});
   }, []);
 
+  /*
+   * Choosing a household by hand ends the news about every one of them, not
+   * only about the one chosen. Somebody taken to the shared home who then picks
+   * their own, empty one would otherwise be taken straight back: an empty home
+   * with news still open is exactly what LetIn acts on.
+   */
+  const joinedIds = useRef<readonly string[]>([]);
+  joinedIds.current = households.map((h) => h.id);
   const setActiveHousehold = useCallback(
     (householdId: string) => {
       enterLetIn(householdId);
-      // Choosing it is knowing about it.
-      acknowledgeLetIn(householdId);
+      setAsked((prev) => {
+        const homes = prev?.homes.filter((id) => id !== householdId && !joinedIds.current.includes(id));
+        return prev && homes && homes.length !== prev.homes.length ? { ...prev, homes } : prev;
+      });
     },
-    [enterLetIn, acknowledgeLetIn],
+    [enterLetIn],
   );
 
   /**

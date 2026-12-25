@@ -114,6 +114,7 @@ const it = {
     retake: 'Rifai',
     useShot: 'Usa la foto',
     offBy: '%{amount} di differenza dal totale dello scontrino — controlla gli importi.',
+    offByAll: 'Con le righe escluse si arriva a %{sum}, ma sullo scontrino c’è %{paid} — controlla gli importi.',
     problemLine: { one: '%{count} riga non torna', other: '%{count} righe non tornano' },
     problemGoods: 'Le righe fanno %{got}, e abbiamo letto il subtotale come %{printed}.',
     problemPaid: 'Le righe fanno %{got}, e abbiamo letto il totale pagato come %{printed}.',

@@ -42,6 +42,8 @@ import {
 } from '@/lib/pantry-intel';
 import {
   MISTAKE_WINDOW_MS,
+  corrected,
+  offAndOn,
   openRecordFor,
   undoableRecordFor,
   type Purchase,
@@ -314,9 +316,14 @@ function toPurchase(
  * drift, and the drift would only show as one household's spend being subtly
  * higher than another's.
  */
-function foldPurchase(existing: Purchase[], entry: Purchase, dayOnly?: boolean): Purchase[] {
-  const open = openRecordFor(existing, entry, dayOnly);
-  if (!open) return [{ ...entry, touchedAt: entry.at }, ...existing];
+function foldPurchase(
+  existing: Purchase[],
+  entry: Purchase,
+  target: { open: Purchase | null; again: boolean },
+  now: number,
+): Purchase[] {
+  const { open, again } = target;
+  if (!open) return [{ ...entry, touchedAt: now }, ...existing];
   // Keep the ORIGINAL id and timestamp: this is the same transaction being
   // corrected, not a new one. Moving the timestamp forward would let a long
   // shop keep extending its own window indefinitely.
@@ -325,8 +332,27 @@ function foldPurchase(existing: Purchase[], entry: Purchase, dayOnly?: boolean):
   // shop. Leaving it pinned alongside `at` is what let a row tapped on and off
   // for a quarter of an hour become impossible to untick — see
   // undoableRecordFor for the full account.
-  const merged: Purchase = { ...entry, id: open.id, at: open.at, touchedAt: entry.at };
+  // Except for off-and-on, which is no tick at all: the purchase it puts back is
+  // hours old, and moving its clock would let the next untick delete it.
+  const merged = corrected(open, entry, again ? open.touchedAt : now);
   return existing.map((p) => (p.id === open.id ? merged : p));
+}
+
+/**
+ * Which record a purchase goes into, if any. Asked by both backends, so the
+ * phone and the household cannot count differently.
+ */
+function targetFor(
+  purchases: Purchase[],
+  entry: Purchase,
+  taps: ReturnType<typeof offAndOn>,
+  dayOnly: boolean | undefined,
+  now: number,
+): { open: Purchase | null; again: boolean } {
+  const open = openRecordFor(purchases, entry, dayOnly);
+  if (open || entry.receiptId) return { open, again: false };
+  const back = taps.on(purchases, entry.key, now);
+  return { open: back, again: back != null };
 }
 
 /**
@@ -457,6 +483,7 @@ const LOCAL_PURCHASES_KEY = 'korb.purchaseLog.v1';
 
 function LocalPantryIntelProvider({ children }: PropsWithChildren) {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [taps] = useState(offAndOn);
 
   useEffect(() => {
     // Retire the old on-device pantry. removeItem on an absent key is a no-op,
@@ -485,10 +512,12 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
       stats: EMPTY_STATS,
       purchases,
       logPurchase: (name, category, detail) => {
-        const entry = toPurchase(name, category, detail, Date.now());
+        const now = Date.now();
+        const entry = toPurchase(name, category, detail, now);
         if (!entry) return;
         setPurchases((prev) => {
-          const next = trimPurchases(foldPurchase(prev, entry, detail?.dayOnly), entry.at);
+          const target = targetFor(prev, entry, taps, detail?.dayOnly, now);
+          const next = trimPurchases(foldPurchase(prev, entry, target, now), entry.at);
           // Written straight through rather than on a debounced timer: this is
           // the only record a guest has, and losing an entry to a kill
           // mid-timer means a purchase that silently never happened.
@@ -503,7 +532,10 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
         const key = normalizeKey(name);
         setPurchases((prev) => {
           const doomed = undoableRecordFor(prev, key, Date.now(), MISTAKE_WINDOW_MS);
-          if (!doomed) return prev;
+          if (!doomed) {
+            taps.off(prev, key, Date.now());
+            return prev;
+          }
           const next = prev.filter((p) => p.id !== doomed.id);
           AsyncStorage.setItem(LOCAL_PURCHASES_KEY, JSON.stringify(next)).catch(() => {});
           return next;
@@ -802,6 +834,7 @@ function CloudPantryIntelProvider({
   // reading the `purchases` closure would let the second overwrite the first.
   const purchasesRef = useRef<Purchase[]>([]);
   purchasesRef.current = purchases;
+  const [taps] = useState(offAndOn);
   const cacheKey = `korb.pantryIntel.cloud.${householdId}`;
   const purchaseCacheKey = `korb.purchaseLog.cloud.${householdId}`;
   const refetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -852,6 +885,10 @@ function CloudPantryIntelProvider({
 
   const applyPurchases = useCallback(
     (list: Purchase[]) => {
+      // Now, not at the next render. A receipt logs all its lines in one go, and
+      // each has to see what the one before it wrote: two coffees both found the
+      // same ticked one and the second overwrote the first.
+      purchasesRef.current = list;
       setPurchases(list);
       AsyncStorage.setItem(purchaseCacheKey, JSON.stringify(list)).catch(() => {});
     },
@@ -894,7 +931,13 @@ function CloudPantryIntelProvider({
     const rows = applyWrites(data as DbPriceRow[], waitingSince(waiting), 'price_entries', {
       household_id: householdId,
     });
-    applyPurchases(rows.map(mapPriceRow).sort((a, b) => b.at - a.at));
+    // The server does not know when this phone last touched a row.
+    const touched = new Map(purchasesRef.current.map((p) => [p.id, p.touchedAt]));
+    applyPurchases(
+      rows
+        .map((r) => ({ ...mapPriceRow(r), touchedAt: touched.get(r.id) }))
+        .sort((a, b) => b.at - a.at),
+    );
   }, [householdId, applyPurchases]);
 
   /**
@@ -1032,19 +1075,24 @@ function CloudPantryIntelProvider({
       purchases,
       logPurchase: (typed, category, detail) => {
         const name = pantryNameFor(statsRef.current, typed);
-        const next = recordPurchase(statsRef.current, name, category, detail?.at ?? Date.now());
+        const now = Date.now();
+        const entry = toPurchase(name, category, detail, now);
+        const target = entry && targetFor(purchasesRef.current, entry, taps, detail?.dayOnly, now);
+        // Off and on again was not bought just now, so the pace must not learn
+        // a gap from it.
+        const when = target?.again && target.open ? target.open.at : (detail?.at ?? now);
+        const next = recordPurchase(statsRef.current, name, category, when);
         apply(next);
         upsert([normalizeKey(name)], next);
 
-        const entry = toPurchase(name, category, detail, Date.now());
-        if (!entry) return;
+        if (!entry || !target) return;
         // Is this a correction to a transaction still inside its session
         // window, or a genuinely new purchase? The answer decides insert vs
         // update, and it is taken from the same helper the local backend uses
         // so the two cannot disagree.
-        const open = openRecordFor(purchasesRef.current, entry, detail?.dayOnly);
+        const { open } = target;
         // Optimistic either way, so Insights reflects the shop immediately.
-        applyPurchases(trimPurchases(foldPurchase(purchasesRef.current, entry, detail?.dayOnly), entry.at));
+        applyPurchases(trimPurchases(foldPurchase(purchasesRef.current, entry, target, now), entry.at));
 
         const row = {
           household_id: householdId,
@@ -1057,12 +1105,12 @@ function CloudPantryIntelProvider({
           packs: entry.packs,
           unit: entry.unit,
           category: entry.category,
-          brand: entry.brand ?? null,
-          description: entry.description ?? null,
+          brand: entry.brand ?? open?.brand ?? null,
+          description: entry.description ?? open?.description ?? null,
           // Stamped on the AMENDMENT too, not only on inserts: a row this
           // receipt corrected was read from this receipt, and without it the
           // ledger could not say where the price came from.
-          receipt_id: detail?.receiptId ?? null,
+          receipt_id: detail?.receiptId ?? open?.receiptId ?? null,
         };
         if (open) {
           // Correcting: keep the original row and its recorded_at, so a long
@@ -1088,7 +1136,10 @@ function CloudPantryIntelProvider({
         // for a purchase that was filed under "Carrots" and find nothing.
         const key = normalizeKey(pantryNameFor(statsRef.current, typed));
         const doomed = undoableRecordFor(purchasesRef.current, key, Date.now(), MISTAKE_WINDOW_MS);
-        if (!doomed) return;
+        if (!doomed) {
+          taps.off(purchasesRef.current, key, Date.now());
+          return;
+        }
         const remaining = purchasesRef.current.filter((p) => p.id !== doomed.id);
         applyPurchases(remaining);
 

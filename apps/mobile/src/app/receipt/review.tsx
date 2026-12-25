@@ -1286,10 +1286,9 @@ export default function ReceiptReviewScreen() {
         {/*
           What the import comes to, and nothing about whether it "should".
 
-          Deliberately not compared with the receipt's own total to raise an
-          alarm: unticking a line is a legitimate thing to do and would trip any
-          such check on the first tap. Whether the SCAN agrees with the paper is
-          a different question and has the banner above.
+          The figure is the ticked lines only, so it is smaller than the total
+          as soon as one is left out, and that is fine. The warning under it
+          compares ALL lines with the paper. See offBy.
         */}
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
           <Frosted over="content" style={styles.footerInner}>
@@ -1307,7 +1306,13 @@ export default function ReceiptReviewScreen() {
               )}
               {gap != null && (
                 <Text style={[type.label, { color: colors.warn }]}>
-                  {t('receipt.offBy', { amount: money(Math.abs(gap)) })}
+                  {count === purchases.length || receipt.paidCents == null
+                    ? t('receipt.offBy', { amount: money(Math.abs(gap)) })
+                    : t('receipt.offByAll', {
+                        // Lines left out count too, and are not in the figure above.
+                        sum: money(receipt.paidCents + gap),
+                        paid: money(receipt.paidCents),
+                      })}
                 </Text>
               )}
             </View>

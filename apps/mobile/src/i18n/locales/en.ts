@@ -123,6 +123,7 @@ const en = {
     retake: 'Retake',
     useShot: 'Use photo',
     offBy: '%{amount} off what the receipt says was paid — check the amounts.',
+    offByAll: 'With the lines you left out it comes to %{sum}, but %{paid} was paid — check the amounts.',
     problemLine: { one: '%{count} line does not multiply out', other: '%{count} lines do not multiply out' },
     problemGoods: 'The lines add up to %{got}, and we read the subtotal as %{printed}.',
     problemPaid: 'The lines come to %{got}, and we read the total paid as %{printed}.',

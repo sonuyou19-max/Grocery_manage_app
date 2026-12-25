@@ -114,6 +114,7 @@ const fr = {
     retake: 'Reprendre',
     useShot: 'Utiliser',
     offBy: '%{amount} d’écart avec le total du ticket — vérifie les montants.',
+    offByAll: 'Avec les lignes exclues, on arrive à %{sum}, mais le ticket indique %{paid} — vérifie les montants.',
     problemLine: { one: '%{count} ligne ne tombe pas juste', other: '%{count} lignes ne tombent pas juste' },
     problemGoods: 'Les lignes totalisent %{got}, et nous avons lu le sous-total comme %{printed}.',
     problemPaid: 'Les lignes totalisent %{got}, et nous avons lu le total payé comme %{printed}.',

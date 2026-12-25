@@ -539,12 +539,62 @@ check('empty log is handled', mod.recentRecordFor([], 'milk', NOW, mod.SESSION_W
   check('a tick still replaces its own shop', found([tick('17:00:00')], till('17:50:00', { receiptId: null })), '17:00:00');
   check('a tick still ignores a record from the future', found([tick('18:00:00')], till('17:50:00', { receiptId: null })), null);
 }
+
+/* ------------------------------------------------------- off and on again */
+
+/*
+ * After importing a receipt from this morning, tapping one row off and on
+ * counted it again: too old for the mistake window, so the untick left it
+ * standing, and too old for the session window, so the tick was a new one.
+ */
+{
+  const now = at('2026-07-08T18:00:00');
+  const MIN = 60000;
+  const paid = { ...buy('Milk', 238, '2026-07-08T11:00:00'), id: 'paper', receiptId: 'r1', brand: 'Weihenstephan', touchedAt: now - 5 * MIN };
+  const older = { ...buy('Milk', 219, '2026-07-01T11:00:00'), id: 'older' };
+  const log = [paid, older];
+  const again = (purchases, gap = MIN, key = 'milk') => {
+    const taps = mod.offAndOn();
+    taps.off(purchases, 'milk', now);
+    return taps.on(purchases, key, now + gap)?.id ?? null;
+  };
+  check('unticking does not undo what a receipt proves', undoableAt(log, now), null);
+  check('...not even when it is the only one', undoableAt([paid], now), null);
+  check('off and on again is the same purchase', again(log), 'paper');
+  check('...also when it was never bought before', again([paid]), 'paper');
+  check('...also for yesterday’s receipt, imported today',
+    again([{ ...paid, at: at('2026-07-07T18:00:00') }, older]), 'paper');
+  check('...and for something ticked this morning', again([{ ...paid, receiptId: null, touchedAt: undefined }, older]), 'paper');
+  check('an hour later it is wanted again', again(log, 60 * MIN), null);
+  check('last week’s milk, unticked and picked up, is new milk', again([older]), null);
+  check('another item is another item', again(log, MIN, 'bread'), null);
+  check('a tick with no untick before it is a tick', mod.offAndOn().on(log, 'milk', now), null);
+  check('a purchase deleted meanwhile is not revived', (() => {
+    const taps = mod.offAndOn();
+    taps.off(log, 'milk', now);
+    return taps.on([older], 'milk', now + MIN);
+  })(), null);
+
+  const tick = { ...buy('Milk', 199, '2026-07-08T18:01:00'), id: 'new', receiptId: null, brand: null, description: null };
+  const kept = mod.corrected(paid, tick, paid.touchedAt);
+  check('it stays the receipt’s row, with the price of the tick',
+    [kept.id, kept.at, kept.receiptId, kept.brand, kept.priceCents, kept.touchedAt],
+    ['paper', paid.at, 'r1', 'Weihenstephan', 199, paid.touchedAt]);
+  check('a receipt over a tick brings its own',
+    mod.corrected({ ...tick, id: 't' }, { ...paid, id: 'x' }, now).receiptId, 'r1');
+}
+function undoableAt(log, now) {
+  return mod.undoableRecordFor(log, 'milk', now, mod.MISTAKE_WINDOW_MS);
+}
+
 // Both stores of purchases have to ask the same question, or a signed-out phone
 // and a household count differently.
 {
   const intel = readFileSync(join(here, '..', 'src', 'store', 'pantry-intel.tsx'), 'utf8');
-  check('the phone and the household ask the same rule', (intel.match(/openRecordFor\(/g) ?? []).length, 2);
+  check('the phone and the household ask the same rule',
+    [(intel.match(/openRecordFor\(/g) ?? []).length, (intel.match(/= entry && targetFor\(|= targetFor\(/g) ?? []).length], [1, 2]);
   check('...and nobody asks the old one', /recentRecordFor\(/.test(intel), false);
+  check('a line sees what the line before it wrote', /purchasesRef\.current = list;\s+setPurchases\(list\);/.test(intel), true);
 }
 
 /* ------------------------------------------- what an untick is allowed to undo */

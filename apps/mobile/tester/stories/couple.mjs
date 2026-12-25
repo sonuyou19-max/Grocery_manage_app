@@ -51,6 +51,16 @@ export default {
       await r.expect('You’re in', 'Robin should be told that Alex said yes');
       await r.expect('Weekly shop', 'and see the shared list without looking for it', { wait: 9000 });
       await r.shot();
+    });
+    await r.step('Robin looks into the own home and comes back', async () => {
+      await r.tap(/^Home/);
+      await r.tap('Robin’s home');
+      await r.expect('No lists yet', 'choosing the own home should lead there, and stay there');
+      await r.expectGone('You’re in');
+      await r.pg.waitForTimeout(1500);
+      await r.expect('No lists yet');
+      await r.tap(/^Robin’s home/);
+      await r.tap(/^Home/);
       await r.tap(/^Weekly shop/);
       await r.expect('Tomatoes');
     });

@@ -114,6 +114,7 @@ const nl = {
     retake: 'Opnieuw',
     useShot: 'Foto gebruiken',
     offBy: '%{amount} verschil met het bonbedrag — controleer de bedragen.',
+    offByAll: 'Met de weggelaten regels kom je op %{sum}, maar er is %{paid} betaald — controleer de bedragen.',
     problemLine: { one: '%{count} regel klopt niet', other: '%{count} regels kloppen niet' },
     problemGoods: 'De regels komen op %{got}, en we lazen het subtotaal als %{printed}.',
     problemPaid: 'De regels komen op %{got}, en we lazen het betaalde totaal als %{printed}.',

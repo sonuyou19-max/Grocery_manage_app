@@ -279,8 +279,70 @@ export function undoableRecordFor(
     if (!latest || p.at > latest.at) latest = p;
   }
   if (!latest) return null;
+  // On a receipt: the paper proves it, also when it is the only one. Deleting it
+  // and ticking again would leave a purchase its receipt no longer knows, and
+  // correcting that receipt would then add it a second time.
+  if (latest.receiptId) return null;
   if (countForKey === 1) return latest;
   return now - (latest.touchedAt ?? latest.at) <= window ? latest : null;
+}
+
+/**
+ * Tapped off and on again: which purchase that was.
+ *
+ * An untick outside the mistake window leaves the purchase standing and means
+ * "we need this again". Ticking it a moment later says it did not mean that,
+ * but by then the tick is a new one, and what was bought once is counted twice.
+ * It showed after importing a receipt: the shop was hours ago by the till's
+ * clock, so tapping one row off and on added another purchase.
+ *
+ * So the untick is remembered for as long as a mistake may take, and only for
+ * something bought or imported today. Older than that, unticking and picking it
+ * up within minutes is what shopping looks like.
+ *
+ * In memory, on this phone: it is about one thumb, not about the household.
+ */
+export function offAndOn() {
+  const off = new Map<string, { id: string; at: number }>();
+  return {
+    off(purchases: Purchase[], key: string, now: number): void {
+      let latest: Purchase | null = null;
+      for (const p of purchases) {
+        if (p.key === key && p.at <= now && (!latest || p.at > latest.at)) latest = p;
+      }
+      const today =
+        latest != null &&
+        (sameDay(latest.at, now) || (latest.touchedAt != null && sameDay(latest.touchedAt, now)));
+      if (latest && today) off.set(key, { id: latest.id, at: now });
+      else off.delete(key);
+    },
+    on(purchases: Purchase[], key: string, now: number): Purchase | null {
+      const was = off.get(key);
+      if (!was || now - was.at > MISTAKE_WINDOW_MS) return null;
+      return purchases.find((p) => p.id === was.id) ?? null;
+    },
+  };
+}
+
+/**
+ * Write `entry` over `open`: one purchase, corrected.
+ *
+ * The id and the time stay, for the reasons on foldPurchase. So does what only
+ * a receipt knows. A tick has no receipt, brand or description to give, and
+ * blanking the receipt's would cut the row loose from it: reopening that
+ * receipt replaces the rows it wrote, so a row it cannot find is left standing
+ * beside its replacement.
+ */
+export function corrected(open: Purchase, entry: Purchase, touchedAt: number | undefined): Purchase {
+  return {
+    ...entry,
+    id: open.id,
+    at: open.at,
+    touchedAt,
+    receiptId: entry.receiptId ?? open.receiptId ?? null,
+    brand: entry.brand ?? open.brand ?? null,
+    description: entry.description ?? open.description ?? null,
+  };
 }
 
 /* --------------------------------------------------------------- spend trend */
