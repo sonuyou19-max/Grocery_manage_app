@@ -18,8 +18,8 @@ same things in words.
 | Things to buy | None in the first version |
 | Reviewer sign-in | `REVIEW.md` |
 
-The web pages are in `/site`. They are online at
-korb-app.netlify.app, and have to open at korb.app before you fill in the forms.
+The web pages are in `/site`. They have to open at
+korb.app before you fill in the forms (`docs/RELEASE.md`, section 1a).
 
 ## Apple: App Privacy
 

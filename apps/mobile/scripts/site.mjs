@@ -41,7 +41,12 @@ function html(markdown) {
 const PAGES = ['support', 'delete-account', 'privacy', 'terms'];
 const URL = 'https://korb.app/';
 
-/** `at` is the page's own address under korb.app, `language` that of its words. */
+/**
+ * Cloudflare hides every email address it finds behind a script, which site/_headers
+ * refuses to run: `email_off` keeps support@korb.app readable.
+ *
+ * `at` is the page's own address under korb.app, `language` that of its words.
+ */
 const page = (at, title, about, body, language = 'en') => {
   const say = WORDS[language];
   const isHome = at === '' || at in LANGUAGES;
@@ -72,6 +77,7 @@ ${isHome ? `${Object.keys(LANGUAGES).map((l) => `<link rel="alternate" hreflang=
 <link rel="stylesheet" href="${up}style.css">${isHome ? `\n<script src="${up}basket.js" defer></script>` : ''}
 </head>
 <body>
+<!--email_off-->
 <header>
 <a class="mark" href="${isHome ? './' : up}"><img src="${up}mark.png" alt="" width="44" height="44">Korb</a>
 <nav aria-label="${say.pages}">${links.join('\n')}</nav>
@@ -82,6 +88,7 @@ ${isHome ? `<nav class="languages" aria-label="${say.languages}">${languages.joi
 <footer${isHome ? ' class="home"' : ''}>
 <p>Korb, Sonu Kumar Suman, ${say.belgium}. <a href="mailto:support@korb.app">support@korb.app</a></p>${isHome && say.english ? `\n<p>${say.english}</p>` : ''}
 </footer>
+<!--/email_off-->
 </body>
 </html>
 `;

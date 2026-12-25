@@ -7,3 +7,25 @@
   Cache-Control: public, max-age=604800
 /display.woff
   Cache-Control: public, max-age=604800
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/de/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/es/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/fr/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/it/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/nl/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/pl/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/delete-account/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/privacy/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/support/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/terms/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

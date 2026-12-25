@@ -102,31 +102,43 @@ never the truncated display). Host = prefix only (e.g. `send`, not `send.korb.ap
 > record is re-added. Hosting the legal docs is not a reason to stay on Web
 > Hosting DNS: GitHub Pages or Cloudflare Pages serves those fine.
 
-**The website and support@korb.app** need more records in the same place. Leave
-the ones above as they are, sign-in emails depend on them.
+**The website is meant for Cloudflare Pages**, and korb.app itself can only point
+there when Cloudflare looks after the domain. So the nameservers move from
+Namecheap to Cloudflare, and from then on every record lives in Cloudflare:
+changing one in Namecheap does nothing any more.
 
-| For | Type | Host | Value |
-|---|---|---|---|
-| Website | A | `@` | `75.2.60.5` (Netlify) |
-| Website | CNAME | `www` | `korb-app.netlify.app` |
-| Incoming mail | MX, under **Mail Settings → Custom MX** | `@` | `receive-euw1.forge.rmta.net`, priority `10` (Resend, receiving is switched on) |
+1. **Pages project** `korb-app`: Workers & Pages → Create application → Get started
+   → Drag and drop your files → a zip of what is inside `/site`. A later version is
+   a new upload to the same project. A project made this way cannot be tied to
+   GitHub afterwards.
+2. **Domain**: Onboard a domain → `korb.app` → Free. Cloudflare looks for the
+   existing records but promises nothing, so compare them with this list **before**
+   changing the nameservers. Sign-in emails stop when one of the first four is gone.
 
-- On 25 December 2026 there was nothing at `@` or `www`, so nothing has to be
-  deleted first. korb.app had no MX record either: until this one is in,
-  support@korb.app receives nothing.
-- The site has been online at https://korb-app.netlify.app since that day (Netlify
-  project `korb-app`). To update it, upload the folder `/site` to that project again.
-- Netlify's free plan adds a "Powered by Netlify" badge to the pages. Switch it off
-  under Project configuration → General.
-- In Netlify: project → Domain management → add `korb.app`. The certificate comes
-  by itself once the records are found, which can take a day.
-- `/site` is plain files: no build step. `_headers` holds the safety rules, which
-  Netlify and Cloudflare Pages both read. Netlify's free plan is shared by all
-  projects of the team, and pauses all of them when its monthly credits are used up.
-- Mail to support@korb.app then arrives in Resend, not in a normal mailbox.
-  Resend's free plan counts sent and received mail together: 100 a day, 3,000 a
-  month. Sign-in codes are part of that.
-- The privacy policy names Netlify and Resend for this. Change it if the host changes.
+   | For | Type | Name | Value |
+   |---|---|---|---|
+   | Sign-in emails | TXT | `resend._domainkey` | see the known-good values below |
+   | Sign-in emails | MX | `send` | `feedback-smtp.eu-west-1.amazonses.com`, priority `10` |
+   | Sign-in emails | TXT | `send` | `v=spf1 include:amazonses.com ~all` |
+   | Sign-in emails | TXT | `_dmarc` | `v=DMARC1; p=none;` |
+   | Mail to support@korb.app | MX | `@` | `receive-euw1.forge.rmta.net`, priority `10` |
+
+3. **Namecheap**: Domain List → Manage `korb.app` → Nameservers → Custom DNS → the
+   two names Cloudflare gives. DNSSEC was off on 25 December 2026; it has to be.
+4. Once Cloudflare calls the domain **Active**: Pages project → Custom domains → add
+   `korb.app` and `www.korb.app`. Cloudflare makes those two records itself.
+
+- `/site` is plain files: no build step. `_headers` holds the safety rules. Its
+  `no-transform` keeps Cloudflare from adding a visitor counter to the pages, which
+  the policy says they do not have, and from scrambling the support address.
+- Mail to support@korb.app arrives in Resend, not in a normal mailbox. Resend's
+  free plan counts sent and received mail together: 100 a day, 3,000 a month.
+  Sign-in codes are part of that. Cloudflare Email Routing would forward it to a
+  normal mailbox instead; then the policy has to say so, and receiving goes off
+  again in Resend.
+- The privacy policy names Cloudflare and Resend for this. Change it if that changes.
+- A first copy is online at https://korb-app.netlify.app (Netlify project
+  `korb-app`, 25 December 2026). Delete it once korb.app opens.
 
 **Known-good values**, resolved 8 Aug 2026 against `8.8.8.8` on BasicDNS. Diff
 against these if delivery ever breaks — drift shows up immediately, and none of

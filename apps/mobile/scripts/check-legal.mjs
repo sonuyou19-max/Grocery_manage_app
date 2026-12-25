@@ -87,6 +87,14 @@ for (const [path, text] of Object.entries(pages)) {
   check(`every link and picture in ${path} is in /site`, missing.length === 0, missing.join(', '));
   check(`${path} has no style or script written into it`, !/ style="|<style|<script(?! src=)| on[a-z]+="/.test(text), 'site/_headers forbids it');
 }
+// The policy promises no trackers. Cloudflare adds a visitor counter to every page
+// that does not carry `no-transform`.
+const headers = read(join(ROOT, 'site', '_headers'));
+for (const path of Object.keys(pages).filter((p) => p.endsWith('index.html'))) {
+  const rule = path === 'index.html' ? '/' : `/${dirname(path)}/*`;
+  check(`the host may add nothing to ${path}`, headers.includes(`\n${rule}\n  Cache-Control: public, max-age=0, must-revalidate, no-transform\n`),
+    `site/_headers has no rule for ${rule}`);
+}
 check('so are the published terms', terms !== '' && read(termsTarget) === termsFile,
   'Run: node scripts/check-legal.mjs --write');
 // An iPhone reader is sent to a shop that is not theirs, and Apple refuses the
