@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -73,6 +73,7 @@ const PIN_STEP = 10;
 const JUST_SAVED_MS = 4000;
 
 export default function CardsScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const t = useT();

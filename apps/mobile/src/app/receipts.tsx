@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
@@ -43,6 +43,7 @@ import { spacing, type, useScrollIndicator, useTheme } from '@/theme';
  * the user just made on the screen they came back from.
  */
 export default function ReceiptsScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const { t, language, currency, moneyIn } = useLocale();
   const scrollIndicator = useScrollIndicator();

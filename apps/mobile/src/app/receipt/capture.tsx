@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
 import { MeshBackground } from '@/components/mesh-background';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import {
   fit,
   isReceiptSource,
@@ -104,6 +104,7 @@ function refusedMessage(status: number): string | null {
 }
 
 export default function ReceiptCaptureScreen() {
+  const goBack = useGoBack();
   const { colors, scheme } = useTheme();
   const window = useWindowDimensions();
   const { t, language } = useLocale();

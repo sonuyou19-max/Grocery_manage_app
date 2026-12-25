@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useLocalSearchParams } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { memo, useEffect, useMemo, useState } from 'react';
 import {
   ScrollView,
@@ -63,6 +63,7 @@ const PILE = 27;
  * for anyone who cannot see the picture.
  */
 export default function ShoppingModeScreen() {
+  const goBack = useGoBack();
   useKeepAwake();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, scheme } = useTheme();

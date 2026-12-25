@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, scanFromURLAsync, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -141,6 +141,7 @@ function isScannerCancellation(error: unknown): boolean {
 }
 
 export default function AddCardScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const t = useT();

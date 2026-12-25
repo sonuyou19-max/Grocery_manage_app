@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useState } from 'react';
 import { Alert, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +29,7 @@ import { radii, spacing, type, useScrollIndicator, useTheme } from '@/theme';
  * all of this inline per household made that screen unscannable.
  */
 export default function HouseholdScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const insets = useSafeAreaInsets();

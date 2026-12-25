@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -55,6 +55,7 @@ type Phase = "idle" | "fetching" | "reading";
  * else is a recipe. See `looksLikeUrl`.
  */
 export default function RecipeImportScreen() {
+  const goBack = useGoBack();
   const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const scrollIndicator = useScrollIndicator();

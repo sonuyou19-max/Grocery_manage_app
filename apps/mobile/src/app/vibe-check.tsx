@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -83,6 +83,7 @@ export default function VibeCheckScreen() {
 }
 
 function SignedInVibeCheck() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const t = useT();
   const insets = useSafeAreaInsets();
@@ -189,7 +190,7 @@ function SignedInVibeCheck() {
       const timer = setTimeout(() => goBack(), cards.length > 0 ? 1900 : 1500);
       return () => clearTimeout(timer);
     }
-  }, [remaining.length, cards.length, pendingPick]);
+  }, [remaining.length, cards.length, pendingPick, goBack]);
 
   const commit = (dir: 'left' | 'right') => {
     const card = topRef.current;

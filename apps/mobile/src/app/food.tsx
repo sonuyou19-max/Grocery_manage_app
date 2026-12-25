@@ -16,7 +16,7 @@ import { Segmented } from '@/components/segmented';
 import { StockTile } from '@/components/stock-tile';
 import { cascade } from '@/lib/cascade';
 import { haptics } from '@/lib/haptics';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { basketBalance, basketItems, foodGroupOf, type DisplayGroup } from '@/lib/nutrition';
 import { hasStopped, lastBoughtLabel, normalizeKey, stockTone } from '@/lib/pantry-intel';
 import { usePlusGate } from '@/lib/plus-gate';
@@ -57,6 +57,7 @@ type Of = 'basket' | 'pantry';
  * the Insights tab makes the offer once, at its foot.
  */
 export default function FoodScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const { t, amount: amountOf } = useLocale();
   const { lists } = useGroceries();

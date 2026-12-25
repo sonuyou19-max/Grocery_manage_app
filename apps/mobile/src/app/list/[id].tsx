@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
 import {
   Alert,
@@ -112,6 +112,7 @@ export default function ListDetailScreen() {
 }
 
 function ListDetail() {
+  const goBack = useGoBack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { colors, scheme } = useTheme();
   const focused = useIsFocused();

@@ -42,6 +42,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import ts from 'typescript';
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 const OWNER = 'lib/navigate.ts';
@@ -114,7 +116,7 @@ assert(
     ...direct.map((f) => `  ${f}`),
     '',
     'Whether a screen has history behind it depends on how it was REACHED, so',
-    'the screen cannot answer it. Call goBack() from @/lib/navigate — it does',
+    'the screen cannot answer it. Call useGoBack() from @/lib/navigate — it does',
     'the same thing whenever there is somewhere to go, and goes home instead of',
     'nothing when there is not.',
   ],
@@ -136,7 +138,72 @@ assert(
   [...handRolled.map((f) => `  ${f}`), '', 'That is goBack(). Use it.'],
 );
 
-/* ------------------------------------ 3. the screens actually leave ------- */
+/* ------------------------ 3. once, and only from the screen in front ------ */
+
+/*
+ * The real file, against a router that behaves like expo-router: `back()` only
+ * writes a wish down, and `canGoBack()` tells how things were at the last
+ * render. That gap is how the GO_BACK message got past the check above.
+ */
+{
+  const js = ts.transpileModule(readFileSync(join(SRC, OWNER), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const start = (...names) => {
+    const world = { stack: names.map((name) => ({ name })), wishes: [], unhandled: 0, current: null };
+    for (const s of world.stack) s.isFocused = () => world.stack.at(-1) === s;
+    const router = {
+      canGoBack: () => world.stack.length > 1,
+      back: () => world.wishes.push(() => (world.stack.length > 1 ? world.stack.pop() : (world.unhandled += 1))),
+      replace: (to) => world.wishes.push(() => world.stack.splice(-1, 1, { name: to, isFocused: () => true })),
+    };
+    const mod = { exports: {} };
+    new Function('module', 'exports', 'require', js)(mod, mod.exports, (from) =>
+      from === 'react' ? { useCallback: (f) => f } : { router, useNavigation: () => world.current },
+    );
+    world.on = (name) => {
+      world.current = world.stack.find((s) => s.name === name);
+      return mod.exports.useGoBack();
+    };
+    world.render = () => {
+      for (const wish of world.wishes.splice(0)) wish();
+      return world.stack.map((s) => s.name).join(' > ');
+    };
+    return world;
+  };
+  const is = (what, got, want) => assert(what, got === want, [`expected ${want}`, `actual   ${got}`]);
+
+  let w = start('home', 'cards');
+  let back = w.on('cards');
+  back();
+  back();
+  is('two taps at once close one screen', w.render(), 'home');
+  is('...and the second is not sent out with nowhere to go', w.unhandled, 0);
+
+  w = start('home', 'cards', 'add');
+  back = w.on('add');
+  back();
+  back();
+  is('...nor does it take the screen underneath along', w.render(), 'home > cards');
+  w.on('cards')();
+  is('the next screen can be left right away', w.render(), 'home');
+
+  w = start('home', 'sign-in');
+  back = w.on('sign-in');
+  back();
+  w.render();
+  w.stack.push({ name: 'cards', isFocused: () => true });
+  back();
+  is('a screen that is gone closes nothing', w.render(), 'home > cards');
+
+  w = start('sign-in');
+  back = w.on('sign-in');
+  back();
+  back();
+  is('the only screen there is goes home', w.render(), '/');
+}
+
+/* ------------------------------------ 4. the screens actually leave ------- */
 
 /*
  * A screen that can be the first route needs SOME way off it. Asserted by name

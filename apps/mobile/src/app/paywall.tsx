@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { goBack } from '@/lib/navigate';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useGoBack } from '@/lib/navigate';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { Basket, type BasketItem } from '@/components/basket';
@@ -68,6 +68,7 @@ type Phase = 'loading' | 'ready' | 'unavailable' | 'working';
  * away, and their money is not in limbo either way.
  */
 export default function PaywallScreen() {
+  const goBack = useGoBack();
   const { colors, scheme } = useTheme();
   const { width } = useWindowDimensions();
   const scrollIndicator = useScrollIndicator();
@@ -97,6 +98,9 @@ export default function PaywallScreen() {
     void load();
   }, [load]);
 
+  /** Said thank you and left: whoever is still waiting has nothing to add. */
+  const thanked = useRef(false);
+
   /**
    * Poll the server until it agrees the purchase happened.
    *
@@ -106,7 +110,7 @@ export default function PaywallScreen() {
    * that is not does not feel like a hang.
    */
   const waitForEntitlement = useCallback(async () => {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 6 && !thanked.current; i++) {
       await refresh();
       // `entitled` from the closure is a render old, so the loop cannot read
       // it. Re-reading is the provider's job; the loop just gives it time and
@@ -117,12 +121,13 @@ export default function PaywallScreen() {
 
   // The moment the server says yes, this screen has nothing left to ask for.
   useEffect(() => {
-    if (entitled && phase === 'working') {
+    if (entitled && phase === 'working' && !thanked.current) {
+      thanked.current = true;
       haptics.success();
       notice.show(t('paywall.thanks'));
       goBack();
     }
-  }, [entitled, phase, notice, t]);
+  }, [entitled, phase, notice, t, goBack]);
 
   const buy = async (offer: PlusOffer) => {
     haptics.tick();
@@ -139,6 +144,7 @@ export default function PaywallScreen() {
       return;
     }
     await waitForEntitlement();
+    if (thanked.current) return;
     // Still here means the webhook has not landed yet. Thank them anyway and
     // get out of the way — see the header comment.
     notice.show(t('paywall.thanks'));
@@ -151,6 +157,7 @@ export default function PaywallScreen() {
     const had = await restorePlus();
     if (had) {
       await waitForEntitlement();
+      if (thanked.current) return;
       notice.show(t('paywall.restored'));
       goBack();
       return;

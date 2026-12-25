@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { MeshBackground } from '@/components/mesh-background';
@@ -30,6 +30,7 @@ function Inline({ text, color }: { text: string; color: string }) {
  * always reachable without a network — a store-review requirement.
  */
 export default function LegalScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const { language } = useLocale();

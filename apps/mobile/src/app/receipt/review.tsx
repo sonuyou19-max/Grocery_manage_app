@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -187,6 +187,7 @@ const DOUBT_KEY: Record<Doubt, string> = {
 const RECEIPT_KEY = ' receipt';
 
 export default function ReceiptReviewScreen() {
+  const goBack = useGoBack();
   const { t, moneyIn, currency: own, region, language, unitName } = useLocale();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -1762,6 +1763,7 @@ function phrase(
 }
 
 function Header({ title, subtitle }: { title: string; subtitle: string | null }) {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const t = useLocale().t;
   return (

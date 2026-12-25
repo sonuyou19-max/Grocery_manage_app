@@ -61,6 +61,7 @@ export function useSignIn(onDone: () => void) {
   };
 
   const verify = async () => {
+    if (busy) return;
     if (code.trim().length < 6) {
       setError(t('auth.enterCode'));
       return;
@@ -95,6 +96,8 @@ export function useSignIn(onDone: () => void) {
   };
 
   const submitName = async () => {
+    // The keyboard's own Done key gets here too, while the button is busy.
+    if (busy) return;
     const clean = name.trim();
     if (!clean) {
       setError(t('auth.addYourName'));

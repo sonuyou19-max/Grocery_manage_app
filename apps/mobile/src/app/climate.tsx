@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import type { ItemCategory } from "@korb/shared";
 import { router, useLocalSearchParams } from "expo-router";
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -96,6 +96,7 @@ import { radii, spacing, type, useTheme } from "@/theme";
 type Part = "heavy";
 
 export default function ClimateScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   /*
    * The window the card was showing, handed over on the way in, and adjustable

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
@@ -30,6 +30,7 @@ import { DISPLAY_FONT, radii, spacing, type, useScrollIndicator, useTheme } from
  * predates that flow and has no name on record yet.
  */
 export default function HouseholdSetupScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const { createHousehold, requestJoin, myName } = useHousehold();
@@ -69,6 +70,7 @@ export default function HouseholdSetupScreen() {
   const basketW = Math.min(width - spacing.lg * 2, 420);
 
   const submit = async () => {
+    if (busy) return;
     const finalName = knownName || displayName.trim();
     if (!finalName) {
       setError(t('auth.addYourName'));

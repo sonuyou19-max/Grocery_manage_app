@@ -6,12 +6,13 @@ import { MeshBackground } from '@/components/mesh-background';
 import { Pressable } from '@/components/pressable';
 import { Safe } from '@/components/safe';
 import { SignInForm, useSignIn } from '@/components/sign-in-form';
-import { goBack } from '@/lib/navigate';
+import { useGoBack } from '@/lib/navigate';
 import { useT } from '@/store/locale';
 import { spacing, useScrollIndicator, useTheme } from '@/theme';
 
 /** Signing in from Settings. The flow itself is components/sign-in-form. */
 export default function SignInScreen() {
+  const goBack = useGoBack();
   const { colors } = useTheme();
   const scrollIndicator = useScrollIndicator();
   const t = useT();
