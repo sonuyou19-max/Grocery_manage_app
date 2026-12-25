@@ -127,9 +127,11 @@ Done on 25 December 2026:
 
 - `korb.app` and `www.korb.app` added to the Pages project as custom domains.
 
-Still to do, only possible in Namecheap: Domain List → Manage `korb.app` →
-Nameservers → Custom DNS → `anderson.ns.cloudflare.com` and `mimi.ns.cloudflare.com`.
-DNSSEC was off on that day; it has to be.
+- Nameservers in Namecheap (Domain List → Manage `korb.app` → Nameservers → Custom
+  DNS): `anderson.ns.cloudflare.com` and `mimi.ns.cloudflare.com`. DNSSEC is off.
+
+korb.app and www.korb.app have been open since that night, and Resend shows sending
+and receiving as verified.
 
 - `/site` is plain files: no build step. `_headers` holds the safety rules. Its
   `no-transform` keeps Cloudflare from adding a visitor counter to the pages, which
@@ -140,8 +142,8 @@ DNSSEC was off on that day; it has to be.
   normal mailbox instead; then the policy has to say so, and receiving goes off
   again in Resend.
 - The privacy policy names Cloudflare and Resend for this. Change it if that changes.
-- A first copy is online at https://korb-app.netlify.app (Netlify project
-  `korb-app`, 25 December 2026). Delete it once korb.app opens.
+- An older copy is at https://korb-app.netlify.app (Netlify project `korb-app`). It
+  is not needed any more and can be deleted.
 
 **Known-good values**, resolved 8 Aug 2026 against `8.8.8.8` on BasicDNS. Diff
 against these if delivery ever breaks — drift shows up immediately, and none of
