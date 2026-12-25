@@ -13,6 +13,7 @@ import {
 import type { ItemCategory, ParsedItem } from '@korb/shared';
 
 import { canonicalStore } from '@/lib/supermarkets';
+import { onAiYes } from '@/lib/ai-consent';
 import { categorizeSync, isKnown, learnCategory, resolveCategoryAsync } from '@/lib/categorize';
 import { unitFor } from '@/lib/item-unit';
 import { forgetHomeList, rememberItemList } from '@/lib/item-home-list';
@@ -1256,6 +1257,20 @@ function CloudGroceriesProvider({
       });
     },
     [patchLocalItem, fillUnitIfEmpty],
+  );
+
+  // What was written down before the yes gets its aisle too, once.
+  useEffect(
+    () =>
+      onAiYes(() => {
+        const waiting = lists.flatMap((l) =>
+          l.items
+            .filter((it) => !it.checked && it.category === 'other')
+            .map((it) => () => resolveIfUnknown(l.id, it.id, it.name, it.category, it.unit ?? null)),
+        );
+        waiting.slice(0, 30).forEach((sort) => sort());
+      }),
+    [lists, resolveIfUnknown],
   );
 
   const setCheckedLocal = useCallback((listId: string, itemId: string, checked: boolean) => {

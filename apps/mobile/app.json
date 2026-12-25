@@ -17,7 +17,8 @@
         "LSApplicationQueriesSchemes": [
           "whatsapp"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {
@@ -28,7 +29,8 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.RECORD_AUDIO"]
     },
     "web": {
       "output": "static",
@@ -52,15 +54,30 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Korb uses the camera to read the barcode on your loyalty card, and to photograph a receipt when you scan one. Loyalty card images are never saved or uploaded; receipt photos are sent once to be read and are not kept.",
+          "cameraPermission": "Korb uses the camera to read the code on a store card and to photograph a receipt. Pictures of cards stay on your phone. A receipt photo is sent to be read when you ask for it, and is not kept.",
+          "microphonePermission": false,
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Korb needs access to your photos so you can add a loyalty card from a screenshot.",
+          "photosPermission": "Korb opens the photos you choose, to add a store card from a screenshot or to read a receipt. A receipt photo is sent to be read when you ask for it, and is not kept.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "./plugins/ios-permission-texts",
+        {
+          "locales": {
+            "en": "./locales/en.json",
+            "de": "./locales/de.json",
+            "es": "./locales/es.json",
+            "fr": "./locales/fr.json",
+            "it": "./locales/it.json",
+            "nl": "./locales/nl.json",
+            "pl": "./locales/pl.json"
+          }
         }
       ],
       "@sentry/react-native",

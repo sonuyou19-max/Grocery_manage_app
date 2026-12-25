@@ -33,6 +33,7 @@ import Animated, {
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
+import { AiSortOffer } from "@/components/ai-question";
 import { AisleSign } from "@/components/aisle-sign";
 import { PressScale } from "@/components/press-scale";
 import { PriceTag } from "@/components/price-tag";
@@ -819,6 +820,7 @@ function ListDetail() {
             {visible.map((group) => (
               <View key={group.category} style={styles.aisle}>
                 <AisleSign category={group.category} />
+                {group.category === "other" && <AiSortOffer names={group.items.map((it) => it.name)} />}
                 {group.items.map((it) => (
                   <SwipeableItemRow
                     key={it.id}

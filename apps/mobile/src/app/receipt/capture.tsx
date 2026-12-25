@@ -3,6 +3,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import { useKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useAskAi } from '@/components/ai-question';
 import { MeshBackground } from '@/components/mesh-background';
 import { useGoBack } from '@/lib/navigate';
 import {
@@ -108,6 +109,7 @@ export default function ReceiptCaptureScreen() {
   const { colors, scheme } = useTheme();
   const window = useWindowDimensions();
   const { t, language } = useLocale();
+  const { ask, question } = useAskAi();
   /*
    * This screen is a fullScreenModal, so the root toast renders BEHIND it and
    * every message it raised was invisible until the screen was dismissed — see
@@ -329,11 +331,14 @@ export default function ReceiptCaptureScreen() {
 
   const scan = useCallback(() => {
     if (shots.length === 0 || scanning) return;
-    void send({
-      kind: 'images',
-      images: shots.map((s) => ({ media: 'image/jpeg', data: s.base64 })),
-    });
-  }, [scanning, send, shots]);
+    ask(
+      () =>
+        void send({
+          kind: 'images',
+          images: shots.map((s) => ({ media: 'image/jpeg', data: s.base64 })),
+        }),
+    );
+  }, [ask, scanning, send, shots]);
 
   /*
    * ---------------------------------------------------------------------------
@@ -414,7 +419,7 @@ export default function ReceiptCaptureScreen() {
        * one would be a decision nobody can make anything of.
        */
       setPdfName(picked.name);
-      await send({ kind: 'document', media: PDF_MEDIA, data: picked.data, name: picked.name });
+      ask(() => void send({ kind: 'document', media: PDF_MEDIA, data: picked.data, name: picked.name }));
     } finally {
       setPicking(false);
     }
@@ -771,6 +776,7 @@ export default function ReceiptCaptureScreen() {
         were raised.
       */}
       <ScreenNoticeView notice={notice} />
+      {question}
     </View>
   );
 }

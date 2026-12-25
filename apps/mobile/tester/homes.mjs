@@ -69,9 +69,9 @@ export function alex(server, { trial = 'plus' } = {}) {
 }
 
 /** What a phone holds once its owner is signed in and past the introduction. */
-export function signedIn(server, who, { language = 'en', region = 'DE' } = {}) {
+export function signedIn(server, who, { language = 'en', region = 'DE', ai = 'yes' } = {}) {
   return {
-    'korb.onboarded.v1': '1', 'korb.getStarted.v1': '1',
+    'korb.onboarded.v1': '1', 'korb.getStarted.v1': '1', ...(ai ? { 'korb.aiConsent.v1': ai } : {}),
     'korb.locale.v1': JSON.stringify({ region, language }),
     'korb.coachMarks.v1': JSON.stringify({ skipAll: true, all: true, pantrySwipe: true, pantryDetails: true, listSwipeDelete: true }),
     ...(who ? { 'sb-vtgmvamwspqnrmdliqhh-auth-token': JSON.stringify(server.session(who)) } : {}),

@@ -2,7 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Modal, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { useAskAi } from '@/components/ai-question';
 import { useReplayFirstRun } from '@/components/boot-gate';
+import { useAiConsent } from '@/lib/ai-consent';
 import { LocaleSetup } from '@/components/locale-setup';
 import { MemberAvatars } from '@/components/member-avatars';
 import { Pressable } from '@/components/pressable';
@@ -155,6 +157,8 @@ function Settings() {
     ]);
   };
 
+  const ai = useAiConsent();
+  const askAi = useAskAi();
   const [exporting, setExporting] = useState(false);
   const downloadMyData = async () => {
     if (exporting) return;
@@ -270,6 +274,13 @@ function Settings() {
           title={t('settings.appearanceTitle')}
           hint={t('settings.appearanceHint')}
         />
+        <SettingRow
+          icon="sparkles"
+          tint="frozen"
+          title={t('ai.setting')}
+          hint={t(ai === 'yes' ? 'ai.on' : ai === 'no' ? 'ai.off' : 'ai.asks')}
+          onPress={askAi.show}
+        />
       </SettingGroup>
 
       {/* Reachable in the app, as the stores ask. Opens the hosted page when one
@@ -335,6 +346,8 @@ function Settings() {
           />
         )}
       </SettingGroup>
+
+      {askAi.question}
 
       {/* Your own name. Household renaming moved to /household/[id]. */}
       <TextPromptModal

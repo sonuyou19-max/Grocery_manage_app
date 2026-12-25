@@ -60,8 +60,8 @@ async function tell(name) {
   const server = new Server();
   const phones = [];
   const began = Date.now();
-  const phone = async (who, { holds, ...o } = {}) => {
-    const have = holds === 'guest' ? signedIn(server, null, { language }) : holds ? signedIn(server, holds, { language }) : null;
+  const phone = async (who, { holds, ai, ...o } = {}) => {
+    const have = holds === 'guest' ? signedIn(server, null, { language }) : holds ? signedIn(server, holds, { language, ai }) : null;
     const p = await Phone.open(browser, server, { name: who, out: join(REPORT, name), language, holds: have, ...o });
     phones.push(p);
     return p;

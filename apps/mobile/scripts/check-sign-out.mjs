@@ -44,6 +44,7 @@ globalThis.__world = {
   forgetItemDetails: note('units'),
   clearOutbox: note('unsent'),
   forgetStorePrefs: note('shops'),
+  forgetAiConsent: note('ai'),
   forgetSwaps: note('swaps'),
 };
 const body = ts
@@ -86,6 +87,7 @@ await clearAccountDataFromDevice();
 check('with a household, only settings and cards stay', [...phone.keys()].sort(), ['korb.locale.v1', 'korb.loyaltyCards.v1.u']);
 check('...and typed names go, in memory too', TYPED.every((t) => forgot.includes(t)));
 check('...and unsent changes go', forgot.includes('unsent'));
+check('...and the yes to AI, which was this person\'s', forgot.includes('ai'));
 
 start({ ...HOUSE, 'korb.lists.v2': lists('weekly', 'camping'), 'korb.lists.migrated.v1': '1' });
 await clearAccountDataFromDevice();
@@ -139,7 +141,7 @@ check('the dialog says which of the two happens',
 // Every key that holds something somebody typed has to be dealt with here.
 const KNOWN = {
   settings: ['locale', 'onboarded', 'getStarted', 'coachMarks', 'trialNudgeDismissed', 'sessionHere'],
-  elsewhere: ['loyaltyCards', 'profileName', 'pushToken', 'outbox', 'itemHomeList', 'categoryCache', 'itemMemory', 'swaps', 'storePrefs', 'itemLexicon'],
+  elsewhere: ['loyaltyCards', 'profileName', 'pushToken', 'outbox', 'itemHomeList', 'categoryCache', 'itemMemory', 'swaps', 'storePrefs', 'itemLexicon', 'aiConsent'],
 };
 const localData = read('lib', 'local-data.ts');
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));

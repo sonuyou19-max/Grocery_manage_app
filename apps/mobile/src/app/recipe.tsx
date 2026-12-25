@@ -16,6 +16,7 @@ import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
+import { useAskAi } from "@/components/ai-question";
 import { Basket, EMPTY_GLYPH } from "@/components/basket";
 import { MeshBackground } from "@/components/mesh-background";
 import { RecipeCard } from "@/components/recipe-card";
@@ -65,6 +66,7 @@ export default function RecipeImportScreen() {
   const { to } = useLocalSearchParams<{ to?: string }>();
   const target = to ? lists.find((l) => l.id === to) : undefined;
   const { showToast } = useToast();
+  const { ask, question } = useAskAi();
   const { redirectIfBlocked } = usePlusRoute();
 
   const [input, setInput] = useState("");
@@ -130,13 +132,17 @@ export default function RecipeImportScreen() {
     setInput(text);
     // A link needs nothing more said about it. A page of text might not be the
     // recipe, so it is shown first.
-    if (looksLikeUrl(text)) void run(text);
+    if (looksLikeUrl(text)) run(text);
   };
 
-  const run = async (raw: string) => {
+  const run = (raw: string) => {
     const value = raw.trim();
     if (!value || phase !== "idle") return;
     haptics.tick();
+    ask(() => void read(value));
+  };
+
+  const read = async (value: string) => {
     setError(null);
     const isUrl = looksLikeUrl(value);
     setPhase(isUrl ? "fetching" : "reading");
@@ -361,6 +367,7 @@ export default function RecipeImportScreen() {
         onConfirm={onConfirm}
         onDismissed={onReviewDismissed}
       />
+      {question}
     </View>
   );
 }

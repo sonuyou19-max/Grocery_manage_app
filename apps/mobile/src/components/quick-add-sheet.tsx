@@ -25,12 +25,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ParsedItem } from "@korb/shared";
 
+import { AiQuestion } from "@/components/ai-question";
 import { Basket, type BasketItem } from "@/components/basket";
 import { Frosted } from "@/components/frosted";
 import { NotePad } from "@/components/note-pad";
 import { PickRow } from "@/components/pick-row";
 import { Pressable } from "@/components/pressable";
 import { SheetPullArea, SheetScrollView, useSheetPull } from "@/components/sheet-pull";
+import { mayUseAi } from "@/lib/ai-consent";
 import { haptics } from "@/lib/haptics";
 import { basketTint } from "@/lib/list-tint";
 import { SPRING } from "@/lib/motion";
@@ -78,7 +80,7 @@ export function QuickAddSheet({
   const listItems = useMemo(() => list?.items ?? [], [list]);
 
   const [text, setText] = useState("");
-  const [phase, setPhase] = useState<"input" | "loading" | "review">("input");
+  const [phase, setPhase] = useState<"input" | "ask" | "loading" | "review">("input");
   const [items, setItems] = useState<ParsedItem[]>([]);
   const [selected, setSelected] = useState<boolean[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -143,6 +145,11 @@ export function QuickAddSheet({
   const runParse = async () => {
     const trimmed = text.trim();
     if (!trimmed) return;
+    if (!mayUseAi()) {
+      Keyboard.dismiss();
+      setPhase("ask");
+      return;
+    }
     setPhase("loading");
     setError(null);
     const { items: parsed, error: err } = await parseQuickAdd(trimmed);
@@ -260,7 +267,13 @@ export function QuickAddSheet({
               </Text>
             </View>
           )}
-          {phase === "review" ? (
+          {phase === "ask" ? (
+            /* In this window rather than one of its own: an iPhone opens one at
+               a time. */
+            <SheetScrollView {...scrollIndicator} style={styles.scrollArea} contentContainerStyle={styles.body}>
+              <AiQuestion onAnswer={(yes) => (yes ? void runParse() : setPhase("input"))} />
+            </SheetScrollView>
+          ) : phase === "review" ? (
             <SheetScrollView
               {...scrollIndicator}
               style={styles.scrollArea}

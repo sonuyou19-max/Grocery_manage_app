@@ -4,8 +4,10 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { ItemCategory } from '@korb/shared';
 
+import { useAskAi } from '@/components/ai-question';
 import { Card } from '@/components/card';
 import { Pressable } from '@/components/pressable';
+import { useAiConsent } from '@/lib/ai-consent';
 import { categoryLabel } from '@/lib/categorize';
 import { ecoScoreFor } from '@/lib/item-carbon';
 import { basketBalance, basketItems } from '@/lib/nutrition';
@@ -28,11 +30,11 @@ import { useGroceries } from '@/store/groceries';
 import { useHousehold } from '@/store/household';
 import { useLocale } from '@/store/locale';
 import { usePantryIntel } from '@/store/pantry-intel';
-import { spacing, type, useTheme } from '@/theme';
+import { radii, spacing, type, useTheme } from '@/theme';
 
 const DAY = 86_400_000;
 
-type Phase = 'empty' | 'loading' | 'ready' | 'error';
+type Phase = 'empty' | 'loading' | 'ready' | 'error' | 'ask';
 
 /**
  * The AI weekly recap card. Builds a small aggregate snapshot, asks the edge
@@ -154,6 +156,8 @@ export function WeeklyRecapCard() {
 
   const [phase, setPhase] = useState<Phase>(enoughData ? 'loading' : 'empty');
   const [text, setText] = useState<string | null>(null);
+  const ai = useAiConsent();
+  const { ask, question } = useAskAi();
   const payloadRef = useRef(payload);
   payloadRef.current = payload;
 
@@ -186,6 +190,10 @@ export function WeeklyRecapCard() {
         return;
       }
     }
+    if (ai !== 'yes') {
+      setPhase('ask');
+      return;
+    }
     setPhase('loading');
     const recap = await generateRecap(payloadRef.current, language);
     if (recap) {
@@ -208,7 +216,7 @@ export function WeeklyRecapCard() {
   // Load once per scope+week+language (cache first, generate if missing).
   useEffect(() => {
     void run(false);
-  }, [scope, weekKey(), enoughData, language, needsHousehold]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [scope, weekKey(), enoughData, language, needsHousehold, ai]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Live-update when another member generates this week's recap. While
   // backgrounded we hold no socket; on return we fetch once to catch up on a
@@ -241,6 +249,10 @@ export function WeeklyRecapCard() {
     };
   }, [household?.id, appActive, language]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Somebody who said no is not asked again by a card they did not touch. A recap
+  // that someone else in the household had written is still theirs to read.
+  if (phase === 'ask' && ai === 'no') return null;
+
   return (
     <Card accented>
       <View style={styles.head}>
@@ -250,7 +262,7 @@ export function WeeklyRecapCard() {
         </Text>
         {phase === 'ready' || phase === 'error' ? (
           <Pressable
-            onPress={() => void run(true)}
+            onPress={() => ask(() => void run(true))}
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel={t('weekly.recapAgain')}
@@ -283,6 +295,20 @@ export function WeeklyRecapCard() {
       {phase === 'error' && (
         <Text style={[type.sub, { color: colors.muted }]}>{t('weekly.recapError')}</Text>
       )}
+      {phase === 'ask' && (
+        <>
+          <Text style={[type.sub, { color: colors.muted }]}>{t('ai.recap')}</Text>
+          {/* A yes changes `ai`, and the effect above writes it. */}
+          <Pressable
+            onPress={() => ask(() => {})}
+            accessibilityRole="button"
+            style={[styles.write, { borderColor: colors.accent }]}
+          >
+            <Text style={[type.body, { color: colors.accent }]}>{t('ai.recapGo')}</Text>
+          </Pressable>
+        </>
+      )}
+      {question}
     </Card>
   );
 }
@@ -291,5 +317,13 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   grow: { flex: 1, minWidth: 0 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
+  write: {
+    alignSelf: 'flex-start',
+    borderWidth: 1.5,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    marginTop: spacing.xs,
+  },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });

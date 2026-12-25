@@ -5,6 +5,7 @@ import { forgetAllHomeLists } from '@/lib/item-home-list';
 import { forgetLexicon } from '@/lib/item-lexicon';
 import { forgetItemDetails } from '@/lib/item-memory';
 import { clearOutbox } from '@/lib/outbox';
+import { forgetAiConsent } from '@/lib/ai-consent';
 import { forgetStorePrefs } from '@/lib/store-prefs';
 import { forgetSwaps } from '@/lib/swaps';
 
@@ -183,6 +184,8 @@ export async function clearAccountDataFromDevice({ everything = false } = {}): P
     // next write would put everything back.
     await clearOutbox();
     forgetAllHomeLists();
+    // Whoever uses this phone next answers for themselves.
+    forgetAiConsent();
     if (synced || everything) {
       // The household's member list has the name too, and brings it back.
       await AsyncStorage.multiRemove(all.filter((k) => k.startsWith('korb.profileName.')));

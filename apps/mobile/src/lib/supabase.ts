@@ -1,6 +1,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import 'react-native-url-polyfill/auto';
 
+import { mayUseAi } from '@/lib/ai-consent';
 import { sessionStore } from '@/lib/session-store';
 
 /**
@@ -117,8 +118,12 @@ export async function endLogin(): Promise<void> {
  *
  * getSession() reads from storage and refreshes if needed, so this is async;
  * every caller already awaits a network round trip, so the cost is invisible.
+ *
+ * Throws unless this person has said yes to AI. The screens ask before they get
+ * here; this is what makes a forgotten question harmless. See lib/ai-consent.
  */
 export async function aiFunctionHeaders(): Promise<Record<string, string>> {
+  if (!mayUseAi()) throw new Error('no yes to AI');
   let token = supabaseAnonKey;
   try {
     const { data } = await supabase.auth.getSession();

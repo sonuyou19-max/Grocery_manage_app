@@ -1,4 +1,4 @@
 {
-  "NSCameraUsageDescription": "Korb usa la cámara para leer el código de barras de tu tarjeta de fidelidad. La imagen nunca se guarda ni se sube.",
-  "NSPhotoLibraryUsageDescription": "Korb necesita acceso a tus fotos para que puedas añadir una tarjeta de fidelidad desde una captura de pantalla."
+  "NSCameraUsageDescription": "Korb usa la cámara para leer el código de una tarjeta de fidelidad y para fotografiar un ticket. Las imágenes de las tarjetas se quedan en tu móvil. La foto de un ticket se envía para leerla cuando tú lo pides y no se guarda.",
+  "NSPhotoLibraryUsageDescription": "Korb abre las fotos que eliges para añadir una tarjeta de fidelidad desde una captura o leer un ticket. La foto de un ticket se envía para leerla cuando tú lo pides y no se guarda."
 }

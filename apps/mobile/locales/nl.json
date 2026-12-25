@@ -1,4 +1,4 @@
 {
-  "NSCameraUsageDescription": "Korb gebruikt de camera om de barcode op je klantenkaart te lezen. De foto wordt nooit opgeslagen of geüpload.",
-  "NSPhotoLibraryUsageDescription": "Korb heeft toegang tot je foto’s nodig zodat je een klantenkaart vanuit een screenshot kunt toevoegen."
+  "NSCameraUsageDescription": "Korb gebruikt de camera om de code op een klantenkaart te lezen en een kassabon te fotograferen. Foto’s van kaarten blijven op je telefoon. Een foto van een bon wordt verstuurd om te lezen als jij dat vraagt, en wordt niet bewaard.",
+  "NSPhotoLibraryUsageDescription": "Korb opent de foto’s die je kiest, om een klantenkaart uit een screenshot toe te voegen of een bon te lezen. Een foto van een bon wordt verstuurd om te lezen als jij dat vraagt, en wordt niet bewaard."
 }

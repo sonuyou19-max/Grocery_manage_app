@@ -1,4 +1,4 @@
 {
-  "NSCameraUsageDescription": "Korb nutzt die Kamera, um den Barcode auf deiner Kundenkarte zu lesen. Das Bild wird nie gespeichert oder hochgeladen.",
-  "NSPhotoLibraryUsageDescription": "Korb braucht Zugriff auf deine Fotos, damit du eine Kundenkarte aus einem Screenshot hinzufügen kannst."
+  "NSCameraUsageDescription": "Korb nutzt die Kamera, um den Code auf einer Kundenkarte zu lesen und einen Bon zu fotografieren. Bilder von Karten bleiben auf deinem Handy. Ein Bonfoto wird zum Lesen gesendet, wenn du es möchtest, und nicht aufbewahrt.",
+  "NSPhotoLibraryUsageDescription": "Korb öffnet die Fotos, die du auswählst, um eine Kundenkarte aus einem Screenshot hinzuzufügen oder einen Bon zu lesen. Ein Bonfoto wird zum Lesen gesendet, wenn du es möchtest, und nicht aufbewahrt."
 }

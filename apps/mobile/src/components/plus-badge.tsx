@@ -67,7 +67,9 @@ export function PlusBadge() {
   const t = useT();
   const { colors } = useTheme();
 
-  if (!entitled && !tierLive) return null;
+  // Also for a new account in its free month: counting down to the end of
+  // something that ends nothing, over a page that sells nothing.
+  if (!tierLive) return null;
 
   // Days are only shown for a real trial. A paying subscriber has a
   // trialEndsAt in the past or future depending on when they signed up, and

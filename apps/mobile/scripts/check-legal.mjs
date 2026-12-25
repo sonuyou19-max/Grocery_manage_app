@@ -11,7 +11,7 @@
  * written from the text in the app rather than kept by hand.
  *
  *   node scripts/check-legal.mjs           checks
- *   node scripts/check-legal.mjs --write   also rewrites legal/privacy-policy.md
+ *   node scripts/check-legal.mjs --write   also rewrites the copies in /legal
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -49,6 +49,24 @@ const [title, ...rest] = body.split('\n\n');
 const file = `${title}\n\n${note}\n\n${rest.join('\n\n')}\n`;
 const target = join(ROOT, 'legal', 'privacy-policy.md');
 if (process.argv.includes('--write')) writeFileSync(target, file);
+
+const termsDate = legal.match(/TERMS_LAST_UPDATED = '([^']+)'/)?.[1] ?? '';
+const terms = legal.match(/TERMS_MD = `([\s\S]*?)`;/)?.[1]?.replace('${TERMS_LAST_UPDATED}', termsDate) ?? '';
+const [termsTitle, ...termsRest] = terms.split('\n\n');
+const termsFile = `${termsTitle}\n\n${note.replace('description of how Korb\n> works', 'draft of the\n> terms')}\n\n${termsRest.join('\n\n')}\n`;
+const termsTarget = join(ROOT, 'legal', 'terms-of-service.md');
+if (process.argv.includes('--write')) writeFileSync(termsTarget, termsFile);
+check('so are the published terms', terms !== '' && read(termsTarget) === termsFile,
+  'Run: node scripts/check-legal.mjs --write');
+// An iPhone reader is sent to a shop that is not theirs, and Apple refuses the
+// app for it (guideline 2.3.10).
+check('the terms name no app store', !/Google Play|App Store/.test(terms));
+const SHOP = /Google Play|Play Store|App Store/;
+check('nor does the policy, nor any text in the app', !SHOP.test(body) &&
+  ['de', 'en', 'es', 'fr', 'it', 'nl', 'pl'].every((l) =>
+    !SHOP.test(read(join(ROOT, 'apps', 'mobile', 'src', 'i18n', 'locales', `${l}.ts`)))));
+check('the policy says AI needs a yes, and where to take it back',
+  body.includes('sends nothing to an AI unless you say yes') && body.includes('Settings → AI help'));
 check('the published copy is the text in the app', read(target) === file,
   'Run: node scripts/check-legal.mjs --write');
 check('nothing is left unfilled in it', !file.includes('${'));

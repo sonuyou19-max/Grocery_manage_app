@@ -1,0 +1,4 @@
+{
+  "NSCameraUsageDescription": "Korb uses the camera to read the code on a store card and to photograph a receipt. Pictures of cards stay on your phone. A receipt photo is sent to be read when you ask for it, and is not kept.",
+  "NSPhotoLibraryUsageDescription": "Korb opens the photos you choose, to add a store card from a screenshot or to read a receipt. A receipt photo is sent to be read when you ask for it, and is not kept."
+}

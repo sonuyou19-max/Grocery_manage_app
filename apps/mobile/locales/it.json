@@ -1,4 +1,4 @@
 {
-  "NSCameraUsageDescription": "Korb usa la fotocamera per leggere il codice a barre della tua carta fedeltà. L’immagine non viene mai salvata né caricata.",
-  "NSPhotoLibraryUsageDescription": "Korb ha bisogno di accedere alle tue foto per farti aggiungere una carta fedeltà da uno screenshot."
+  "NSCameraUsageDescription": "Korb usa la fotocamera per leggere il codice di una carta fedeltà e per fotografare uno scontrino. Le immagini delle carte restano sul tuo telefono. La foto di uno scontrino viene inviata per essere letta quando lo chiedi e non viene conservata.",
+  "NSPhotoLibraryUsageDescription": "Korb apre le foto che scegli per aggiungere una carta fedeltà da uno screenshot o per leggere uno scontrino. La foto di uno scontrino viene inviata per essere letta quando lo chiedi e non viene conservata."
 }

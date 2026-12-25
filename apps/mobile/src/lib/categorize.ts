@@ -12,6 +12,7 @@ import {
 import { categoryFromTables } from '@/lib/item-category';
 import { fold } from '@/lib/item-emoji';
 import { learnLexiconEntry, lexiconLookup } from '@/lib/item-lexicon';
+import { mayUseAi } from '@/lib/ai-consent';
 import { aiFunctionHeaders, isSignedIn, supabaseUrl } from '@/lib/supabase';
 
 /** Display labels + store-aisle ordering for categories. */
@@ -297,6 +298,8 @@ export async function resolveCategoryAsync(
   // under "Other" until they move it. AI features a guest starts themselves are
   // another matter, and the policy names each of them.
   if (!isSignedIn()) return null;
+  // Nobody is asked in the middle of typing. The list offers it, once.
+  if (!mayUseAi()) return null;
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/categorize`, {
       method: 'POST',

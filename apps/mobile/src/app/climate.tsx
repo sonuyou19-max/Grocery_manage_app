@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Pressable } from "@/components/pressable";
 import { Safe } from "@/components/safe";
 
+import { useAskAi } from "@/components/ai-question";
 import { Basket, type BasketItem } from "@/components/basket";
 import { EcoBar } from "@/components/eco-bar";
 import { EmptyState } from "@/components/empty-state";
@@ -283,6 +284,7 @@ export default function ClimateScreen() {
 
   /** The one open row, by name. Null when everything is closed. */
   const [openName, setOpenName] = useState<string | null>(null);
+  const { ask, question } = useAskAi();
   const [swaps, setSwaps] = useState<Record<string, SwapResult>>({});
 
   // Bring the row to the top as it opens: on a short phone the scale would
@@ -316,12 +318,16 @@ export default function ClimateScreen() {
       setSwaps((prev) => ({ ...prev, [name]: cached }));
       return;
     }
-    void fetchSwaps(name, language).then((res) => {
-      // Straight into state whichever it is: the row has to stop spinning even
-      // when the answer is "nothing" or "could not ask". A spinner that never
-      // ends is the worst way to say either.
-      setSwaps((prev) => ({ ...prev, [name]: res }));
-    });
+    ask(
+      () =>
+        void fetchSwaps(name, language).then((res) => {
+          // Straight into state whichever it is: the row has to stop spinning even
+          // when the answer is "nothing" or "could not ask". A spinner that never
+          // ends is the worst way to say either.
+          setSwaps((prev) => ({ ...prev, [name]: res }));
+        }),
+      () => setOpenName(null),
+    );
   };
 
   const sections = useMemo(() => {
@@ -427,6 +433,7 @@ export default function ClimateScreen() {
           addToChosenList(listId, listName, pick.name, pick.category);
         }}
       />
+      {question}
     </View>
   );
 }

@@ -2,11 +2,9 @@
  * Legal copy shown in-app (Settings → Legal) so the Privacy Policy and Terms
  * are always reachable — a requirement for App Store / Play review.
  *
- * The hostable versions live in `/legal/*.md` at the repo root. The privacy
- * policy there is WRITTEN FROM the one below: change it here, then run
- * `node scripts/check-legal.mjs --write`. Kept by hand, the two had drifted
- * apart, and neither mentioned receipts. The terms are still kept in sync by
- * hand. Operator: Sonu Kumar Suman (individual, Belgium); contact
+ * The copies in `/legal/*.md` and the web pages in `/site` are WRITTEN FROM the
+ * texts below: change them here, then run `node scripts/check-legal.mjs --write`.
+ * Kept by hand, the copies had drifted apart. Operator: Sonu Kumar Suman (individual, Belgium); contact
  * support@korb.app. Still needs a professional review before publishing.
  *
  * Once the documents are hosted on a website, set PRIVACY_URL / TERMS_URL and
@@ -14,8 +12,8 @@
  * listing's "Privacy Policy URL" field needs a hosted URL regardless.
  */
 
-export const PRIVACY_LAST_UPDATED = '23 December 2026';
-export const TERMS_LAST_UPDATED = '3 August 2026';
+export const PRIVACY_LAST_UPDATED = '25 December 2026';
+export const TERMS_LAST_UPDATED = '25 December 2026';
 
 /** Hosted URLs — leave empty to use the bundled in-app screens. */
 export const PRIVACY_URL = '';
@@ -59,7 +57,7 @@ We do not collect your contacts, precise location, advertising identifiers or pa
 
 ## AI features
 
-Some features send text or pictures to our server, and from there to Anthropic, to be read by an AI model:
+Some features send text or pictures to our server, and from there to Anthropic, to be read by an AI model. Korb asks you before the first time, and sends nothing to an AI unless you say yes. You can change your answer at any time in Settings → AI help; everything that does not need AI keeps working. The features are:
 
 - **Sorting an item** — when you are signed in and add a word the app does not know, that word.
 - **Quick add** — the sentence you typed.
@@ -78,7 +76,8 @@ For a store card, the camera or the picture you choose is used only to read the 
 
 ## Why we use your data, and the legal basis
 
-- To provide the service you signed up for: storing and syncing your lists, households, receipts, notifications you allowed, and the AI features you use (GDPR Art. 6(1)(b), contract).
+- To provide the service you signed up for: storing and syncing your lists, households, receipts and the notifications you allowed (GDPR Art. 6(1)(b), contract).
+- To run the AI features, only if you said yes to them (GDPR Art. 6(1)(a), consent).
 - To keep the service secure and working: preventing abuse, controlling costs and fixing crashes (GDPR Art. 6(1)(f), legitimate interest).
 
 ## Who processes it for us
@@ -86,9 +85,9 @@ For a store card, the camera or the picture you choose is used only to read the 
 - **Supabase** — hosting, database and sign-in. Your data is stored in the EU (Frankfurt).
 - **Anthropic** — reads what the AI features send, as listed above.
 - **Resend** — delivers the email with your sign-in code, and sees your email address.
-- **Expo**, and **Apple** or **Google** — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
+- **Expo**, and **the maker of your phone's system** (Apple or Google) — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
 - **Sentry** — receives crash reports, stored in the EU (Germany).
-- **Apple's App Store or Google Play**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
+- **The app store you got Korb from**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
 
 We may also disclose data if the law requires it.
 
@@ -108,7 +107,7 @@ Ending a Korb Plus subscription does **not** delete anything: older history stop
 
 ## Your rights
 
-If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent, for example by switching off notifications in your phone's settings. You can download your data in Settings → Download my data and delete everything in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
+If you are in the EU/EEA or UK, you have the right to access, correct, delete, export, restrict, or object to the processing of your data, and to withdraw consent, for example by switching off AI help in Korb's settings or notifications in your phone's settings. You can download your data in Settings → Download my data and delete everything in Settings → Delete account, or email **support@korb.app** to exercise any other right. You may also complain to your local data protection authority.
 
 ## Security
 
@@ -130,7 +129,7 @@ export const TERMS_MD = `# Terms of Service
 
 Last updated: ${TERMS_LAST_UPDATED}
 
-These Terms govern your use of the Korb app provided by **Sonu Kumar Suman** ("we", "us"). By using Korb you agree to these Terms.
+These Terms govern your use of the Korb app provided by **Sonu Kumar Suman** ("we", "us"), operating Korb as an individual based in Belgium. By using Korb you agree to these Terms. If you do not agree, please don't use the app.
 
 ## Eligibility
 
@@ -138,7 +137,7 @@ You must be at least 16 years old to use Korb.
 
 ## Your account
 
-You can use Korb without an account. If you create one, you're responsible for keeping access to your email secure, since sign-in uses a one-time code sent to it.
+You can use Korb without an account. If you create one, you're responsible for keeping access to your email secure, since sign-in uses a one-time code sent to it. You're responsible for activity that happens under your account.
 
 ## Households and shared content
 
@@ -152,7 +151,7 @@ Please don't use Korb for anything unlawful, attempt to break or gain unauthoris
 
 Korb is free to use. Everything you need to run a household costs nothing: your lists, cloud backup and live sync, sharing a household with other people, your loyalty cards, the pantry's restock predictions, and your recent spending.
 
-**Korb Plus** is an optional paid subscription. It adds:
+**Korb Plus** is an optional paid subscription. It is not on sale in every app store yet. Until it is on sale in yours, everything below is free. It adds:
 
 - a full year of spending history, instead of only the most recent weeks;
 - price-change tracking, and cheaper-elsewhere comparisons between shops;
@@ -164,29 +163,29 @@ Korb is free to use. Everything you need to run a household costs nothing: your 
 
 Which features sit on which side may change as the app develops; if we move something you already rely on out of the free tier, we will tell you before it takes effect.
 
-**Free month.** Every new account gets Korb Plus free for 30 days from the day it is created. You do not need to enter payment details to get it, and it does not turn into a paid subscription on its own — nothing is charged unless you choose to subscribe.
+**Free to start.** Every new account gets Korb Plus free for at least 30 days from the day it is created. You do not need to enter payment details to get it, and it does not turn into a paid subscription on its own — nothing is charged unless you choose to subscribe.
 
-**Prices and billing.** Plus is offered monthly or annually. The exact price for your country, including VAT, is shown in the app before you confirm, and again by Google Play at the moment of purchase. Payment is taken by Google Play, not by us.
+**Prices and billing.** Plus is offered monthly or annually. The exact price for your country, including VAT, is shown in the app before you confirm, and again by the app store at the moment of purchase. Payment is taken by the app store you downloaded Korb from, not by us.
 
-**Renewal.** Subscriptions renew automatically at the end of each period until cancelled. Google Play charges the renewal within 24 hours before the current period ends.
+**Renewal.** Subscriptions renew automatically at the end of each period until cancelled. The app store charges the renewal within 24 hours before the current period ends.
 
-**Cancelling.** Cancel any time in the Google Play Store, under Payments & subscriptions. Cancelling stops the next renewal; you keep Plus until the end of the period you have already paid for. We cannot cancel a Google Play subscription on your behalf.
+**Cancelling.** Cancel any time in your app store account, under subscriptions. Cancelling stops the next renewal; you keep Plus until the end of the period you have already paid for. We cannot cancel it on your behalf.
 
-**Refunds.** Refunds are handled by Google Play under their policy. If you believe something has gone wrong, contact us and we will help where we can.
+**Refunds.** Refunds are handled by the app store under its policy. If you believe something has gone wrong, contact us and we will help where we can.
 
 **Right of withdrawal (EU/EEA).** As a consumer you normally have 14 days to withdraw from a distance contract. Because Plus gives you immediate access to digital content, you are asked to agree at purchase that the service starts straight away, and you acknowledge that you lose the right of withdrawal once it has been fully performed. This does not affect your other statutory rights.
 
 **If your subscription ends.** Nothing is deleted. Your older shopping history stays exactly where it is — it simply stops being shown beyond the free window, and the Plus features above stop being shown. Everything reappears in full if you subscribe again. You keep full use of every free feature, including sharing your household and your loyalty cards, and any household you already created stays yours.
 
-**Price changes.** If we change the price of an existing subscription, you will be told in advance and asked to accept before it applies to you, as required by Google Play.
+**Price changes.** If we change the price of an existing subscription, you will be told in advance and asked to accept before it applies to you.
 
 ## AI features
 
-Korb uses AI to categorise items, understand quick-add text, and write your weekly recap. These are helpful suggestions, not guarantees — they can be incomplete or wrong. Always use your own judgement.
+If you allow it, Korb uses AI to sort items, understand quick-add text, read receipts and recipes, suggest lighter alternatives, and write your weekly recap. These are helpful suggestions, not guarantees — they can be incomplete or wrong. Always use your own judgement; don't rely on Korb for anything safety-critical, such as allergies.
 
 ## Your content
 
-You keep ownership of the content you create. You grant us the limited permission needed to store, sync, and display it to you and your household, and to process it through our providers to deliver the features you use.
+You keep ownership of the content you create. You grant us the limited permission needed to store, sync, and display it to you and your household, and to process it through our providers to deliver the features you use, as described in our Privacy Policy.
 
 ## Availability
 

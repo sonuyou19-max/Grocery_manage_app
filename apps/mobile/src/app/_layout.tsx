@@ -21,6 +21,7 @@ import { AppGate, BootGate } from '@/components/boot-gate';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { SyncMessages } from '@/components/sync-note';
 import { ToastProvider } from '@/components/toast';
+import { hydrateAiConsent } from '@/lib/ai-consent';
 import { hydrateCategoryCache } from '@/lib/categorize';
 import { hydrateItemHomeLists } from '@/lib/item-home-list';
 import { loadFonts } from '@/lib/fonts';
@@ -87,6 +88,7 @@ export default function RootLayout() {
     // per-item usual quantity/unit/store, and each item's home list.
     void hydrateCategoryCache();
     void hydrateStorePrefs();
+    void hydrateAiConsent();
     void hydrateItemMemory();
     void hydrateItemHomeLists();
     // The in-place gesture tips: a screen decides on its first render whether a
