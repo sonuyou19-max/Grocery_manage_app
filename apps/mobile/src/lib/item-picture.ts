@@ -1,6 +1,7 @@
 import type { ItemCategory } from '@korb/shared';
 
 import { canonicalize, fold } from '@/lib/item-emoji';
+import { NAMED_AISLE, PICTURE_AISLE } from '@/lib/picture-aisle';
 import { PICTURE_WORDS } from '@/lib/picture-words';
 
 /**
@@ -121,7 +122,13 @@ const SET_ASIDE = new Set(
     'klassik original gut gunstig gunstige edeka rewe lidl aldi penny netto kaufland tesco sainsburys asda ' +
     'morrisons waitrose carrefour auchan leclerc jumbo albert heijn delhaize colruyt mercadona dia eroski ' +
     'coop esselunga conad biedronka milbona milsani ja kg g gr mg l ml cl dl lt ltr litre litres liter liters ' +
-    'st stk pcs pc x').split(/\s+/),
+    'st stk pcs pc x ' +
+    // What a recipe wants done to it before it goes in. Not "minced": that is meat.
+    'chopped sliced diced melted softened peeled shredded boneless skinless cooked cold warm ' +
+    'weiche weicher weiches kalte kalter kaltes lauwarme warme geschmolzene zerlassene gehackte gewurfelte ' +
+    'koude zachte lauwe warm gesmolten gesneden fijngesneden fondu fondue ramolli froid froide ' +
+    'fuso morbido freddo fredda tritato tritata derretida derretido troceado troceada ' +
+    'miekkie miekkiego zimne zimnego stopione stopionego roztopione roztopionego posiekana posiekanej posiekane').split(/\s+/),
 );
 
 /** The endings a shopper adds and removes without noticing, in seven languages. */
@@ -156,36 +163,68 @@ const tidy = (folded: string): string =>
   folded
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\d+([.,]\d+)?\s*(%|x|kg|g|gr|mg|l|ml|cl|dl|st|stk|pcs|er)?(?![a-z])/g, ' ')
-    .replace(/[-_/&+!?*:;"”“’`´.,]+/g, ' ')
+    .replace(/[-_/&+!?*:;"”“’'`´.,]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The slug of the picture for this item, or null for "draw the emoji". */
-export function pictureFor(name: string, category: ItemCategory = 'other'): string | null {
+/**
+ * The ways to ask for a name, the most exact first: as written, tidied, without
+ * organic/salted/mature, without the pack and the shop. So "Whole milk" is asked
+ * for before "milk" is.
+ */
+function asked(name: string): string[] {
   const folded = fold(name);
-  if (!folded) return null;
+  if (!folded) return [];
 
   const plain = tidy(folded);
   const bare = plain
     .split(' ')
     .filter((w) => !SET_ASIDE.has(w))
     .join(' ');
-  // Most exact first: as written, tidied, without organic/salted/mature, without
-  // the pack and the shop — so "Whole milk" is asked for before "milk" is.
-  for (const term of new Set([folded, plain, canonicalize(plain), bare, canonicalize(bare)])) {
-    if (!term) continue;
+  return [...new Set([folded, plain, canonicalize(plain), bare, canonicalize(bare)])].filter(Boolean);
+}
+
+/** The picture whose name accounts for the whole of this one, and as what. */
+function wholeName(name: string): { term: string; slug: string } | null {
+  for (const term of asked(name)) {
     const slug = known(term) ?? (term.includes(' ') ? words().get(term.replace(/ /g, '')) : undefined);
-    if (!slug) continue;
-    const aisles = ONLY_IN[term];
-    if (aisles && !aisles.includes(category)) return null;
-    const food = !NON_FOOD.has(slug);
-    if (food && (category === 'household' || category === 'personal_care') && !CLEANS_TOO.has(slug)) {
-      return null;
-    }
-    // "Pepper" alone is either one. "Crushed pepper" is the spice, even on a list
-    // that filed it with the vegetables.
-    if (slug === 'black-pepper' && term !== 'pepper') return slug;
-    return BY_AISLE[category]?.[slug] ?? slug;
+    if (slug) return { term, slug };
+  }
+  return null;
+}
+
+/** The slug of the picture for this item, or null for "draw the emoji". */
+export function pictureFor(name: string, category: ItemCategory = 'other'): string | null {
+  const hit = wholeName(name);
+  if (!hit) return null;
+  const { term, slug } = hit;
+  const aisles = ONLY_IN[term];
+  if (aisles && !aisles.includes(category)) return null;
+  const food = !NON_FOOD.has(slug);
+  if (food && (category === 'household' || category === 'personal_care') && !CLEANS_TOO.has(slug)) {
+    return null;
+  }
+  // "Pepper" alone is either one. "Crushed pepper" is the spice, even on a list
+  // that filed it with the vegetables.
+  if (slug === 'black-pepper' && term !== 'pepper') return slug;
+  return BY_AISLE[category]?.[slug] ?? slug;
+}
+
+/**
+ * The aisle of a thing known by its whole name: its picture's, or its own in
+ * the short list of names that have no picture.
+ *
+ * Null for the words that are one thing in one aisle and another elsewhere:
+ * they need the aisle to find the picture, so they cannot be asked for it.
+ */
+export function pictureAisle(name: string): ItemCategory | null {
+  const hit = wholeName(name);
+  // Neither the vegetable nor the spice, until somebody says which.
+  if (hit?.term === 'pepper') return null;
+  if (hit && !ONLY_IN[hit.term]) return PICTURE_AISLE.get(hit.slug) ?? null;
+  for (const term of asked(name)) {
+    const aisle = NAMED_AISLE.get(term);
+    if (aisle) return aisle;
   }
   return null;
 }

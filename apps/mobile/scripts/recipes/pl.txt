@@ -1,0 +1,170 @@
+@ pl-pierogi
+kind: page
+title: Pierogi ruskie - przepis babci
+name: Pierogi ruskie
+yield: 60 sztuk -> 60
+- Ciasto: = skip
+- {500} <g> [mąki pszennej] = 500 g @ pantry
+- {1} <szklanka~> ciepłej wody = skip
+- {2} <łyżki~> [oleju] = 30 ml @ pantry
+- {1} <szczypta> [soli] = - @ pantry
+- Farsz: = skip
+- {1} <kg> [ziemniaków] = 1 kg @ veg
+- {30} <dag> [białego sera] = 300 g @ dairy
+- {2} [cebule] = 2 @ veg
+- {2} <łyżki> [masła] = - @ dairy
+- [sól], [pieprz] = - @ pantry + - @ pantry
+
+@ pl-bigos
+kind: page
+title: Bigos tradycyjny | Przykładowa Kuchnia
+name: Bigos tradycyjny
+yield: 8 porcji -> 8
+- {1} <kg> [kiszonej kapusty] = 1 kg @ veg|pantry
+- {1/2} <kg> [białej kapusty] = 500 g @ veg
+- {0,5} <kg> [łopatki wieprzowej] = 500 g @ meat
+- {300} <g> [kiełbasy] = 300 g @ meat
+- {20} <dkg> [boczku wędzonego] = 200 g @ meat
+- {1} <garść> [suszonych grzybów] = - @ pantry
+- {10} [suszonych śliwek] = 10 @ pantry
+- {3} [liście laurowe] = 3 @ veg|pantry
+- {5} <ziaren> [ziela angielskiego] = - @ pantry
+- {1} <szklanka~> [czerwonego wina] = 250 ml @ drinks
+- {2} <łyżki> [koncentratu pomidorowego] = - @ pantry
+
+@ pl-nalesniki-paste
+kind: text
+name: Naleśniki
+yield: Porcje: 4 -> 4
+text: Naleśniki
+text: Porcje: 4
+text:
+text: Składniki:
+- {1} <szklanka> [mąki] = - @ pantry
+- {1} <szklanka~> [mleka] = 250 ml @ dairy
+- {2} [jajka] = 2 @ dairy
+- {3} <łyżki~> [oleju rzepakowego] = 45 ml @ pantry
+- {250} <g> [twarogu] = 250 g @ dairy
+- {1} <łyżeczka> [cukru waniliowego] = - @ pantry
+text:
+text: Przygotowanie:
+text: 1. Zmiksuj 1 szklankę mąki z mlekiem i 2 jajkami.
+text: 2. Smaż po 2 minuty z każdej strony.
+
+@ pl-bullets-ogorkowa
+kind: text
+bullet: -
+name: Zupa ogórkowa
+yield: 4 porcje -> 4
+text: Zupa ogórkowa
+text: 4 porcje
+- {1,5} <litra~> [bulionu warzywnego] = 1.5 L @ pantry
+- {6} [ogórków kiszonych] = 6 @ pantry
+- {4} [ziemniaki] = 4 @ veg
+- {2} [marchewki] = 2 @ veg
+- {1} [pietruszka] (korzeń) = 1 @ veg
+- {200} <ml~> [śmietany 18%] = 200 ml @ dairy
+- {1} <pęczek> [koperku] = 1 @ veg
+- [Sól] i [pieprz] do smaku = - @ pantry + - @ pantry
+text: Sposób przygotowania
+text: - Ziemniaki obrać i pokroić w kostkę
+text: - Gotować 20 minut
+text: - Dodać 1 łyżkę śmietany
+
+@ pl-video
+kind: video
+title: SERNIK idealny, który zawsze się udaje! | Słodka Kuchnia
+name: Sernik idealny
+yield: 12 porcji -> 12
+text: Cześć! Dzisiaj pieczemy sernik. Zasubskrybuj kanał!
+text: 0:00 Wstęp
+text: 1:20 Masa serowa
+text:
+text: SKŁADNIKI (12 porcji):
+- {1} <kg> [twarogu sernikowego] = 1 kg @ dairy
+- {1} <szklanka> [cukru] = - @ pantry
+- {6} [jajek] = 6 @ dairy
+- {1} <kostka> [masła] (200 g) = 200 g @ dairy
+- {1} <opakowanie> [budyniu waniliowego] = 1 @ pantry
+- {200} <g> [herbatników] = 200 g @ bakery|pantry
+- {1} [cytryna] = 1 @ veg
+text:
+text: Mój mikser: https://example.com/mikser #sernik
+
+@ pl-web
+kind: web
+title: Kotlety mielone - Domowe gotowanie
+name: Kotlety mielone
+yield: Dla 4 osób -> 4
+- {500} <g> [mięsa mielonego] = 500 g @ meat
+- {1} [czerstwa bułka] = 1 @ bakery
+- {1/2} <szklanki~> [mleka] = 125 ml @ dairy
+- {1} [jajko] = 1 @ dairy
+- {2} <ząbki> [czosnku] = - @ veg
+- {1} <łyżeczka> [majeranku] = - @ pantry
+- [bułka tarta] do panierowania = - @ pantry
+- [olej] do smażenia = - @ pantry
+
+@ pl-leczo
+kind: page
+title: Leczo z cukinią
+name: Leczo z cukinią
+yield: 4 -> 4
+- {2} <średnie> [cukinie] = 2 @ veg
+- {3} [papryki] = 3 @ veg
+- {1} <puszka> [krojonych pomidorów] = 1 @ pantry
+- {2} <laski> [kiełbasy] = 2 @ meat
+- {2-3} <łyżki~> [oliwy] = 45 ml @ pantry
+- {1} <łyżeczka> [słodkiej papryki] = - @ pantry
+- {pół} <kilograma> [pieczarek] = 500 g @ veg
+- {1} <ząbek> [czosnku] = - @ veg
+- {1} <opakowanie> [mrożonego groszku] (450 g) = 450 g @ frozen
+- [natka pietruszki] = - @ veg
+
+@ pl-kurczak
+kind: page
+title: Pieczony kurczak z ryżem
+name: Pieczony kurczak z ryżem
+yield: 4-5 porcji -> 4
+- {1} [kurczak] (ok. 1,6 kg) = 1.6 kg @ meat
+- {2} <szklanki> [ryżu] = - @ pantry
+- {4} <szklanki~> [bulionu drobiowego] = 1 L @ pantry
+- {1} <łyżka> [papryki w proszku] = - @ pantry
+- {1} <gałązka> [rozmarynu] = - @ veg
+- {3} <łyżki~> [soku z cytryny] = 45 ml @ pantry
+- {1} <główka> [czosnku] = 1 @ veg
+- {2} [czerwone cebule] = 2 @ veg
+- {100} <g> [masła], miękkiego = 100 g @ dairy
+
+@ pl-schabowe
+kind: page
+title: Kotlety schabowe - przepis babci | Kuchnia domowa
+name: Kotlety schabowe
+yield: 4 porcje -> 4
+- {600} <g> [schabu] bez kości = 600 g @ meat
+- {2} [jajka] = 2 @ dairy
+- {4} <łyżki> [mąki pszennej] = - @ pantry
+- {1} <szklanka> [bułki tartej] = - @ pantry
+- {pół} <litra~> [oleju] do smażenia = 500 ml @ pantry
+- [sól] i [pieprz] = - @ pantry + - @ pantry
+- {1} <kg> [ziemniaków] = 1 kg @ veg
+- {2} <łyżki> [masła] = - @ dairy
+
+@ pl-paste-szarlotka
+kind: text
+name: Szarlotka babci
+title: Szarlotka babci
+yield: null
+text: Szarlotka babci
+text: Składniki:
+- {1,5} <kg> [jabłek] = 1.5 kg @ veg
+- {3} <szklanki> [mąki] = - @ pantry
+- {250} <g> zimnego [masła] = 250 g @ dairy
+- {3/4} <szklanki> [cukru] = - @ pantry
+- {4} [żółtka] = 4 @ dairy
+- {2} <łyżeczki> [proszku do pieczenia] = - @ pantry
+- {1} <łyżeczka> [cynamonu] = - @ pantry
+- [cukier puder] do posypania = - @ pantry
+text: Wykonanie:
+text: Jabłka obrać i zetrzeć.
+text: Piec 50 minut w 180 stopniach.

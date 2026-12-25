@@ -40,8 +40,8 @@ const LIB = join(HERE, '..', 'src', 'lib');
  *
  * Executed rather than parsed, so this checks the resolver people actually
  * call — accent folding, whole-name-before-words, the override layer — and not
- * merely the shape of two object literals. Both modules are pure: item-emoji
- * imports only a type, and item-category imports only from item-emoji.
+ * merely the shape of two object literals. All of them are pure: item-category
+ * reads item-emoji and item-picture, and those read nothing but word lists.
  */
 const compile = (file, req) => {
   const js = ts.transpileModule(readFileSync(join(LIB, file), 'utf8'), {
@@ -53,9 +53,10 @@ const compile = (file, req) => {
 };
 
 const emojiMod = compile('item-emoji.ts', () => ({}));
-const categoryMod = compile('item-category.ts', (spec) =>
-  spec === '@/lib/item-emoji' ? emojiMod : {},
-);
+const MODS = { '@/lib/item-emoji': emojiMod };
+const need = (spec) => MODS[spec] ?? {};
+for (const f of ['picture-words', 'picture-aisle', 'item-picture']) MODS[`@/lib/${f}`] = compile(`${f}.ts`, need);
+const categoryMod = compile('item-category.ts', need);
 
 const objectLiteral = (_file, varName) =>
   ({
@@ -219,10 +220,25 @@ const BEHAVIOUR = [
   ['sparkling water', 'drinks'],
   ['almonds', 'pantry'],
   ['peanut butter', 'pantry'],
+  // Whole names the pictures know, where one word of it says something else.
+  ['baking soda', 'pantry'], ['haricots verts', 'fruit_veg'], ['corn tortillas', 'bakery'],
+  ['proszek do pieczenia', 'pantry'], ['dish soap', 'household'], ['lievito di birra', 'dairy_eggs'],
+  // ...and the freezer and the tin still win over them.
+  ['frozen banana', 'frozen'], ['frozen green beans', 'frozen'], ['tinned pumpkin', 'pantry'],
+  ['fish fillet', 'meat_fish'], ['air dried beef', 'meat_fish'],
+  // German and Dutch, by the end of the word.
+  ['Rinderrouladen', 'meat_fish'], ['Fenchelsalami', null], ['Mirabellenmarmelade', 'pantry'],
+  ['Stangenbohnen', 'fruit_veg'], ['kippenworst', 'meat_fish'], ['Rosinenbrot', 'bakery'],
+  ['Rhabarbersaft', 'drinks'], ['Wildschwein', null], ['Schafskäse', 'dairy_eggs'],
+  // ...which is not how to read these.
+  ['Hundekuchen', null], ['Sonnenmilch', null], ['Waschpulver', null], ['Badesalz', null],
+  ['Kontaktlinsen', null], ['Zahnpasta', 'personal_care'], ['Hustensaft', null],
 ];
 
+// Null here means: not food, or not known.
+const NOT_FOOD = new Set([null, 'household', 'personal_care']);
 const wrong = BEHAVIOUR.map(([name, want]) => [name, want, categoryMod.categoryFromTables(name)])
-  .filter(([, want, got]) => got !== want);
+  .filter(([, want, got]) => (want === null ? !NOT_FOOD.has(got) : got !== want));
 if (wrong.length) {
   fail(
     'the resolver must return the right aisle',

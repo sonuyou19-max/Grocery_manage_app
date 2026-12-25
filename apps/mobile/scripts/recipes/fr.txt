@@ -1,0 +1,171 @@
+@ fr-quiche
+kind: page
+title: Quiche lorraine : la recette facile
+name: Quiche lorraine
+yield: 6 personnes -> 6
+- {1} [pâte brisée] = 1 @ bakery
+- {200} <g> de [lardons fumés] = 200 g @ meat
+- {3} [œufs] = 3 @ dairy
+- {20} <cl~> de [crème fraîche épaisse] = 200 ml @ dairy
+- {20} <cl~> de [lait] = 200 ml @ dairy
+- {80} <g> de [gruyère râpé] = 80 g @ dairy
+- {1} <pincée> de [noix de muscade] = - @ pantry
+- [Sel] et [poivre] = - @ pantry + - @ pantry
+
+@ fr-boeuf-bourguignon
+kind: page
+title: Recette de Boeuf bourguignon traditionnel
+name: Boeuf bourguignon traditionnel
+yield: 4 à 6 personnes -> 4
+- {1,2} <kg> de [boeuf à braiser] (paleron, gîte) = 1.2 kg @ meat
+- {75} <cl~> de [vin rouge] = 750 ml @ drinks
+- {4} [carottes] = 4 @ veg
+- {2} <gros> [oignons] = 2 @ veg
+- {2} <gousses> d'[ail] = - @ veg
+- {250} <g> de [champignons de Paris] = 250 g @ veg
+- {2} <c. à soupe> de [farine] = - @ pantry
+- {3} <c. à s.~> d'[huile d'olive] = 45 ml @ pantry
+- {1} [bouquet garni] = 1 @ veg
+- {50} <g> de [beurre] = 50 g @ dairy
+- {1} <l~> de [bouillon de boeuf] = 1 L @ pantry
+- {2} [feuilles de laurier] = 2 @ veg|pantry
+- [sel], [poivre] = - @ pantry + - @ pantry
+
+@ fr-crepes-paste
+kind: text
+name: Pâte à crêpes
+yield: Pour 4 personnes -> 4
+text: Pâte à crêpes
+text: Pour 4 personnes
+text:
+text: Ingrédients
+- {250} <g> de [farine] = 250 g @ pantry
+- {4} [œufs] = 4 @ dairy
+- {1/2} <litre~> de [lait] = 500 ml @ dairy
+- {1} <pincée> de [sel] = - @ pantry
+- {50} <g> de [beurre fondu] = 50 g @ dairy
+- {1} <sachet> de [sucre vanillé] = 1 @ pantry
+- {1} <cuillère à soupe~> de [rhum] = - @ drinks
+text:
+text: Préparation
+text: 1. Versez les 250 g de farine dans un saladier et ajoutez les 4 œufs.
+text: 2. Laissez reposer 30 minutes.
+
+@ fr-bullets-ratatouille
+kind: text
+bullet: •
+name: Ratatouille de mamie
+yield: 6 parts -> 6
+text: Ratatouille de mamie – 6 parts
+- {2} [aubergines] = 2 @ veg
+- {3} [courgettes] = 3 @ veg
+- {1} [poivron rouge] = 1 @ veg
+- {1} [poivron vert] = 1 @ veg
+- {5} [tomates] = 5 @ veg
+- {2} [oignons] = 2 @ veg
+- {3} à 4 <gousses> d'[ail] = - @ veg
+- {4} <càs~> d'[huile d'olive] = 60 ml @ pantry
+- quelques <brins> de [thym] = - @ veg
+- [herbes de Provence] = - @ pantry
+text: Préparation :
+text: • Couper les légumes en dés de 2 cm
+text: • Faire revenir 10 minutes à feu vif
+text: • Laisser mijoter 1 h avec 1 verre d'eau
+
+@ fr-video
+kind: video
+title: GÂTEAU AU YAOURT ultra moelleux 🍋 (recette facile et rapide)
+name: Gâteau au yaourt ultra moelleux
+yield: 8 personnes -> 8
+text: Bonjour à tous ! Aujourd'hui un gâteau au yaourt inratable.
+text: ⏱ 00:00 Présentation ⏱ 01:12 La pâte
+text:
+text: 📝 INGRÉDIENTS (8 personnes) :
+- {1} <pot> de [yaourt nature] (125 g) = 125 g @ dairy
+- {2} <pots> de [sucre] = - @ pantry
+- {3} <pots> de [farine] = - @ pantry
+- {1/2} <pot~> d'[huile de tournesol] = - @ pantry
+- {3} [oeufs] = 3 @ dairy
+- {1} <sachet> de [levure chimique] = 1 @ pantry
+- le zeste d'{un} [citron] = 1 @ veg
+text:
+text: 👉 Instagram : https://example.com/insta #gateau #yaourt
+
+@ fr-web
+kind: web
+title: Soupe à l'oignon gratinée | Le blog de Paul
+name: Soupe à l'oignon gratinée
+yield: Pour 4 personnes -> 4
+- {1} <kg> d'[oignons jaunes] = 1 kg @ veg
+- {40} <g> de [beurre demi-sel] = 40 g @ dairy
+- {1,5} <litre~> de [bouillon de volaille] = 1.5 L @ pantry
+- {15} <cl~> de [vin blanc sec] = 150 ml @ drinks
+- {1/2} [baguette] = 1 @ bakery
+- {150} <g> de [comté râpé] = 150 g @ dairy
+- {1} <cuil. à soupe> de [farine] = - @ pantry
+
+@ fr-saumon
+kind: page
+title: Pavés de saumon, sauce citron
+name: Pavés de saumon, sauce citron
+yield: 4 -> 4
+- {4} [pavés de saumon] de 150 g chacun = 600 g @ meat
+- {1} [citron bio] = 1 @ veg
+- {1} <botte> d'[aneth] = 1 @ veg
+- {2} [échalotes] = 2 @ veg
+- {1} <brique~> de [crème liquide] (25 cl) = 250 ml @ dairy
+- {500} <g> de [haricots verts] frais = 500 g @ veg
+- {1} <filet~> d'[huile d'olive] = - @ pantry
+- {1} <noix> de [beurre] = - @ dairy
+- {300} <g> de [petits pois surgelés] = 300 g @ frozen
+- [Fleur de sel], [poivre du moulin] = - @ pantry + - @ pantry
+
+@ fr-tajine
+kind: page
+title: Tajine de poulet aux citrons confits
+name: Tajine de poulet aux citrons confits
+yield: ["4", "4 personnes"] -> 4
+- {1} [poulet fermier] d'environ 1,5 kg = 1.5 kg @ meat
+- {2} [citrons confits] = 2 @ pantry
+- {100} <g> d'[olives vertes] = 100 g @ pantry
+- {1} <boîte> de [pois chiches] = 1 @ pantry
+- {1} <boîte> de [tomates concassées] (400 g) = 400 g @ pantry
+- {1} <c. à café> de [cumin] = - @ pantry
+- {1} <c. à café> de [gingembre] en poudre = - @ pantry
+- {1} <dose> de [safran] = 1 @ pantry
+- {1/2} <botte> de [coriandre] fraîche = 1 @ veg
+- {40} <cl~> d'eau = skip
+- {300} <g> de [semoule] = 300 g @ pantry
+
+@ fr-quiche-2
+kind: page
+title: Quiche lorraine : la meilleure recette
+name: Quiche lorraine
+yield: 6 parts -> 6
+- {1} [pâte brisée] = 1 @ bakery
+- {200} <g> de [lardons] fumés = 200 g @ meat
+- {3} [œufs] = 3 @ dairy
+- {20} <cl~> de [crème fraîche épaisse] = 200 ml @ dairy
+- {20} <cl~> de [lait] = 200 ml @ dairy
+- {1} <pincée> de [noix de muscade] = - @ pantry
+- {30} <g> de [beurre] = 30 g @ dairy
+- [Sel], [poivre] = - @ pantry + - @ pantry
+
+@ fr-paste-gateau
+kind: text
+name: Gâteau au chocolat fondant
+title: Gâteau au chocolat fondant
+yield: 8 personnes -> 8
+text: Gâteau au chocolat fondant
+text: Pour 8 personnes
+text: Ingrédients
+- {200} <g> de [chocolat noir] pâtissier = 200 g @ pantry
+- {150} <g> de [beurre] doux = 150 g @ dairy
+- {4} [oeufs] = 4 @ dairy
+- {1} <sachet> de [sucre vanillé] = 1 @ pantry
+- {2} <c. à soupe> bombées de [farine] = - @ pantry
+- {1/2} <sachet> de [levure chimique] = 1 @ pantry
+- {1} <càs~> de [rhum] = - @ drinks
+text: Préparation
+text: - Faire fondre le chocolat et le beurre.
+text: - Ajouter les 4 oeufs un par un.

@@ -1,0 +1,167 @@
+@ nl-stamppot
+kind: page
+title: Boerenkool stamppot met rookworst - Recept
+name: Boerenkool stamppot met rookworst
+yield: 4 personen -> 4
+- {1,5} <kg> [kruimige aardappelen] = 1.5 kg @ veg
+- {600} <g> [gesneden boerenkool] = 600 g @ veg
+- {1} [rookworst] = 1 @ meat
+- {150} <ml~> [melk] = 150 ml @ dairy
+- {50} <g> [boter] = 50 g @ dairy
+- {2} <el> [mosterd] = - @ pantry
+- {1} [ui] = 1 @ veg
+- [peper] en [zout] = - @ pantry + - @ pantry
+
+@ nl-pannenkoeken-paste
+kind: text
+name: Pannenkoeken
+yield: Voor 4 personen -> 4
+text: Pannenkoeken
+text: Voor 4 personen
+text:
+text: Ingrediënten
+- {250} <gram> [bloem] = 250 g @ pantry
+- {500} <ml~> [halfvolle melk] = 500 ml @ dairy
+- {2} [eieren] = 2 @ dairy
+- {1} <snufje> [zout] = - @ pantry
+- {2} <eetlepels~> [zonnebloemolie] = 30 ml @ pantry
+- [stroop] om te serveren = - @ pantry
+text:
+text: Bereiding
+text: 1. Meng de 250 gram bloem met het zout.
+text: 2. Bak de pannenkoeken in 3 minuten per kant.
+
+@ nl-soep
+kind: page
+title: Snelle tomatensoep | Voorbeeldkeuken
+name: Snelle tomatensoep
+yield: 2-3 porties -> 2
+- {1} <blik> [gepelde tomaten] (400 g) = 400 g @ pantry
+- {1} <grote> [ui] = 1 @ veg
+- {2} <teentjes> [knoflook] = - @ veg
+- {1/2} <liter~> [groentebouillon] = 500 ml @ pantry
+- {1} <eetlepel~> [olijfolie] = - @ pantry
+- {125} <ml~> [kookroom] = 125 ml @ dairy
+- {1} <theelepel> [gedroogde oregano] = - @ pantry
+- {4} <takjes> [verse basilicum] = - @ veg
+- {4} <sneetjes> [stokbrood] = - @ bakery
+
+@ nl-bullets-pasta
+kind: text
+bullet: *
+name: Pasta met spinazie en zalm
+yield: 4 porties -> 4
+text: Pasta met spinazie en zalm
+text: 4 porties
+- {400} <gram> [volkoren penne] = 400 g @ pantry
+- {300} <gram> [gerookte zalm] = 300 g @ meat
+- {400} <gram> [verse spinazie] = 400 g @ veg
+- {1} <bakje> [kruidenroomkaas] = 1 @ dairy
+- {2} <tenen> [knoflook] = - @ veg
+- {1/2} [citroen] = 1 @ veg
+- [Zout], [peper] = - @ pantry + - @ pantry
+text: Bereidingswijze:
+text: * Kook de pasta in 10 minuten gaar
+text: * Bak de knoflook 2 minuten
+text: * Voeg de spinazie toe
+
+@ nl-video
+kind: video
+title: Zachte APPELTAART van oma | Bakken met Eva
+name: Appeltaart van oma
+yield: 12 stukken -> 12
+text: Welkom bij een nieuwe video! Vandaag maken we appeltaart.
+text: 0:00 Intro
+text: 2:05 Deeg maken
+text:
+text: Ingrediënten (12 stukken):
+- {300} <g> [zelfrijzend bakmeel] = 300 g @ pantry
+- {200} <g> [koude roomboter] = 200 g @ dairy
+- {150} <g> [witte basterdsuiker] = 150 g @ pantry
+- {1} [ei] = 1 @ dairy
+- {1} <kilo> [Goudreinetten] = 1 kg @ veg
+- {75} <g> [rozijnen] = 75 g @ pantry
+- {3} <tl> [kaneel] = - @ pantry
+- {1} <zakje> [vanillesuiker] = 1 @ pantry
+text:
+text: Volg mij: https://example.com/eva #appeltaart
+
+@ nl-web
+kind: web
+title: Gehaktballen in jus - Het kookhoekje
+name: Gehaktballen in jus
+yield: Voor 4 personen -> 4
+- {1} <pond> [half-om-half gehakt] = 500 g @ meat
+- {1} [ei] = 1 @ dairy
+- {4} <eetlepels> [paneermeel] = - @ pantry
+- {1} <theelepel> [nootmuskaat] = - @ pantry
+- {100} <g> [boter] = 100 g @ dairy
+- {2} [laurierblaadjes] = 2 @ veg|pantry
+- {3} <dl~> [runderbouillon] = 300 ml @ pantry
+
+@ nl-curry
+kind: page
+title: Kipcurry met kokosmelk
+name: Kipcurry met kokosmelk
+yield: 4 -> 4
+- {2} <ons> [sperziebonen] = 200 g @ veg
+- {500} <gr> [kipfilet], in blokjes = 500 g @ meat
+- {1} <blikje~> [kokosmelk] à 400 ml = 400 ml @ pantry
+- {2} <eetlepels> [rode currypasta] = - @ pantry
+- {1} <stukje> [gember] van 2 cm = 1 @ veg
+- {1} [rode paprika] = 1 @ veg
+- {300} <g> [basmatirijst] = 300 g @ pantry
+- {1} <bosje> [koriander] = 1 @ veg
+- {1} <scheutje~> [vissaus] = - @ pantry
+- {1} [limoen], sap = 1 @ veg
+
+@ nl-erwtensoep
+kind: page
+title: Ouderwetse erwtensoep
+name: Ouderwetse erwtensoep
+yield: 8 kommen -> 8
+- {500} <g> [spliterwten] = 500 g @ pantry
+- {2} <liter~> water = skip
+- {2} [karbonades] = 2 @ meat
+- {1/4} [knolselderij] = 1 @ veg
+- {2} <stengels> [prei] = 2 @ veg
+- {1} [winterpeen] = 1 @ veg
+- {2} [runderbouillonblokjes] = 2 @ pantry
+- {1} <pak> [roggebrood] = 1 @ bakery
+- {1} <flinke bos> [selderij] = 1 @ veg
+
+@ nl-lasagne
+kind: page
+title: Recept voor klassieke lasagne - Leuke Recepten
+name: Klassieke lasagne
+yield: 4 personen -> 4
+- {500} <gram> [rundergehakt] = 500 g @ meat
+- {1} [ui], gesnipperd = 1 @ veg
+- {2} <teentjes> [knoflook] = - @ veg
+- {1} <blik> [tomatenblokjes] (400 g) = 400 g @ pantry
+- {1} <blikje> [tomatenpuree] = 1 @ pantry
+- {250} <g> [lasagnebladen] = 250 g @ pantry
+- {50} <gram> [roomboter] = 50 g @ dairy
+- {50} <gram> [bloem] = 50 g @ pantry
+- {halve} <liter~> [melk] = 500 ml @ dairy
+- {1} <zakje> [geraspte kaas] = 1 @ dairy
+- snufje [nootmuskaat] = - @ pantry
+- [peper] en [zout] = - @ pantry + - @ pantry
+
+@ nl-paste-pannenkoeken
+kind: text
+name: Pannenkoeken
+title: Pannenkoeken
+yield: 4 personen -> 4
+text: Pannenkoeken
+text: Voor 4 personen
+text: Dit heb je nodig:
+- {400} <gr> [bloem] = 400 g @ pantry
+- {8} <dl~> [melk] = 800 ml @ dairy
+- {2} [eieren] = 2 @ dairy
+- <mespuntje> [zout] = - @ pantry
+- [boter] om in te bakken = - @ dairy
+- [stroop] = - @ pantry
+text: Zo maak je het:
+text: Doe de bloem in een kom.
+text: Bak de pannenkoeken 2 minuten per kant.

@@ -1,6 +1,7 @@
 import type { ItemCategory } from '@korb/shared';
 
 import { curatedWhole, curatedWord, fold, __ITEM_EMOJI } from '@/lib/item-emoji';
+import { pictureAisle } from '@/lib/item-picture';
 
 /**
  * Which aisle an item belongs to, in every language Korb ships.
@@ -308,8 +309,42 @@ const NON_FOOD_QUALIFIERS = new Set<string>([
 const FROZEN = new Set<string>([
   'frozen', 'tiefkuhl', 'tk', 'gefroren', 'gefrorene', 'surgele', 'surgeles', 'surgelee', 'surgelees',
   'surgelato', 'surgelati', 'surgelata', 'surgelate', 'congelado', 'congelados', 'congelada',
-  'congeladas', 'diepvries', 'bevroren', 'mrozony', 'mrozone', 'mrozona',
+  'congeladas', 'diepvries', 'bevroren', 'mrozony', 'mrozone', 'mrozona', 'mrozonego', 'mrozonej',
+  'mrozonych', 'tiefgekuhlt', 'tiefgekuhlte', 'tiefgekuhlter', 'tiefgekuhltes', 'gefrorener', 'gefrorenes',
 ]);
+
+/**
+ * German and Dutch write the thing last and in one word: Kalbsschnitzel,
+ * Vanillezucker, runderbouillon, abrikozenjam. No list holds them all and no
+ * word scan finds the end of a word, so this looks at the ends.
+ *
+ * Folded, like everything here. At least three letters have to stand before the
+ * ending, and the ones that belong to somebody's hair, dog or dishwasher do not.
+ */
+const NOT_TO_EAT =
+  /^(?:hund|katz|honden|katten|vogel|baby|haar|korper|lichaam|fuss|gesicht|mund|mond|zahn|tand|tooth|wasch|spul|putz|topf|reinig|scheuer|motor|lampen|auto|bade|dusch|sonnen|zonne|gras|blumen|husten|kontakt|contact|toilet)|maschinen/;
+const ENDS_IN: readonly [ItemCategory, RegExp][] = [
+  ['fruit_veg', /...(?:(?:stangen|busch|prinzess|brech|sperzie|snij|tuin)(?:bohnen|bonen)|kohl|kool|(?:feld|kopf|eisberg|eichblatt|pfluck|endivien)salat|(?:veld|krop|ijsberg|eikenblad)sla|beeren|bessen|zwiebeln?|tomaten?|kartoffeln?|aardappel(?:en|s)|pilze?|champignons|paprika|schoten?|mohren|gurken?|apfel|appels?|birnen|kurbis(?:se)?|pompoen|spinat|spinazie|sprossen)$/],
+  ['dairy_eggs', /(?<!erdnuss|nuss|kakao|cacao|pinda|kokos|noten)(?:...)(?<!erdnuss|nuss|kakao|cacao|pinda|kokos|noten|leber)(?:kase|kaas|joghurt|yoghurt|quark|kwark|milch|melk|sahne|rahm|room|butter|boter)$/],
+  ['meat_fish', /...(?<!frucht|kokos|vrucht)(?:fleisch|vlees|wurst|wurstchen|worst|worstjes|schinken|speck|spek|spekjes|filets?|schnitzel|koteletts?|karbonades?|braten|rouladen?|steaks?|hack|gehakt|gehacktes|keulen?|schenkel|rippchen|lachs|zalm|forellen?|garnelen|garnalen)$/],
+  ['bakery', /...(?:brot|brotchen|brood|broodjes?|semmeln?|kuchen|teig|deeg)$/],
+  ['drinks', /...(?:(?<!sch)wein|wijn|bier|saft|sap|limonade|likor|likeur|schnaps|(?:mineral|tafel|quell|mineraal|bron)wass?ser|mineraalwater|bronwater)$/],
+  ['pantry', /...(?:mehl|meel|bloem|zucker|suiker|salz|zout|essig|azijn|olie|(?:kern|nuss|samen|raps|lein|distel|keim|brat|speise|pflanzen|kokos|truffel|chili)ol|nudeln|noedels|pasta|(?:lang|rund|basmati|jasmin|natur|voll)korn?reis|rijst|linsen|linzen|bohnen|bonen|erbsen|erwten|bruhe|bouillon|fond|sauce|sosse|saus|senf|mosterd|pulver|poeder|gewurz|kruiden|paste|samen|zaad|zaden|pitten|kerne|nusse|noten|mandeln|flocken|vlokken|griess|sirup|siroop|honig|honing|marmelade|konfiture|jam|schokolade|chocolade|aufstrich|extrakt|extract|aroma|starke|zetmeel|kekse|koekjes|blokjes|wurfel)$/],
+];
+function byEnding(words: string[]): ItemCategory | null {
+  for (const w of [...words].reverse()) {
+    if (w.length < 6 || NOT_TO_EAT.test(w)) continue;
+    const hit = ENDS_IN.find(([, end]) => end.test(w));
+    if (hit) return hit[0];
+  }
+  return null;
+}
+
+/** What a freezer cabinet also has. */
+const EDIBLE = new Set<ItemCategory>(['fruit_veg', 'meat_fish', 'dairy_eggs', 'bakery', 'pantry']);
+
+/** Fish and meat are only on the shelf in these. Dried beef is still at the counter. */
+const IN_TINS = new Set<string>(['canned', 'tinned', 'tin', 'can', 'dose', 'conserve', 'conserva', 'scatola', 'lata', 'blik', 'puszce', 'puszki']);
 
 /** Dried, ground or tinned, it has left the fresh counter: chilli powder, canned corn. */
 const KEEPS = new Set<string>([
@@ -352,8 +387,16 @@ export function categoryFromTables(name: string): ItemCategory | null {
     if (known) return known;
   }
 
-  // Before the word scan, never after. See NON_FOOD_QUALIFIERS.
+  // Then the names with a photograph, which are whole names too, and far more of
+  // them: "baking soda" is known here, and the word scan below reads "soda".
   const words = folded.split(/[\s,./-]+/);
+  const pictured = pictureAisle(name);
+  if (pictured && EDIBLE.has(pictured) && words.some((w) => FROZEN.has(w))) return 'frozen';
+  if (pictured === 'fruit_veg' && words.some((w) => KEEPS.has(w))) return 'pantry';
+  if (pictured === 'meat_fish' && words.some((w) => IN_TINS.has(w))) return 'pantry';
+  if (pictured) return pictured;
+
+  // Before the word scan, never after. See NON_FOOD_QUALIFIERS.
   if (words.some((w) => NON_FOOD_QUALIFIERS.has(w))) return 'household';
   if (words.some((w) => FROZEN.has(w))) return 'frozen';
 
@@ -362,7 +405,7 @@ export function categoryFromTables(name: string): ItemCategory | null {
   // to the AI, exactly as it did when this scanned ITEM_CATEGORY directly.
   // check-item-category fails the build on an emoji without one, so the state
   // is a guard failure rather than a silent miscategorisation.
-  const category = (word && ITEM_CATEGORY[word.term]) ?? null;
+  const category = (word && ITEM_CATEGORY[word.term]) || byEnding(words);
   const fresh = category === 'fruit_veg' || (category === 'meat_fish' && !words.includes('ground'));
   return fresh && words.some((w) => KEEPS.has(w)) ? 'pantry' : category;
 }

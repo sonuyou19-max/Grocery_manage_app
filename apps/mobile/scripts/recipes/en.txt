@@ -1,0 +1,239 @@
+@ en-clear-soup
+kind: page
+title: Clear Vegetable Soup Recipe
+name: Clear Vegetable Soup
+yield: 3 servings -> 3
+- {1} <tablespoon~> [oil] = - @ pantry
+- {1} <teaspoon> [garlic] (finely chopped) = - @ veg
+- {1/4} <cup> [spring onion whites] (chopped) = - @ veg
+- {1/3} <cup> [carrots] (finely chopped) = - @ veg
+- {1/3} <cup> [green beans] (finely chopped) = - @ veg
+- {1/2} <cup> [cabbage] (shredded) = - @ veg
+- {1/2} <cup> [cauliflower] (small florets) = - @ veg
+- {4} <cups~> [vegetable stock] or water = 960 ml @ pantry
+- {1/2} <teaspoon> [salt] (adjust to taste) = - @ pantry
+- {1/2} <teaspoon> [crushed pepper] (or as needed) = - @ pantry
+- {2} <tablespoons> [coriander leaves] (chopped) = - @ veg
+
+@ en-chicken-pie
+kind: page
+title: The Best Chicken Pot Pie Recipe | Example Kitchen
+name: Chicken Pot Pie
+yield: 6 -> 6
+- {1} <pound> [boneless skinless chicken breasts], cubed = 454 g @ meat
+- {1} <cup> [sliced carrots] = - @ veg
+- {1} <cup> [frozen green peas] = - @ frozen
+- {1/2} <cup> [sliced celery] = - @ veg
+- {1/3} <cup> [butter] = - @ dairy
+- {1/3} <cup> [chopped onion] = - @ veg
+- {1/3} <cup> [all-purpose flour] = - @ pantry
+- {1/2} <teaspoon> [salt] = - @ pantry
+- {1/4} <teaspoon> [black pepper] = - @ pantry
+- {1/4} <teaspoon> [celery seed] = - @ pantry
+- {1 3/4} <cups~> [chicken broth] = 420 ml @ pantry
+- {2/3} <cup~> [milk] = 160 ml @ dairy
+- {2} (9 inch) [unbaked pie crusts] = 2 @ bakery
+
+@ en-bolognese
+kind: page
+title: Easy spaghetti bolognese
+name: Easy spaghetti bolognese
+yield: Serves 4-6 -> 4
+- {1} <tbsp~> [olive oil] = - @ pantry
+- {4} <rashers> [smoked streaky bacon], finely chopped = - @ meat
+- {2} <medium> [onions], finely chopped = 2 @ veg
+- {2} [carrots], trimmed and finely chopped = 2 @ veg
+- {2} [celery sticks], finely chopped = 2 @ veg
+- {2} [garlic cloves], finely chopped = 2 @ veg
+- {2-3} <sprigs> [rosemary], leaves picked and finely chopped = - @ veg
+- {500}<g> [beef mince] = 500 g @ meat
+- {2} x 400g <tins> [plum tomatoes] = 800 g @ pantry
+- <small pack> [basil], leaves picked = - @ veg
+- {1} <tsp> [dried oregano] = - @ pantry
+- {2} [fresh bay leaves] = 2 @ veg|pantry
+- {2} <tbsp> [tomato purée] = - @ pantry
+- {1} [beef stock cube] = 1 @ pantry
+- {125}<ml~> [red wine] = 125 ml @ drinks
+- {75}<g> [parmesan], grated, plus extra to serve = 75 g @ dairy
+- {400}<g> [spaghetti] = 400 g @ pantry
+
+@ en-choc-cookies
+kind: page
+title: Chewy Chocolate Chip Cookies
+name: Chewy Chocolate Chip Cookies
+yield: 24 cookies -> 24
+- {2 1/4} <cups> (280g) [all-purpose flour] = 280 g @ pantry
+- {1} <teaspoon> [baking soda] = - @ pantry
+- {1} <stick> [unsalted butter], softened = 113 g @ dairy
+- {3/4} <cup> packed (150g) [light brown sugar] = 150 g @ pantry
+- {1/2} <cup> (100g) [granulated sugar] = 100 g @ pantry
+- {1} <large> [egg] = 1 @ dairy
+- {2} <teaspoons~> [pure vanilla extract] = - @ pantry
+- {8} <ounces> [semi-sweet chocolate chips] = 224 g @ pantry
+- {1} <pinch> of [sea salt] = - @ pantry
+
+@ en-paste-pancakes
+kind: text
+name: Fluffy pancakes
+yield: Serves 4 -> 4
+text: Fluffy pancakes
+text: Serves 4
+text:
+text: Ingredients
+- {200}<g> [self-raising flour] = 200 g @ pantry
+- {1 1/2} <tsp> [baking powder] = - @ pantry
+- {1} <tbsp> [golden caster sugar] = - @ pantry
+- {3} <large> [eggs] = 3 @ dairy
+- {25}<g> [melted butter], plus extra for cooking = 25 g @ dairy
+- {200}<ml~> [milk] = 200 ml @ dairy
+- [vegetable oil], for cooking = - @ pantry
+- [maple syrup] and [blueberries], to serve = - @ pantry + - @ veg
+text:
+text: Method
+text: 1. Mix 200g self-raising flour, 1 1/2 tsp baking powder and 1 tbsp golden caster sugar.
+text: 2. Whisk the eggs with 200ml milk and cook 3 minutes on each side.
+
+@ en-paste-bullets-curry
+kind: text
+bullet: •
+name: Red Lentil Dal
+yield: null
+text: RED LENTIL DAL
+text: For the dal:
+- {1} <cup> [red lentils], rinsed = - @ pantry
+- {1} (14 oz) <can> [full-fat coconut milk] = 1 @ pantry
+- {1} (14.5 ounce) <can> [diced tomatoes] = 1 @ pantry
+- {1}-inch piece [ginger], grated = 1 @ veg
+- {4} <cloves> [garlic], minced = - @ veg
+- {1/2} to 1 <tsp> [cayenne pepper] = - @ pantry
+- {1} <tsp> [turmeric] = - @ pantry
+- {2} <tsp> [garam masala] = - @ pantry
+- {1} <bunch> [cilantro] = 1 @ veg
+- juice of {1/2} [lime] = 1 @ veg
+- {3} <cups~> water = skip
+text: Instructions
+text: • Rinse the lentils well.
+text: • Cook the onions for 5 minutes and add 1 can of tomatoes.
+
+@ en-video-ramen
+kind: video
+title: 15 Minute Ramen at Home (better than takeout!)
+name: 15 Minute Ramen
+yield: 2 servings -> 2
+text: The easiest ramen you'll ever make! Get my new cookbook: https://example.com/book
+text: 0:00 Intro
+text: 1:15 Broth
+text: 4:40 Toppings
+text:
+text: INGREDIENTS (2 servings)
+- {2} <packs> [ramen noodles] = 2 @ pantry
+- {4} <cups~> [chicken stock] = 960 ml @ pantry
+- {2} <tbsp~> [soy sauce] = 30 ml @ pantry
+- {1} <tbsp> [white miso paste] = - @ pantry
+- {2} [soft boiled eggs] = 2 @ dairy
+- {4} [green onions] = 4 @ veg
+- {1/2} <lb> [pork belly] = 227 g @ meat
+- [sesame seeds] to garnish = - @ pantry
+text:
+text: Use code RAMEN10 for 10% off knives. Subscribe! #ramen #easyrecipes
+
+@ en-web-no-data
+kind: web
+title: Grandma's apple crumble - Sunday Baking Blog
+name: Grandma's apple crumble
+yield: Serves 6 -> 6
+- {6} [Bramley apples], peeled and sliced = 6 @ veg
+- {2} <tbsp> [demerara sugar] = - @ pantry
+- {1/2} <tsp> [ground cinnamon] = - @ pantry
+- {180}<g> [plain flour] = 180 g @ pantry
+- {90}<g> [cold butter], diced = 90 g @ dairy
+- {50}<g> [rolled oats] = 50 g @ pantry
+- {500}<ml~> [custard], to serve = 500 ml @ dairy
+
+@ en-roast-salmon
+kind: page
+title: Lemon &amp; Herb Baked Salmon
+name: Lemon & Herb Baked Salmon
+yield: 4 -> 4
+- {4} [salmon fillets] (about 150g each) = 600 g @ meat
+- {1½} <tbsp~> [extra-virgin olive oil] = - @ pantry
+- {1⁄2} <kg> [baby potatoes], halved = 500 g @ veg
+- {1} [lemon], zested and juiced = 1 @ veg
+- {2} <tbsp> chopped [fresh dill] = - @ veg
+- {1} <head> of [broccoli], cut into florets = 1 @ veg
+- {200} <g> [cr&egrave;me fra&icirc;che] = 200 g @ dairy
+- [Salt] and freshly ground [black pepper], to taste = - @ pantry + - @ pantry
+- {100}<g> [butter] (or 80g margarine) = 100 g @ dairy
+
+@ en-tacos
+kind: page
+title: Fish tacos
+name: Fish tacos
+yield: 4 people -> 4
+- For the fish: = skip
+- {1 1/2} <pounds> [cod fillets] = 681 g @ meat
+- {1} <teaspoon> [paprika] = - @ pantry
+- {1} <teaspoon> [ground cumin] = - @ pantry
+- {1/2} <teaspoon> [garlic powder] = - @ pantry
+- For the slaw: = skip
+- {1/2} <small> [red cabbage], shredded = 1 @ veg
+- {2} [limes] = 2 @ veg
+- {1/2} <cup> [mayonnaise] = - @ pantry
+- {1} [jalapeño], deseeded = 1 @ veg
+- To serve: = skip
+- {8} [small corn tortillas] = 8 @ bakery
+- {1} [ripe avocado] = 1 @ veg
+- {a} <handful> of [cilantro] = - @ veg
+- {1} <can> (15 oz) [black beans], drained = 1 @ pantry
+
+@ en-shepherds-pie
+kind: page
+title: Easy Shepherd's Pie Recipe - Jane's Patisserie
+name: Easy Shepherd's Pie
+yield: ["6", "6 servings"] -> 6
+- {900} <g> [lamb mince] (or beef mince) = 900 g @ meat
+- {2} [medium carrots], peeled and finely diced = 2 @ veg
+- {1} large [onion], chopped = 1 @ veg
+- {2} <sticks> [celery], diced = - @ veg
+- {3} <tbsp> [tomato purée] = - @ pantry
+- a <splash> of [Worcestershire sauce] = - @ pantry
+- {500} <ml> hot [beef stock] = 500 ml @ pantry
+- {1.2}<kg> [Maris Piper potatoes], peeled = 1.2 kg @ veg
+- {100}<ml~> [whole milk] = 100 ml @ dairy
+- {75}<g> [salted butter], plus extra for greasing = 75 g @ dairy
+- {100}<g> [mature cheddar], grated = 100 g @ dairy
+- {150}<g> [frozen peas] = 150 g @ frozen
+
+@ en-paste-noheading
+kind: text
+name: Banana bread
+title: Banana bread
+yield: null
+text: Banana bread
+text:
+- {3} very ripe [bananas] = 3 @ veg
+- {1/3} <cup~> [melted butter] = 80 ml @ dairy
+- {3/4} <cup> [sugar] = - @ pantry
+- {1} [egg], beaten = 1 @ dairy
+- {1} <tsp> [vanilla extract] = - @ pantry
+- {1} <tsp> [baking soda] = - @ pantry
+- {1 1/2} <cups> (190g) [all-purpose flour] = 190 g @ pantry
+- {1/2} <cup> [chopped walnuts], optional = - @ pantry
+text:
+text: Mash the bananas and mix everything together.
+text: Bake at 350F for 60 minutes.
+
+@ en-salad-us
+kind: web
+name: Greek Chickpea Salad
+title: Greek Chickpea Salad
+yield: Serves 4 -> 4
+- {2} <(15 oz) cans> [chickpeas], drained and rinsed = 2 @ pantry
+- {1} <pint> [cherry tomatoes], halved = - @ veg
+- {1} English [cucumber], chopped = 1 @ veg
+- {1/2} small [red onion], thinly sliced = 1 @ veg
+- {4} <oz> [feta cheese], crumbled = 112 g @ dairy
+- {1/4} <cup~> [extra virgin olive oil] = 60 ml @ pantry
+- Juice of {1} [lemon] = 1 @ veg
+- {2} <cloves> [garlic], minced = - @ veg
+- [Salt] and [pepper] to taste = - @ pantry + - @ pantry

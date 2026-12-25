@@ -1,0 +1,161 @@
+@ es-tortilla
+kind: page
+title: Receta de Tortilla de patatas jugosa
+name: Tortilla de patatas jugosa
+yield: 4 personas -> 4
+- {6} [huevos] = 6 @ dairy
+- {1} <kg> de [patatas] = 1 kg @ veg
+- {1} [cebolla] = 1 @ veg
+- {300} <ml~> de [aceite de oliva virgen extra] = 300 ml @ pantry
+- [Sal] al gusto = - @ pantry
+
+@ es-gazpacho
+kind: page
+title: Gazpacho andaluz tradicional | Cocina de Ejemplo
+name: Gazpacho andaluz tradicional
+yield: 6 raciones -> 6
+- {1} <kilo> de [tomates maduros] = 1 kg @ veg
+- {1} [pimiento verde] italiano = 1 @ veg
+- {1} [pepino] = 1 @ veg
+- {2} <dientes> de [ajo] = - @ veg
+- {50} <ml~> de [aceite de oliva] = 50 ml @ pantry
+- {3} <cucharadas~> de [vinagre de Jerez] = 45 ml @ pantry
+- {1} <rebanada> de [pan] del día anterior = - @ bakery
+- {250} <ml~> de agua fría = skip
+- [Sal] y [pimienta] = - @ pantry + - @ pantry
+
+@ es-paella
+kind: page
+title: Paella valenciana
+name: Paella valenciana
+yield: Para 4 personas -> 4
+- {400} <g> de [arroz bomba] = 400 g @ pantry
+- {1/2} <kg> de [pollo] troceado = 500 g @ meat
+- {1/2} [conejo] = 1 @ meat
+- {200} <gr> de [judías verdes] = 200 g @ veg
+- {100} <gr.> de [garrofón] = 100 g @ pantry
+- {1} [tomate] rallado = 1 @ veg
+- {1} <cucharadita> de [pimentón dulce] = - @ pantry
+- unas <hebras> de [azafrán] = - @ pantry
+- {1} <ramita> de [romero] = - @ veg
+- {1} <litro~> de [caldo de pollo] = 1 L @ pantry
+- {2} [limones] = 2 @ veg
+
+@ es-lentejas-paste
+kind: text
+name: Lentejas con chorizo
+yield: Raciones: 4 -> 4
+text: Lentejas con chorizo
+text: Raciones: 4
+text:
+text: Ingredientes:
+- {300} <g> de [lentejas pardinas] = 300 g @ pantry
+- {1} [chorizo] = 1 @ meat
+- {2} [zanahorias] = 2 @ veg
+- {1} [patata] grande = 1 @ veg
+- {1/2} [cebolla] = 1 @ veg
+- {1} [hoja de laurel] = 1 @ veg|pantry
+- {2} <cdas~> de [aceite de oliva] = 30 ml @ pantry
+- {1} <cdta> de [comino] = - @ pantry
+text:
+text: Elaboración:
+text: 1. Poner las lentejas con 1,5 litros de agua.
+text: 2. Cocer 40 minutos.
+
+@ es-bullets-ensalada
+kind: text
+bullet: -
+name: Ensalada de garbanzos
+yield: 2 raciones -> 2
+text: Ensalada de garbanzos
+text: 2 raciones
+- {1} <bote> de [garbanzos] cocidos (400 g) = 400 g @ pantry
+- {2} <latas> de [atún] = 2 @ pantry
+- {1} [aguacate] = 1 @ veg
+- {150} <g> de [tomates cherry] = 150 g @ veg
+- {1} <puñado> de [espinacas frescas] = - @ veg
+- El zumo de {1} [limón] = 1 @ veg
+- [Sal], [pimienta negra] = - @ pantry + - @ pantry
+text: Preparación:
+text: - Escurrir los garbanzos y lavarlos
+text: - Cortar 1 aguacate en dados
+text: - Mezclar todo y servir en 5 minutos
+
+@ es-video
+kind: video
+title: CHURROS CASEROS crujientes | Paso a paso
+name: Churros caseros crujientes
+yield: 4 personas -> 4
+text: ¡Hola a todos! Hoy preparamos churros caseros. Suscríbete 🔔
+text: 0:00 Introducción
+text: 1:30 La masa
+text:
+text: INGREDIENTES (4 personas):
+- {1} <vaso~> de agua = skip
+- {200} <g> de [harina de trigo] = 200 g @ pantry
+- {1} <pizca> de [sal] = - @ pantry
+- {1/2} <litro~> de [aceite de girasol] = 500 ml @ pantry
+- {200} <g> de [chocolate negro] = 200 g @ pantry
+- {250} <ml~> de [leche entera] = 250 ml @ dairy
+- [Azúcar] y [canela] para rebozar = - @ pantry + - @ pantry
+text:
+text: Mi sartén favorita: https://example.com/sarten #churros
+
+@ es-web
+kind: web
+title: Croquetas de jamón - El rincón de Ana
+name: Croquetas de jamón
+yield: Para 30 unidades -> 30
+- {150} <g> de [jamón serrano] = 150 g @ meat
+- {1} <litro~> de [leche] = 1 L @ dairy
+- {100} <g> de [mantequilla] = 100 g @ dairy
+- {120} <g> de [harina] = 120 g @ pantry
+- [Nuez moscada] = - @ pantry
+- {2} [huevos] y [pan rallado] para rebozar = 2 @ dairy + - @ pantry
+
+@ es-pollo
+kind: page
+title: Pollo al ajillo
+name: Pollo al ajillo
+yield: 4 -> 4
+- {8} [muslos de pollo] = 8 @ meat
+- {1} <cabeza> de [ajos] = 1 @ veg
+- {1} <vaso~> de [vino blanco] (200 ml) = 200 ml @ drinks
+- {1} [guindilla] = 1 @ veg
+- {1} <manojo> de [perejil fresco] = 1 @ veg
+- {2} o 3 <cucharadas~> de [aceite] = 45 ml @ pantry
+- {1} <cucharadita> de [orégano] seco = - @ pantry
+- {medio} <kilo> de [champiñones] = 500 g @ veg
+- {1} <docena> de [huevos] = 12 @ dairy
+
+@ es-croquetas
+kind: page
+title: Receta de croquetas de jamón ibérico caseras | Recetas de rechupete
+name: Croquetas de jamón ibérico caseras
+yield: 6 personas -> 6
+- {150} <g> de [jamón serrano] en taquitos = 150 g @ meat
+- {1} <l> de [leche entera] = 1 L @ dairy
+- {90} <g> de [mantequilla] = 90 g @ dairy
+- {100} <g> de [harina de trigo] = 100 g @ pantry
+- {1/2} [cebolla] = 1 @ veg
+- {1} <pizca> de [nuez moscada] = - @ pantry
+- {2} [huevos] = 2 @ dairy
+- {200} <g> de [pan rallado] = 200 g @ pantry
+- [Aceite de oliva] para freír = - @ pantry
+
+@ es-paste-tarta
+kind: text
+name: Tarta de queso
+title: Tarta de queso
+yield: 10 raciones -> 10
+text: TARTA DE QUESO 🍰
+text: Para 10 raciones
+text: Ingredientes:
+- 🔸 {1} <kg> de [queso crema] = 1 kg @ dairy
+- 🔸 {400} <gr> de [azúcar] = 400 g @ pantry
+- 🔸 {7} [huevos] = 7 @ dairy
+- 🔸 {medio} <litro~> de [nata para montar] = 500 ml @ dairy
+- 🔸 {1} <cucharada> rasa de [harina] = - @ pantry
+text: Elaboración:
+text: 1️⃣ Precalentar el horno a 210 grados.
+text: 2️⃣ Batir todo y hornear 40 minutos.

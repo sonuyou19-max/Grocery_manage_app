@@ -59,11 +59,13 @@ const { isBlockedHost } = safeFetch;
 // registering a no-op handler is harmless and keeps the parsers compiled from
 // the real file rather than from a copy that could drift away from it.
 globalThis.Deno = globalThis.Deno ?? { serve: () => {}, env: { get: () => '' } };
-const importer = compileAt(join(FUNCS, 'recipe-import', 'index.ts'), () => ({
-  default: class {},
-  reserveBudget: () => ({}),
-  fetchPage: () => null,
-}));
+const line = compileAt(join(FUNCS, '_shared', 'recipe-line.ts'));
+const page = compileAt(join(FUNCS, '_shared', 'recipe-page.ts'), () => line);
+const importer = compileAt(join(FUNCS, 'recipe-import', 'index.ts'), (spec) =>
+  spec.endsWith('/recipe-line.ts') ? line
+    : spec.endsWith('/recipe-page.ts') ? page
+      : { default: class {}, reserveBudget: () => ({}), fetchPage: () => null },
+);
 const { isYouTube, youtubeDescription, __test } = importer;
 
 let failures = 0;
@@ -357,7 +359,7 @@ check('a one-line description is not worth a call', youtubeDescription(ytPage('S
 // away, because it lives in a <script> block.
 assert(
   'the generic text path cannot see a description',
-  !__test.visibleText(ytPage(desc)).includes('coconut milk'),
+  !__test.visibleLines(ytPage(desc)).includes('coconut milk'),
 );
 
 /* ------------------------------------------------------------- language */
@@ -403,11 +405,11 @@ assert('a short accidental prefix does not ground a word', !groundedIn('oil', 'o
 // --- the repair, which is what the user actually sees ---------------------
 
 const repairs = [
-  ['1 gros oignon, émincé', 'gros oignon'],
+  ['1 gros oignon, émincé', 'oignon'],
   ['200 g de farine', 'farine'],
   ['500 g Mehl, gesiebt', 'Mehl'],
-  ["2 spicchi d'aglio", "spicchi d'aglio"],
-  ['een handvol verse peterselie', 'een handvol verse peterselie'],
+  ["2 spicchi d'aglio", 'aglio'],
+  ['een handvol verse peterselie', 'verse peterselie'],
   ['3 oignons rouges (bio)', 'oignons rouges'],
   ['1 1/2 kg pommes de terre', 'pommes de terre'],
 ];
@@ -446,7 +448,7 @@ const fromModel = __test.sanitizeItems(
 );
 
 check('the translated oil name is repaired', fromModel[0].name, "huile d'olive");
-check('the translated onion name is repaired', fromModel[1].name, 'gros oignon');
+check('the translated onion name is repaired', fromModel[1].name, 'oignon');
 check('a correct name is left alone', fromModel[2].name, 'farine');
 // The quantity is computed here, not taken from the model — and a French
 // spoon measure has to resolve, or a whole locale silently loses its amounts.
@@ -651,8 +653,8 @@ assert('bulleted sub-headings are excluded', !lines.some((l) => l.endsWith(':'))
 check('prose returns null so the raw text is used', ingredientLinesFromText('Just some words about a dish.'), null);
 check('one stray dash is not a list', ingredientLinesFromText('a line\n- only one\nmore prose'), null);
 // A pasted recipe says its name and its servings above the list, and only the list was sent.
-check('the heading of a pasted recipe is kept', importer.headingOf('Kartoffelsuppe\n\nFür 4 Portionen\n- 1 kg Kartoffeln\n- Salz'), 'Kartoffelsuppe | Für 4 Portionen');
-check('...and there may be none', importer.headingOf('- 1 kg Kartoffeln'), '');
+check('the heading of a pasted recipe is kept', page.headingOf('Kartoffelsuppe\n\nFür 4 Portionen\n- 1 kg Kartoffeln\n- Salz'), 'Kartoffelsuppe | Für 4 Portionen');
+check('...and there may be none', page.headingOf('- 1 kg Kartoffeln'), '');
 for (const m of ['große', 'grosse', 'mittelgroße', 'large', 'medium-sized', 'moyennes', 'grandi', 'medianas', 'middelgrote', 'duże']) {
   check(`2 ${m} are two pieces`, JSON.stringify(convertAmount(2, m, 'dry')), JSON.stringify({ quantity: 2, unit: 'pcs' }));
 }

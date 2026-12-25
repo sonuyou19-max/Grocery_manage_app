@@ -37,9 +37,11 @@ const compile = (file, links = {}) => {
 };
 const emojiUrl = compile('item-emoji');
 const wordsUrl = compile('picture-words');
+const aisleUrl = compile('picture-aisle');
 const { PICTURE_WORDS } = await import(wordsUrl);
-const { pictureFor, CATEGORY_PICTURE } = await import(
-  compile('item-picture', { 'item-emoji': emojiUrl, 'picture-words': wordsUrl })
+const { NAMED_AISLE, PICTURE_AISLE } = await import(aisleUrl);
+const { pictureFor, pictureAisle, CATEGORY_PICTURE } = await import(
+  compile('item-picture', { 'item-emoji': emojiUrl, 'picture-words': wordsUrl, 'picture-aisle': aisleUrl })
 );
 const { PRODUCE_PICTURE } = await import(compile('seasonal'));
 
@@ -62,6 +64,20 @@ check('every file is in the generated map (run pnpm gen:pictures)', missing(file
 check('...and the map names no file that is gone', missing(mapped, files), '');
 check('every picture has words', missing(files, slugs), '');
 check('...and every word has a picture', missing(slugs, files), '');
+check('every picture has an aisle', missing(slugs, PICTURE_AISLE), '');
+check('...and only pictures do', missing(new Set(PICTURE_AISLE.keys()), slugs), '');
+{
+  // Except where the picture needs to know the aisle first.
+  const ONLY = new Set(['menta', 'wraps']);
+  const words = new Set(Object.values(PICTURE_WORDS).flatMap((l) => l.split(',')));
+  check('a name with a picture is not also listed without one', [...NAMED_AISLE.keys()].filter((n) => words.has(n) && !ONLY.has(n)).join(', '), '');
+  check('...and those are folded like the rest', [...NAMED_AISLE.keys()].filter((n) => !/^[a-z0-9 ]+$/.test(n)).join(', '), '');
+}
+for (const [name, aisle] of [
+  ['Baking soda', 'pantry'], ['Chopped onion', 'fruit_veg'], ['Rosmarin', 'fruit_veg'], ['mąki pszennej', 'pantry'],
+  ['Vanillezucker', 'pantry'], ["huile d'olive", 'pantry'], ['Toilet paper', 'household'], ['Zahnpasta', 'personal_care'],
+  ['Pan', null], ['Mint', null], ['Birthday gift', null],
+]) check(`"${name}" is known to be in ${aisle}`, pictureAisle(name), aisle);
 check('the seasonal grid names real pictures', missing(new Set(Object.values(PRODUCE_PICTURE)), files), '');
 check('...and so do the aisles', missing(new Set(Object.values(CATEGORY_PICTURE)), files), '');
 const source = read('src', 'lib', 'item-picture.ts');
@@ -162,9 +178,13 @@ for (const [name, aisle] of [
   want('one-by-one draws the same picture', /<ItemPicture slug=\{picture\}/.test(strip(read('src', 'app', 'vibe-check.tsx'))));
   want('Settings says where they come from', /settings\.pictures/.test(read('src', 'app', '(tabs)', 'settings.tsx')));
   // Evidence, not decoration: the matcher and the tips read the glyph itself.
-  for (const f of ['receipt', 'item-tip', 'item-category']) {
+  for (const f of ['receipt', 'item-tip']) {
     want(`lib/${f} still reads the emoji table`, !/item-picture/.test(read('src', 'lib', `${f}.ts`)));
   }
+  // The aisle asks the emoji table first and the pictures second: "Paprika" is
+  // settled there, and so is every name people have been filing for months.
+  const category = strip(read('src', 'lib', 'item-category.ts'));
+  want('the aisle asks the emoji table before the pictures', category.indexOf('curatedWhole(folded)') < category.indexOf('pictureAisle(name)'));
   want('the licence travels with the files', existsSync(join(dir, 'README.md')));
 }
 

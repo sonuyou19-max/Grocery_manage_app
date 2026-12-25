@@ -2,7 +2,7 @@ import { asUnit } from '@korb/shared';
 
 import { aiFunctionHeaders, supabaseUrl } from '@/lib/supabase';
 
-import type { ParsedRecipe } from '@/lib/recipe';
+import type { ParsedRecipe, Shelf } from '@/lib/recipe';
 
 /**
  * The client half of recipe import: one call, three outcomes.
@@ -23,6 +23,8 @@ export type ImportOutcome =
   | { status: 'busy' }
   | { status: 'failed' };
 
+const SHELVES = new Set<Shelf>(['tinned', 'dried', 'frozen']);
+
 export async function importRecipe(input: { url?: string; text?: string }): Promise<ImportOutcome> {
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/recipe-import`, {
@@ -42,7 +44,7 @@ export async function importRecipe(input: { url?: string; text?: string }): Prom
     const data = (await res.json()) as {
       name?: string;
       servings?: number | null;
-      items?: Array<{ name?: string; quantity?: number | null; unit?: string | null }>;
+      items?: Array<{ name?: string; quantity?: number | null; unit?: string | null; shelf?: string }>;
     };
     const items = (data.items ?? [])
       .map((it) => ({
@@ -51,6 +53,7 @@ export async function importRecipe(input: { url?: string; text?: string }): Prom
         // asUnit, not a cast: the function validates too, but a client that
         // trusts a server's contract is one that breaks when the contract does.
         unit: asUnit(it.unit),
+        ...(SHELVES.has(it.shelf as Shelf) ? { shelf: it.shelf as Shelf } : {}),
       }))
       .filter((it) => it.name);
 

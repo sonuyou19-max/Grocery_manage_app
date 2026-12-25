@@ -17,7 +17,14 @@ export interface RecipeItem {
   /** Null is the common case: "salt", "a handful of coriander". */
   quantity: number | null;
   unit: ItemUnit | null;
+  shelf?: Shelf;
 }
+
+/**
+ * What the line said about the thing that its name no longer does: "2 tins plum
+ * tomatoes" arrives as "plum tomatoes", and those are not with the vegetables.
+ */
+export type Shelf = 'tinned' | 'dried' | 'frozen';
 
 export interface ParsedRecipe {
   name: string;
@@ -113,6 +120,7 @@ export interface ReviewRow {
   name: string;
   quantity: number | null;
   unit: ItemUnit | null;
+  shelf?: Shelf;
   state: PantryState;
   /** Whether it will be added. Seeded from `state`, then the user's to change. */
   checked: boolean;
@@ -150,6 +158,26 @@ function matchCandidates(key: string): string[] {
   return out;
 }
 
+type Amount = Pick<RecipeItem, 'quantity' | 'unit'>;
+
+/**
+ * Two amounts of one thing. Grams and kilos add up; three onions and 100 g of
+ * them do not, and then the first one stands.
+ */
+export function together(a: Amount, b: Amount): Amount {
+  if (a.quantity == null) return { quantity: b.quantity, unit: b.unit };
+  if (b.quantity == null) return { quantity: a.quantity, unit: a.unit };
+  const small = (x: Amount): [number, string] =>
+    x.unit === 'kg' ? [x.quantity! * 1000, 'g'] : x.unit === 'L' ? [x.quantity! * 1000, 'ml'] : [x.quantity!, x.unit ?? 'pcs'];
+  const [na, ua] = small(a);
+  const [nb, ub] = small(b);
+  if (ua !== ub) return { quantity: a.quantity, unit: a.unit };
+  const sum = Math.round((na + nb) * 100) / 100;
+  if (ua === 'g' && sum >= 1000) return { quantity: sum / 1000, unit: 'kg' };
+  if (ua === 'ml' && sum >= 1000) return { quantity: sum / 1000, unit: 'L' };
+  return { quantity: sum, unit: ua === 'pcs' ? (a.unit ?? b.unit) : (ua as ItemUnit) };
+}
+
 /**
  * Match the parsed ingredients against the pantry.
  *
@@ -162,16 +190,21 @@ export function reviewRows(
   now: number,
 ): ReviewRow[] {
   const rows: ReviewRow[] = [];
-  const seen = new Set<string>();
+  const seen = new Map<string, ReviewRow>();
 
   for (const item of items) {
     const name = item.name.trim();
     const key = normalizeKey(name);
     if (!key) continue;
-    // A recipe listing "olive oil" twice (for the sauce, for the pan) should
-    // produce one row, or the list gains a duplicate nobody typed.
-    if (seen.has(key)) continue;
-    seen.add(key);
+    // A recipe listing butter twice (for the dough, for the topping) should
+    // produce one row, or the list gains a duplicate nobody typed. The row is
+    // for both: the second amount used to be dropped, and 80 g is not enough
+    // for a cake that takes 80 and then 150.
+    const twin = seen.get(key);
+    if (twin) {
+      Object.assign(twin, together(twin, item));
+      continue;
+    }
 
     let stat: ItemStat | undefined;
     for (const candidate of matchCandidates(key)) {
@@ -188,15 +221,18 @@ export function reviewRows(
         ? 'low'
         : 'stocked';
 
-    rows.push({
+    const row: ReviewRow = {
       key,
       name,
       quantity: item.quantity,
       unit: item.unit,
+      ...(item.shelf ? { shelf: item.shelf } : {}),
       state,
       // Everything except a comfortably stocked item starts checked.
       checked: state !== 'stocked',
-    });
+    };
+    seen.set(key, row);
+    rows.push(row);
   }
 
   return rows;
@@ -242,7 +278,16 @@ const VEG_OR_SPICE = new Set(['pepper', 'paprika', 'papryka']);
  * peppers are counted, and the spice comes as "to taste" or by the teaspoon,
  * which the importer hands over as no amount at all.
  */
-export function recipeCategory(item: Pick<RecipeItem, 'name' | 'quantity'>, categorize: Categorize): ItemCategory {
-  if (item.quantity == null && VEG_OR_SPICE.has(normalizeKey(item.name))) return 'pantry';
-  return categorize(item.name);
+export function recipeCategory(item: Pick<RecipeItem, 'name' | 'quantity' | 'shelf'>, categorize: Categorize): ItemCategory {
+  if (item.quantity == null && item.shelf !== 'frozen' && VEG_OR_SPICE.has(normalizeKey(item.name))) return 'pantry';
+  const aisle = categorize(item.name);
+  if (item.shelf === 'frozen' && FRESH_AISLES.has(aisle)) return 'frozen';
+  // Peas, tuna, chickpeas: whatever it was, a tin of it is on the shelf.
+  if (item.shelf === 'tinned' && FRESH_AISLES.has(aisle)) return 'pantry';
+  // Ground beef is not a spice.
+  if (item.shelf === 'dried' && (aisle === 'fruit_veg' || aisle === 'other')) return 'pantry';
+  return aisle;
 }
+
+/** Where the line's own word about it outranks what the name suggests. */
+const FRESH_AISLES = new Set<ItemCategory>(['fruit_veg', 'meat_fish', 'other']);

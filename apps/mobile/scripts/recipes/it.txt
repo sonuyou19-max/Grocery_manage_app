@@ -1,0 +1,164 @@
+@ it-carbonara
+kind: page
+title: Ricetta Spaghetti alla Carbonara - La Ricetta originale
+name: Spaghetti alla Carbonara
+yield: 4 persone -> 4
+- [Spaghetti] {320} <g> = 320 g @ pantry
+- [Guanciale] {150} <g> = 150 g @ meat
+- [Tuorli] (di uova medie) {6} = 6 @ dairy
+- [Pecorino Romano DOP] {50} <g> = 50 g @ dairy
+- [Pepe nero] q.b. = - @ pantry
+
+@ it-lasagne
+kind: page
+title: Lasagne alla Bolognese
+name: Lasagne alla Bolognese
+yield: 6 -> 6
+- [Lasagne all'uovo secche] {250} <g> = 250 g @ pantry
+- [Manzo macinato] {500} <g> = 500 g @ meat
+- [Passata di pomodoro] {700} <g> = 700 g @ pantry
+- [Parmigiano Reggiano DOP] da grattugiare {150} <g> = 150 g @ dairy
+- [Latte intero] {1} <l~> = 1 L @ dairy
+- [Burro] {100} <g> = 100 g @ dairy
+- [Farina 00] {100} <g> = 100 g @ pantry
+- [Carote] {1} = 1 @ veg
+- [Sedano] {1} <costa> = - @ veg
+- [Cipolle dorate] {1} = 1 @ veg
+- [Vino rosso] {1/2} <bicchiere~> = - @ drinks
+- [Noce moscata] q.b. = - @ pantry
+- [Olio extravergine d'oliva] {2} <cucchiai~> = 30 ml @ pantry
+- [Sale fino] {1} <pizzico> = - @ pantry
+
+@ it-tiramisu-paste
+kind: text
+name: Tiramisù della nonna
+yield: Dosi per 8 persone -> 8
+text: Tiramisù della nonna
+text: Dosi per 8 persone
+text:
+text: Ingredienti
+- {500} <g> di [mascarpone] = 500 g @ dairy
+- {5} [uova] fresche = 5 @ dairy
+- {100} <gr> di [zucchero] = 100 g @ pantry
+- {300} <g> di [savoiardi] = 300 g @ bakery
+- {300} <ml~> di [caffè] = 300 ml @ pantry
+- [cacao amaro] in polvere q.b. = - @ pantry
+- {2} <cucchiai~> di [marsala] = 30 ml @ drinks
+text:
+text: Preparazione
+text: 1. Montare i 5 tuorli con lo zucchero per 5 minuti.
+text: 2. Aggiungere 500 g di mascarpone.
+
+@ it-bullets-minestrone
+kind: text
+bullet: •
+name: Minestrone di verdure
+yield: per 4 persone -> 4
+text: Minestrone di verdure (per 4 persone)
+- {2} [patate] = 2 @ veg
+- {2} [zucchine] = 2 @ veg
+- {1} [porro] = 1 @ veg
+- {200} <g> di [fagioli borlotti] = 200 g @ pantry
+- {150} <g> di [piselli surgelati] = 150 g @ frozen
+- {1} <spicchio> d'[aglio] = - @ veg
+- {1} <litro~> di [brodo vegetale] = 1 L @ pantry
+- {4} <foglie> di [basilico] = - @ veg
+- [Olio], [sale] e [pepe] = - @ pantry + - @ pantry + - @ pantry
+text: Procedimento
+text: • Tagliare tutte le verdure a cubetti
+text: • Cuocere 40 minuti a fuoco basso
+text: • Servire con 1 cucchiaio di olio
+
+@ it-video
+kind: video
+title: Pizza fatta in casa come in pizzeria 🍕 | Cucina facile
+name: Pizza fatta in casa
+yield: per 2 pizze -> 2
+text: Ciao a tutti! Oggi prepariamo la pizza. Iscrivetevi!
+text: 0:00 Intro
+text: 0:45 Impasto
+text:
+text: INGREDIENTI per 2 pizze:
+- {500} <g> di [farina Manitoba] = 500 g @ pantry
+- {350} <ml~> di acqua = skip
+- {3} <g> di [lievito di birra] fresco = - @ dairy
+- {10} <g> di [sale] = - @ pantry
+- {250} <g> di [mozzarella] = 250 g @ dairy
+- {1} <scatola> di [pelati] = 1 @ pantry
+- {2} <etti> di [prosciutto cotto] = 200 g @ meat
+- [origano] = - @ pantry
+text:
+text: Seguimi su https://example.com/ig #pizza
+
+@ it-web
+kind: web
+title: Torta di mele soffice - Il blog di Carla
+name: Torta di mele soffice
+yield: Per 8 persone -> 8
+- {3} [mele] = 3 @ veg
+- {200} <g> di [farina] = 200 g @ pantry
+- {2} [uova] = 2 @ dairy
+- {1} <bustina> di [lievito per dolci] = 1 @ pantry
+- {1} <vasetto> di [yogurt bianco] (125 g) = 125 g @ dairy
+- la scorza di {1} [limone] = 1 @ veg
+- {80} <g> di [burro] fuso = 80 g @ dairy
+
+@ it-pollo
+kind: page
+title: Pollo alla cacciatora
+name: Pollo alla cacciatora
+yield: ["4 porzioni"] -> 4
+- {1} [pollo] da circa 1,2 kg = 1.2 kg @ meat
+- {1} <rametto> di [rosmarino] = - @ veg
+- {400} <g> di [pomodori pelati] = 400 g @ pantry
+- {2} <coste> di [sedano] = - @ veg
+- {1} <bicchiere~> di [vino rosso] = - @ drinks
+- {3} <cucchiai~> d'[olio d'oliva] = 45 ml @ pantry
+- {1} <mazzetto> di [prezzemolo] = 1 @ veg
+- {mezzo} <chilo> di [funghi] = 500 g @ veg
+- {100} <g> di [olive nere] = 100 g @ pantry
+- [sale] e [pepe] q.b. = - @ pantry + - @ pantry
+
+@ it-risotto
+kind: page
+title: Risotto ai funghi porcini
+name: Risotto ai funghi porcini
+yield: 4 porzioni -> 4
+- [Riso Carnaroli] {320} <g> = 320 g @ pantry
+- [Funghi porcini secchi] {30} <g> = 30 g @ pantry
+- [Scalogno] {1} = 1 @ veg
+- [Vino bianco] {100} <ml~> = 100 ml @ drinks
+- [Brodo vegetale] {1,5} <l~> = 1.5 L @ pantry
+- [Burro] {40} <g> = 40 g @ dairy
+- [Grana Padano] {60} <g> = 60 g @ dairy
+- [Prezzemolo] tritato {1} <cucchiaio> = - @ veg
+
+@ it-carbonara-2
+kind: page
+title: Spaghetti alla Carbonara - La ricetta originale romana
+name: Spaghetti alla Carbonara
+yield: 4 -> 4
+- [Spaghetti] {320} <g> = 320 g @ pantry
+- [Guanciale] {150} <g> = 150 g @ meat
+- [Tuorli] (di uova medie) {6} = 6 @ dairy
+- [Pecorino Romano] {50} <g> = 50 g @ dairy
+- [Pepe nero] <q.b.> = - @ pantry
+
+@ it-paste-tiramisu2
+kind: text
+name: Torta di mele della nonna
+title: Torta di mele della nonna
+yield: 8 persone -> 8
+text: Torta di mele della nonna
+text: Ingredienti per 8 persone:
+- {3} [mele] Golden = 3 @ veg
+- {300} <gr> di [farina 00] = 300 g @ pantry
+- {150} <gr> di [zucchero] = 150 g @ pantry
+- {3} [uova] = 3 @ dairy
+- {un} <bicchiere~> di [latte] = - @ dairy
+- {80} <ml~> di [olio di semi] = 80 ml @ pantry
+- {una} <bustina> di [lievito per dolci] = 1 @ pantry
+- la scorza di {un} [limone] = 1 @ veg
+- [zucchero a velo] per decorare = - @ pantry
+text: Procedimento:
+text: Montate le uova con lo zucchero per 5 minuti.
