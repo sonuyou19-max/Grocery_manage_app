@@ -68,6 +68,13 @@ for (const [path, text] of Object.entries(pages)) {
   }
   check(`the web page ${path} is up to date`, existsSync(at) && read(at) === text, 'Run: node scripts/check-legal.mjs --write');
 }
+for (const file of SHELF_PICTURES) {
+  const from = join(ROOT, 'apps', 'mobile', 'assets', 'pictures', `${file}.webp`);
+  const at = join(ROOT, 'site', 'pictures', `${file}.webp`);
+  if (process.argv.includes('--write')) copyFileSync(from, at);
+  check(`the web page has the app's picture of ${file}`, existsSync(at) && readFileSync(at).equals(readFileSync(from)),
+    'Run: node scripts/check-legal.mjs --write');
+}
 // Every link leads somewhere, and nothing comes from another company: the policy
 // says so, and site/_headers makes a browser refuse it.
 for (const [path, text] of Object.entries(pages)) {
@@ -79,13 +86,6 @@ for (const [path, text] of Object.entries(pages)) {
   });
   check(`every link and picture in ${path} is in /site`, missing.length === 0, missing.join(', '));
   check(`${path} has no style or script written into it`, !/ style="|<style|<script(?! src=)| on[a-z]+="/.test(text), 'site/_headers forbids it');
-}
-for (const file of SHELF_PICTURES) {
-  const from = join(ROOT, 'apps', 'mobile', 'assets', 'pictures', `${file}.webp`);
-  const at = join(ROOT, 'site', 'pictures', `${file}.webp`);
-  if (process.argv.includes('--write')) copyFileSync(from, at);
-  check(`the web page has the app's picture of ${file}`, existsSync(at) && readFileSync(at).equals(readFileSync(from)),
-    'Run: node scripts/check-legal.mjs --write');
 }
 check('so are the published terms', terms !== '' && read(termsTarget) === termsFile,
   'Run: node scripts/check-legal.mjs --write');

@@ -109,6 +109,15 @@ footer p { margin: 0 0 8px; }
 main .languages a, .languages span { color: var(--ink); padding: 8px; }
 .languages span { text-decoration: underline 3px var(--accent); text-underline-offset: 6px; }
 
+/* On a small phone the circle sits on the picture, so that no name has to be cut. */
+@media (max-width: 429px) {
+  .fill label { position: relative; font-size: 14.5px; }
+  .fill input { position: absolute; left: 30px; top: 5px; width: 20px; height: 20px; background: var(--card); }
+  .fill input:checked::after { width: 5px; height: 9px; }
+  .fill label span { padding-left: 6px; }
+}
+@media (max-width: 345px) { .fill label { font-size: 13px; padding-right: 4px; } .fill label span { padding-left: 2px; } }
+
 @media (min-width: 820px) {
   .hero { grid-template-columns: 1fr 1fr; align-items: center; }
   .baskets { grid-template-columns: 1fr 1fr; }

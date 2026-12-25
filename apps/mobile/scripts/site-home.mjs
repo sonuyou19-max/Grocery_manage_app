@@ -34,7 +34,7 @@ export const WORDS = {
 };
 
 /** Name in store-words, picture in the app. The first three are in the basket already. */
-const SHELF = [['Tomatoes', 'tomato'], ['Milk', 'milk'], ['Bread', 'bread'], ['Bananas', 'banana'], ['Avocados', 'avocado'], ['Eggs', 'egg'], ['Orange juice', 'orange-juice'], ['Spaghetti', 'spaghetti']];
+const SHELF = [['Tomatoes', 'tomato'], ['Milk', 'milk'], ['Bread', 'bread'], ['Bananas', 'banana'], ['Avocados', 'avocado'], ['Eggs', 'egg'], ['Salmon', 'salmon'], ['Spaghetti', 'spaghetti']];
 export const SHELF_PICTURES = SHELF.map(([, file]) => file);
 const START = 3;
 
