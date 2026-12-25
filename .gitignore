@@ -28,3 +28,6 @@ supabase/.branches/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# tester films and pictures
+apps/mobile/tester/out/

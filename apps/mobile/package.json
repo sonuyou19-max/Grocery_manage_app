@@ -96,6 +96,8 @@
     "check:receipt-flow": "node scripts/check-receipt-flow.mjs",
     "check:sheet-scroll": "node scripts/check-sheet-scroll.mjs",
     "check:sheet-pull": "node scripts/check-sheet-pull.mjs",
+    "tester": "node tester/run.mjs",
+    "tester:live": "node tester/live.mjs",
     "check:keyboard-inset": "node scripts/check-keyboard-inset.mjs"
   },
   "dependencies": {

@@ -1,0 +1,107 @@
+/**
+ * Stand-ins for the seven AI helpers. They answer in the real shape and after a
+ * believable wait, so a story can follow what the app does with an answer. They
+ * say nothing about how GOOD the real AI is: `pnpm check:recipe-set` and the
+ * receipt tests are for that.
+ */
+const SHOP = [
+  [/milk|milch|cheese|yogh?urt|butter|egg|cream|feta/, 'dairy_eggs', 'protein'],
+  [/bread|bagel|roll|croissant|brot/, 'bakery', 'grain'],
+  [/chicken|beef|fish|salmon|ham/, 'meat_fish', 'protein'],
+  [/apple|banana|tomato|avocado|onion|garlic|potato|spinach|lemon|carrot|pepper|cucumber/, 'fruit_veg', 'fruit_veg'],
+  [/coffee|tea|juice|water|wine|beer/, 'drinks', null],
+  [/soap|paper|detergent|bags|batter/, 'household', 'nonfood'],
+  [/shampoo|tooth|soap/, 'personal_care', 'nonfood'],
+  [/ice cream|frozen/, 'frozen', null],
+  [/pasta|rice|flour|oil|oats|spaghetti|sugar|salt/, 'pantry', 'grain'],
+];
+/** A picture only where it is the thing itself: a wrong one makes the app match the wrong things. */
+const FACE = { milk: '🥛', banana: '🍌', tomato: '🍅', egg: '🥚', coffee: '☕', bread: '🍞', garlic: '🧄', avocado: '🥑', cheese: '🧀', butter: '🧈', rice: '🍚' };
+const about = (name) => {
+  const n = name.toLowerCase();
+  const hit = SHOP.find(([re]) => re.test(n));
+  return { category: hit?.[1] ?? 'other', emoji: Object.entries(FACE).find(([k]) => n.includes(k))?.[1] ?? null, group: hit?.[2] ?? null };
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ok = (body) => ({ status: 200, body });
+
+/** "we're out of milk, 2 avocados and 500g pasta" */
+function sentence(text) {
+  return text
+    .replace(/^(we('|’)?re out of|we need|i need|please get|buy)\s+/i, '')
+    .split(/,|\band\b|\n/i)
+    .map((s) => s.trim().replace(/[.!]$/, ''))
+    .filter(Boolean)
+    .map((s) => {
+      const m = /^(?:(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)?\s+)?(.+)$/i.exec(s);
+      const unit = m[2] ? { kg: 'kg', g: 'g', ml: 'ml', l: 'L' }[m[2].toLowerCase()] : null;
+      const name = m[3][0].toUpperCase() + m[3].slice(1);
+      return { name, ...about(name), quantity: m[1] ? Number(m[1].replace(',', '.')) : null, unit };
+    });
+}
+
+const line = (raw, product, cents, x = {}) => ({
+  raw, kind: 'item', product, expanded: product, translated: null, brand: null, section: null, multiplier: null,
+  multiplierDp: null, unit: null, packSize: null, packUnit: null, unitPriceCents: null, unitPriceDp: null,
+  totalCents: cents, confidence: 'high', ...about(product), group: undefined, ...x,
+});
+
+/** One ordinary weekly receipt. `at` lets two scans be two different shops. */
+export function receipt({ store = 'rewe', at = new Date(Date.now() - 36e5), lines } = {}) {
+  const rows = lines ?? [
+    line('WEIHENST. H-MILCH 3,5%', 'Milk', 238, { multiplier: 2, unitPriceCents: 119, unitPriceDp: 2, multiplierDp: 0 }),
+    line('BANANEN', 'Bananas', 169),
+    line('BIO EIER 10ER', 'Eggs', 299),
+    line('KAFFEE GEMAHLEN', 'Coffee', 599),
+  ];
+  const sum = rows.reduce((n, r) => n + r.totalCents, 0);
+  return {
+    store, purchasedAt: at.toISOString().slice(0, 16), decimalComma: true, currency: 'EUR', language: 'de',
+    fingerprint: `${store}-${sum}-${at.toISOString().slice(0, 16)}`, model: 'stand-in', reconciled: true, paidRead: true,
+    problems: [], badLines: [], goodsCents: sum, depositCents: 0, discountCents: 0, paidCents: sum, articleCount: rows.length, lines: rows,
+  };
+}
+
+const RECIPE = {
+  name: 'Tomato pasta', servings: 2, source: 'structured',
+  items: [
+    ['Spaghetti', 250, 'g'], ['Tomatoes', 400, 'g'], ['Garlic', 2, 'pcs'], ['Olive oil', 30, 'ml'], ['Parmesan cheese', 50, 'g'],
+  ].map(([name, quantity, unit]) => ({ name, quantity, unit, ...about(name) })),
+};
+
+export async function answer(name, body) {
+  switch (name) {
+    case 'categorize':
+      await wait(500);
+      return ok({ ...about(String(body.name ?? '')), unit: null, carbon: 'low' });
+    case 'quick-add-parse': {
+      await wait(1200);
+      const items = sentence(String(body.text ?? ''));
+      return ok({ items, language: 'en' });
+    }
+    case 'receipt-scan':
+      await wait(2500);
+      return ok(receipt());
+    case 'receipt-match':
+      await wait(600);
+      return ok({ matches: [] });
+    case 'recipe-import':
+      await wait(1800);
+      if (/unreachable|nowhere/.test(body.url ?? '')) return { status: 422, body: { error: 'unreachable' } };
+      if (/norecipe/.test(`${body.url ?? ''}${body.text ?? ''}`)) return { status: 422, body: { error: 'no_recipe' } };
+      return ok(RECIPE);
+    case 'suggest-swaps':
+      await wait(1000);
+      return ok({
+        ok: true, cached: false,
+        tiers: ['Oat milk', 'Soy milk', 'Tofu'].map((n) => ({ name: n, emoji: '🌱', category: 'dairy_eggs', group: 'protein' })),
+      });
+    case 'weekly-recap':
+      await wait(1500);
+      return ok({ recap: 'A calm week: one shop and nothing ran out. Milk is what you buy most often.' });
+    case 'notify-join':
+      return ok({ ok: true });
+    default:
+      return { status: 404, body: { error: `no helper ${name}` } };
+  }
+}
