@@ -123,6 +123,10 @@ for (const [name, aisle, slug] of [
 for (const [name, aisle, slug] of [
   ['Pepper', 'fruit_veg', 'bell-pepper'], ['Pepper', 'pantry', 'black-pepper'],
   ['Paprika', 'fruit_veg', 'bell-pepper'], ['Paprika', 'pantry', 'paprika'],
+  // Reported from a recipe: "crushed pepper" with a bell pepper beside it.
+  ['crushed pepper', 'pantry', 'black-pepper'], ['crushed pepper', 'fruit_veg', 'black-pepper'],
+  ['Freshly ground black pepper', 'pantry', 'black-pepper'], ['Poivre du moulin', 'pantry', 'black-pepper'],
+  ['Smoked paprika', 'pantry', 'paprika'], ['Papryka', 'pantry', 'paprika'], ['Papryka', 'fruit_veg', 'bell-pepper'], ['Peppers', 'fruit_veg', 'bell-pepper'],
   ['Coriander', 'fruit_veg', 'cilantro'], ['Coriander', 'pantry', 'coriander'],
   ['Tuna', 'pantry', 'tuna-in-oil'], ['Tuna', 'meat_fish', 'tuna'],
   ['Spinach', 'frozen', 'frozen-spinach'], ['Spinach', 'fruit_veg', 'spinach'],

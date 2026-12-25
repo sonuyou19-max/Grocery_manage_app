@@ -287,7 +287,10 @@ const TRICKY = `
   mela=fruit_veg; leche=dairy_eggs; papel higiénico=household; mydło=personal_care; papier
   toaletowy=household; masło orzechowe=pantry; ser=dairy_eggs; wasmiddel=household;
   pindakaas=pantry; zonnebrand=personal_care; appelmoes=pantry; batteries=household; light
-  bulbs=household; paracetamol=personal_care|other; black pepper=pantry; canned
+  bulbs=household; paracetamol=personal_care|other; black pepper=pantry; crushed pepper=pantry;
+  cracked pepper=pantry; pepper powder=pantry; whole peppercorns=pantry; cayenne
+  pepper=pantry; crushed red pepper=pantry; smoked paprika=pantry; red
+  pepper=fruit_veg; chopped pepper=fruit_veg; peppers=fruit_veg; canned
   corn=pantry; corn cakes=pantry; corn flour=pantry; dried herbs=pantry; garlic
   bread=bakery; garlic butter=dairy_eggs; strawberry yoghurt=dairy_eggs; ham and cheese
   pizza=frozen; white wine vinegar=pantry; peanut butter cookies=bakery; frozen

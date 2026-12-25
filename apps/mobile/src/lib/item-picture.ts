@@ -182,6 +182,9 @@ export function pictureFor(name: string, category: ItemCategory = 'other'): stri
     if (food && (category === 'household' || category === 'personal_care') && !CLEANS_TOO.has(slug)) {
       return null;
     }
+    // "Pepper" alone is either one. "Crushed pepper" is the spice, even on a list
+    // that filed it with the vegetables.
+    if (slug === 'black-pepper' && term !== 'pepper') return slug;
     return BY_AISLE[category]?.[slug] ?? slug;
   }
   return null;

@@ -231,3 +231,18 @@ export function looksLikeUrl(input: string): boolean {
 
 /** Category is resolved on the client at add time, so this stays a pure lib. */
 export type Categorize = (name: string) => ItemCategory;
+
+/** One word for the vegetable and for the spice made from it, or named after it. */
+const VEG_OR_SPICE = new Set(['pepper', 'paprika', 'papryka']);
+
+/**
+ * The aisle for one line of a recipe.
+ *
+ * On a list "pepper" is anybody's guess. In a recipe the amount answers it: two
+ * peppers are counted, and the spice comes as "to taste" or by the teaspoon,
+ * which the importer hands over as no amount at all.
+ */
+export function recipeCategory(item: Pick<RecipeItem, 'name' | 'quantity'>, categorize: Categorize): ItemCategory {
+  if (item.quantity == null && VEG_OR_SPICE.has(normalizeKey(item.name))) return 'pantry';
+  return categorize(item.name);
+}

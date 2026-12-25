@@ -321,6 +321,12 @@ const ITEM_EMOJI: Record<string, string> = {
   // The spice, not the vegetable.
   'black pepper': '🧂', 'white pepper': '🧂', 'ground pepper': '🧂', pfeffer: '🧂',
   poivre: '🧂', peper: '🧂', pimienta: '🧂', pepe: '🧂', pieprz: '🧂',
+  // English has one word for both, so what was done to it has to say which.
+  'crushed pepper': '🧂', 'cracked pepper': '🧂', 'powdered pepper': '🧂', 'pepper powder': '🧂',
+  peppercorn: '🧂', 'pepper corn': '🧂', 'lemon pepper': '🧂', 'pink pepper': '🧂',
+  'sichuan pepper': '🧂', 'szechuan pepper': '🧂',
+  'cayenne pepper': '🌶️', cayenne: '🌶️', 'red pepper flakes': '🌶️', 'pepper flakes': '🌶️', 'crushed red pepper': '🌶️',
+  'smoked paprika': '🌶️', 'sweet paprika': '🌶️', 'hot paprika': '🌶️', 'ground paprika': '🌶️',
 };
 
 /**

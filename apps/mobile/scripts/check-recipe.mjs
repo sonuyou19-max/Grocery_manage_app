@@ -43,7 +43,7 @@ const pantryIntel = compileAt(join(LIB, 'pantry-intel.ts'));
 const recipe = compileAt(join(LIB, 'recipe.ts'), (spec) =>
   spec === '@/lib/pantry-intel' ? pantryIntel : {},
 );
-const { cleanRecipeName, scaleQuantity, reviewRows, checkedCount, inPantryCount, looksLikeUrl } =
+const { cleanRecipeName, scaleQuantity, reviewRows, checkedCount, inPantryCount, looksLikeUrl, recipeCategory } =
   recipe;
 
 // The edge function's guards. Deno-only globals are never touched by the pure
@@ -253,6 +253,15 @@ check(
   ).length,
   1,
 );
+
+// "Pepper" is a vegetable or a spice, and in a recipe the amount says which.
+{
+  const aisle = (name, quantity) => recipeCategory({ name, quantity }, () => 'fruit_veg');
+  check('"pepper, to taste" is the spice', aisle('Pepper', null), 'pantry');
+  check('"2 pepper" is the vegetable', aisle('Pepper', 2), 'fruit_veg');
+  check('the same for paprika', [aisle('Paprika', null), aisle('Paprika', 1)].join(), 'pantry,fruit_veg');
+  check('...and nothing else is touched', aisle('Peppers', null), 'fruit_veg');
+}
 
 // A retired item is not a claim about the cupboard.
 check(

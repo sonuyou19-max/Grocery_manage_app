@@ -178,6 +178,17 @@ const TERM_CATEGORY: Record<string, ItemCategory> = {
   rosenwasser: 'pantry',
   'eau de rose': 'pantry',
 
+  // A pepper once; a jar on the spice rack now.
+  cayenne: 'pantry',
+  'cayenne pepper': 'pantry',
+  'red pepper flakes': 'pantry',
+  'pepper flakes': 'pantry',
+  'crushed red pepper': 'pantry',
+  'smoked paprika': 'pantry',
+  'sweet paprika': 'pantry',
+  'hot paprika': 'pantry',
+  'ground paprika': 'pantry',
+
   // Sold frozen, whatever is in them.
   'fish finger': 'frozen',
   'fish stick': 'frozen',

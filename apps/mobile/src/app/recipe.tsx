@@ -27,7 +27,7 @@ import { dedupeByName } from "@/lib/item-dup";
 import { BASKETS, basketTint } from "@/lib/list-tint";
 import { importRecipe, type ImportOutcome } from "@/lib/recipe-import";
 import { usePlusRoute } from "@/lib/plus-route";
-import { looksLikeUrl, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
+import { looksLikeUrl, recipeCategory, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
 import { useGroceries } from "@/store/groceries";
 import { useT } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
@@ -200,7 +200,7 @@ export default function RecipeImportScreen() {
     for (const r of dedupeByName(rows, (row) => row.name)) {
       const parsed = {
         name: r.name,
-        category: categorizeSync(r.name),
+        category: recipeCategory(r, categorizeSync),
         quantity: r.quantity,
         unit: r.unit,
       };

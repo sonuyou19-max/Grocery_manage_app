@@ -19,6 +19,7 @@ import {
   checkedCount,
   cleanRecipeName,
   inPantryCount,
+  recipeCategory,
   reviewRows,
   scaleQuantity,
   type ParsedRecipe,
@@ -165,7 +166,7 @@ export function RecipeReviewSheet({
   /* What will be bought is in the basket and nothing else is, so taking a row
      off takes its picture out, and putting it back drops it in again. */
   const chosen = useMemo<BasketItem[]>(
-    () => rows.filter((r) => r.checked).map((r) => ({ key: r.key, name: r.name, category: categorizeSync(r.name) })),
+    () => rows.filter((r) => r.checked).map((r) => ({ key: r.key, name: r.name, category: recipeCategory(r, categorizeSync) })),
     [rows],
   );
   const basketW = Math.min(width - spacing.lg * 2, 380);
@@ -316,7 +317,7 @@ export function RecipeReviewSheet({
                   <PickRow
                     key={r.key}
                     name={r.name}
-                    category={categorizeSync(r.name)}
+                    category={recipeCategory(r, categorizeSync)}
                     much={much}
                     note={
                       r.state === 'missing'
