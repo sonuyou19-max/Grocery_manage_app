@@ -13,7 +13,7 @@ export default {
       await p.photo('Choose a photo', receiptPhoto);
     });
     await p.step('Waits while it is read', async () => {
-      if (await p.find(/^(read|scan|use|continue|done)/i)) await p.tap(/^(read|scan|use|continue|done)/i);
+      await p.tap(/^Scan$/);
       await p.expect(/Bananas/, 'the things on the receipt should show up', { wait: 15000 });
       await p.expect(/13,05/, 'the total should be the one on the paper', { scroll: true });
     });

@@ -27,8 +27,16 @@ export default {
       await p.tap('Done');
       await p.expect('€ 1,99', 'the new price should show on the list');
     });
+    await p.step('Wants three packs of milk', async () => {
+      await p.tap(/^Milk/);
+      await p.tap('One more');
+      await p.tap('One more');
+      await p.tap('Done');
+      await p.expect(() => server.t.list_items.find((x) => x.list_id === home.weekly.id && x.item_key === 'milk').packs === 3, 'three packs should be saved');
+    });
     await p.step('Goes shopping and ticks everything off', async () => {
       await p.tap('Start shopping');
+      await p.expect(/3 ?[×x]|[×x] ?3/, 'in the shop it should say three packs of milk, or Alex comes home with one');
       for (let i = 0; i < 40; i++) {
         const l = await p.look();
         const open = server.t.list_items.filter((x) => x.list_id === home.weekly.id && !x.checked).map((x) => x.name.toLowerCase());

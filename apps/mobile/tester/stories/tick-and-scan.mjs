@@ -1,0 +1,48 @@
+export default {
+  title: 'Ticks at the car, scans at home',
+  person: 'Alex pays first, ticks the list off afterwards and scans the receipt in the evening.',
+  promise: 'Korb remembers what everything cost',
+  async run({ phone, alex, server, receiptPhoto }) {
+    const home = alex();
+    const p = await phone('alex', { holds: home.me });
+    const today = () => server.t.price_entries.filter((x) => x.item_key === 'coffee' && Date.now() - Date.parse(x.recorded_at) < 864e5).length;
+    await p.step('Ticks off the coffee after paying', async () => {
+      await p.tap(/^Weekly shop/);
+      await p.tap('Start shopping');
+      await p.tap(/^Coffee/, { kind: 'checkbox' });
+      await p.expect(() => today() === 1, 'the tick should be saved as one purchase');
+      await p.tap('Finish shopping');
+      await p.settle();
+    });
+    await p.step('Reads the receipt', async () => {
+      if (!(await p.find('Scan receipt'))) await p.tap(/^Weekly shop/);
+      await p.tap('Scan receipt');
+      await p.photo('Choose a photo', receiptPhoto);
+      await p.tap(/^Scan$/);
+      await p.expect(/Bananas/, 'the things on the receipt should show up', { wait: 15000 });
+      await p.expect('Adds up', 'four lines and the total agree');
+    });
+    await p.step('Gets one price wrong, then leaves out another line', async () => {
+      await p.settle();
+      await p.pg.waitForTimeout(900); // the paper is still sliding in
+      await p.tap(/^Bananas/);
+      await p.expect('Per pack', 'tapping a line should open it');
+      await p.tap(/Edit price per pack/);
+      await p.type(null, '0,69', { clear: true, enter: true });
+      await p.expect(/1,00 off/, 'Korb should notice the missing euro');
+      await p.tap(/^Bananas/);
+      await p.tap(/^Eggs/, { scroll: true });
+      await p.tap('Leave out', { scroll: true });
+      await p.settle();
+      await p.scroll(-9999);
+      await p.expectGone('Adds up', 'a euro is still missing, so the receipt must not be stamped “Adds up”');
+    });
+    await p.step('Saves it', async () => {
+      await p.tap('Import');
+      await p.expect(() => server.t.receipts.length === 1, 'the receipt should be saved');
+      await p.pg.waitForTimeout(800);
+      const n = today();
+      await p.expect(() => n === 1, `the coffee was bought once today, Korb counts it ${n} times`);
+    });
+  },
+};
