@@ -42,8 +42,7 @@ import {
 } from '@/lib/pantry-intel';
 import {
   MISTAKE_WINDOW_MS,
-  recentRecordFor,
-  SESSION_WINDOW_MS,
+  openRecordFor,
   undoableRecordFor,
   type Purchase,
 } from '@/lib/purchase-log';
@@ -128,6 +127,8 @@ export interface PurchaseDetail {
    * right two hours. See lib/receipt-commit.
    */
   at?: number;
+  /** The receipt gave no time of day, so only the day of `at` means anything. */
+  dayOnly?: boolean;
 }
 
 interface PantryIntelContext {
@@ -313,8 +314,8 @@ function toPurchase(
  * drift, and the drift would only show as one household's spend being subtly
  * higher than another's.
  */
-function foldPurchase(existing: Purchase[], entry: Purchase): Purchase[] {
-  const open = recentRecordFor(existing, entry.key, entry.at, SESSION_WINDOW_MS);
+function foldPurchase(existing: Purchase[], entry: Purchase, dayOnly?: boolean): Purchase[] {
+  const open = openRecordFor(existing, entry, dayOnly);
   if (!open) return [{ ...entry, touchedAt: entry.at }, ...existing];
   // Keep the ORIGINAL id and timestamp: this is the same transaction being
   // corrected, not a new one. Moving the timestamp forward would let a long
@@ -487,7 +488,7 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
         const entry = toPurchase(name, category, detail, Date.now());
         if (!entry) return;
         setPurchases((prev) => {
-          const next = trimPurchases(foldPurchase(prev, entry), entry.at);
+          const next = trimPurchases(foldPurchase(prev, entry, detail?.dayOnly), entry.at);
           // Written straight through rather than on a debounced timer: this is
           // the only record a guest has, and losing an entry to a kill
           // mid-timer means a purchase that silently never happened.
@@ -1041,9 +1042,9 @@ function CloudPantryIntelProvider({
         // window, or a genuinely new purchase? The answer decides insert vs
         // update, and it is taken from the same helper the local backend uses
         // so the two cannot disagree.
-        const open = recentRecordFor(purchasesRef.current, entry.key, entry.at, SESSION_WINDOW_MS);
+        const open = openRecordFor(purchasesRef.current, entry, detail?.dayOnly);
         // Optimistic either way, so Insights reflects the shop immediately.
-        applyPurchases(trimPurchases(foldPurchase(purchasesRef.current, entry), entry.at));
+        applyPurchases(trimPurchases(foldPurchase(purchasesRef.current, entry, detail?.dayOnly), entry.at));
 
         const row = {
           household_id: householdId,

@@ -183,6 +183,55 @@ export function recentRecordFor(
   return best;
 }
 
+/** Same day on this phone's calendar. */
+const sameDay = (a: number, b: number): boolean =>
+  new Date(a).toDateString() === new Date(b).toDateString();
+
+/** Two shops, both known, and not the same one. */
+const otherShop = (a: string | null, b: string | null): boolean =>
+  a != null && b != null && a.trim().toLowerCase() !== b.trim().toLowerCase();
+
+/**
+ * The record a new purchase REPLACES, or null when it is a purchase of its own.
+ *
+ * A tick follows the rule above: the item's last record, if this is still the
+ * same shop. A line off a receipt needs a wider one, because a receipt carries
+ * the till's clock and people do not tick by it:
+ *
+ *   - ticked in the aisles, up to two hours before paying (as above);
+ *   - ticked AFTER paying, at the car or while unpacking. That tick lies in
+ *     the receipt's future, which the rule above takes for a broken clock. So
+ *     milk ticked ten minutes after the till was counted twice;
+ *   - a receipt that prints the day and no time, or neither. Then any tick of
+ *     that day is the same shopping, whatever hour we had to assume.
+ *
+ * Two things stay apart. Anything that came off a receipt already: two receipts
+ * on one day are two purchases, and so are two coffees on one receipt. And, when
+ * all we have in common is the day, a tick that names another shop.
+ */
+export function openRecordFor(
+  purchases: Purchase[],
+  entry: Pick<Purchase, 'key' | 'at' | 'store' | 'receiptId'>,
+  dayOnly = false,
+): Purchase | null {
+  if (!entry.receiptId) {
+    return recentRecordFor(purchases, entry.key, entry.at, SESSION_WINDOW_MS);
+  }
+  let best: Purchase | null = null;
+  for (const p of purchases) {
+    if (p.key !== entry.key || p.receiptId) continue;
+    const near = Math.abs(p.at - entry.at) <= SESSION_WINDOW_MS;
+    const thatDay = sameDay(p.at, entry.at) && (dayOnly || p.at > entry.at);
+    // Close to a printed time is proof enough: people plan for one shop and buy
+    // at another. Anything looser wants the shops not to disagree.
+    const sure = near && !dayOnly;
+    const likely = (near || thatDay) && !otherShop(p.store, entry.store);
+    if (!sure && !likely) continue;
+    if (!best || Math.abs(p.at - entry.at) < Math.abs(best.at - entry.at)) best = p;
+  }
+  return best;
+}
+
 /**
  * The record an untick should DELETE, or null if the untick means "we need this
  * again" and the purchase stands.

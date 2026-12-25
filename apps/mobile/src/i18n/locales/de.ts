@@ -419,6 +419,9 @@ const de = {
     withdraw: 'Zurückziehen',
     withdrawFor: 'Anfrage für %{household} zurückziehen',
     withdrawn: 'Anfrage für %{household} zurückgezogen.',
+    letInTitle: 'Du bist dabei',
+    letInBody: 'Die Listen von %{household} sind jetzt auch deine.',
+    letInOpen: 'Öffnen',
   },
   staple: {
     badge: 'Basis',

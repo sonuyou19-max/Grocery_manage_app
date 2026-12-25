@@ -67,6 +67,8 @@ export interface PlannedPurchase {
     /** What the receipt called it — see migration 0039. */
     description: string | null;
     at: number;
+    /** No hour on the paper. See `hourUnknown`. */
+    dayOnly: boolean;
   };
 }
 
@@ -295,7 +297,7 @@ export function listAmount(
  */
 export function isFutureDay(purchasedAt: string | null, now: number): boolean {
   if (!purchasedAt) return false;
-  const bare = /^(\d{4})-(\d{2})-(\d{2})$/.exec(purchasedAt);
+  const bare = DAY_ONLY.exec(purchasedAt);
   let day: Date;
   if (bare) {
     day = new Date(Number(bare[1]), Number(bare[2]) - 1, Number(bare[3]));
@@ -314,10 +316,48 @@ export function isForeign(currency: string | null, own: string | null): boolean 
   return currency != null && own != null && currency !== own;
 }
 
-export function purchaseInstant(purchasedAt: string | null, now: number): number {
-  if (!purchasedAt) return now;
+/**
+ * A date with no time of day: printed that way, or picked on the calendar.
+ *
+ * Midnight on the dot counts as none. It is what a reader asked for a date AND
+ * a time writes when the paper has only the date.
+ */
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})(?:T00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?$/;
+
+/**
+ * What the paper says, as an instant, or null when it says nothing usable.
+ *
+ * A bare day is noon on the shopper's clock, never UTC midnight, which is the
+ * evening before in half the world. Noon today may still be ahead, so not later
+ * than now.
+ */
+export function printedInstant(purchasedAt: string | null, now: number): number | null {
+  if (!purchasedAt) return null;
+  const day = DAY_ONLY.exec(purchasedAt);
+  if (day) {
+    const noon = new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]), 12).getTime();
+    return !isFutureDay(purchasedAt, now) && noon > now ? now : noon;
+  }
   const parsed = Date.parse(purchasedAt);
-  if (!Number.isFinite(parsed)) return now;
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/** A day picked on the calendar, written the way a receipt without a time is. */
+export function bareDay(ms: number): string {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+/** Whether the hour of `purchaseInstant` is ours rather than the paper's. */
+export function hourUnknown(purchasedAt: string | null, now: number): boolean {
+  if (!purchasedAt || DAY_ONLY.test(purchasedAt)) return true;
+  return purchaseInstant(purchasedAt, now) !== printedInstant(purchasedAt, now);
+}
+
+export function purchaseInstant(purchasedAt: string | null, now: number): number {
+  const parsed = printedInstant(purchasedAt, now);
+  if (parsed == null) return now;
   // A year back. Narrow enough that a misread century cannot land.
   const YEAR = 365 * 24 * 60 * 60 * 1000;
   if (parsed < now - YEAR) return now;
@@ -358,6 +398,7 @@ export function planCommit(
   ownCurrency: string | null = null,
 ): CommitPlan {
   const at = purchaseInstant(receipt.purchasedAt, now);
+  const dayOnly = hourUnknown(receipt.purchasedAt, now);
   /*
    * No prices from another currency. The purchase log holds plain numbers, so
    * CHF 7.30 would be counted as € 7.30 in every total and comparison. The
@@ -460,6 +501,7 @@ export function planCommit(
         // price, under an item called "coffee".
         description: displayName(p) === name ? null : displayName(p),
         at,
+        dayOnly,
       },
     });
 

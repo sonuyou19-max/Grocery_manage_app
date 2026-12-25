@@ -417,6 +417,9 @@ const es = {
     withdraw: 'Retirar',
     withdrawFor: 'Retirar tu solicitud para %{household}',
     withdrawn: 'Retiraste tu solicitud para %{household}.',
+    letInTitle: 'Ya estás dentro',
+    letInBody: 'Las listas de %{household} ahora también son tuyas.',
+    letInOpen: 'Abrir',
   },
   staple: {
     badge: 'Básico',

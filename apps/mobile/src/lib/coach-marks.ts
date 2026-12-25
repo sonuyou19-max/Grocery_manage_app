@@ -36,6 +36,10 @@ import { View } from 'react-native';
  * - Decided SYNCHRONOUSLY from a cache hydrated at boot, like onboarding.ts.
  *   Reading storage after mount is what made the welcome tour appear a beat
  *   late, sliding over a screen that had already painted.
+ * - Not on the day the thing itself is new. The delete tip waits for a later
+ *   start of the app: on the very first list it covered the screen exactly when
+ *   somebody reached for "Add item", to teach them to take things off a list
+ *   they were still writing. See WAITS.
  * - Fail closed. If storage cannot be read, nothing is due — a tip that fails
  *   to appear is invisible, and one that appears every launch is a bug report.
  */
@@ -54,12 +58,22 @@ const KEY = 'korb.coachMarks.v1';
  *  both questions and there is no second key to fall out of step. */
 const SKIP_ALL = '__all';
 
+/**
+ * Tips that let one start of the app go by first. The visit that could have
+ * shown one writes `met:` beside it, and it is due from the next start on.
+ */
+const WAITS: ReadonlySet<CoachMark> = new Set<CoachMark>(['listSwipeDelete']);
+const met = (id: CoachMark) => `met:${id}`;
+
 let cache: Record<string, true> | null = null;
+/** What was already in `cache` when the app started, so "earlier" means earlier. */
+let atStart: Record<string, true> = {};
 
 export async function hydrateCoachMarks(): Promise<void> {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     cache = raw ? (JSON.parse(raw) as Record<string, true>) : {};
+    atStart = cache;
   } catch {
     // Unreadable storage means every tip stays hidden rather than every tip
     // reappearing on every launch. See "fail closed" above.
@@ -73,7 +87,7 @@ export async function hydrateCoachMarks(): Promise<void> {
  */
 export function coachMarkDue(id: CoachMark): boolean | null {
   if (cache === null) return null;
-  return !cache[SKIP_ALL] && !cache[id];
+  return !cache[SKIP_ALL] && !cache[id] && (!WAITS.has(id) || atStart[met(id)] === true);
 }
 
 const persist = async (next: Record<string, true>) => {
@@ -91,13 +105,21 @@ export async function markCoachMarkSeen(id: CoachMark): Promise<void> {
   await persist({ ...(cache ?? {}), [id]: true });
 }
 
+/** There was something to point at. For a tip that waits, that starts its wait. */
+async function markCoachMarkMet(id: CoachMark): Promise<void> {
+  if (cache === null || !WAITS.has(id) || cache[met(id)]) return;
+  await persist({ ...cache, [met(id)]: true });
+}
+
 export async function dismissAllCoachMarks(): Promise<void> {
   await persist({ ...(cache ?? {}), [SKIP_ALL]: true });
 }
 
 /** Dev/Settings: let the tips be seen again. */
 export async function resetCoachMarks(): Promise<void> {
-  await persist({});
+  // Asked for by hand, so nothing waits.
+  atStart = Object.fromEntries([...WAITS].map((id) => [met(id), true as const]));
+  await persist(atStart);
 }
 
 export interface TargetRect {
@@ -143,7 +165,9 @@ export function useCoachMark(
   const done = useRef(false);
 
   useEffect(() => {
-    if (!ready || done.current || coachMarkDue(id) !== true) return;
+    if (!ready || done.current) return;
+    void markCoachMarkMet(id);
+    if (coachMarkDue(id) !== true) return;
     const timer = setTimeout(() => {
       ref.current?.measureInWindow((x, y, width, height) => {
         // A zero-sized measurement means the target is not laid out after all

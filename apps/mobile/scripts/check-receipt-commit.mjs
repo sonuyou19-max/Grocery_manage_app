@@ -100,7 +100,7 @@ const { outputText } = ts.transpileModule(source, {
 });
 const mod = await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
 const {
-  planCommit, purchaseInstant, isFutureDay, storeIdFor, listAmount,
+  planCommit, purchaseInstant, printedInstant, hourUnknown, bareDay, isFutureDay, storeIdFor, listAmount,
   canonicalStore, chainsFor, findShops, getSupermarket, shopColors, SUPERMARKETS,
 } = mod;
 
@@ -210,6 +210,21 @@ eq('a receipt from 2087 falls back to now', purchaseInstant('2087-01-01T00:00:00
 eq('tomorrow is not a day anybody shopped', purchaseInstant('2026-08-25T10:00:00Z', NOW), NOW);
 eq('...nor is a day next spring', purchaseInstant('2027-03-01', NOW), NOW);
 eq('yesterday is kept', purchaseInstant('2026-08-23T09:00:00Z', NOW), Date.parse('2026-08-23T09:00:00Z'));
+/*
+ * A receipt with a day and no time. It was filed at UTC midnight, which is a
+ * time nobody printed, and matched only against ticks around one in the morning.
+ */
+const NOON = new Date(2026, 7, 21, 12).getTime();
+eq('a bare day is noon where the shopper is', purchaseInstant('2026-08-21', NOW), NOON);
+eq('...and so is midnight on the dot', purchaseInstant('2026-08-21T00:00:00', NOW), NOON);
+eq('a bare today is never later than now',
+  purchaseInstant('2026-08-24', new Date(2026, 7, 24, 9).getTime()), new Date(2026, 7, 24, 9).getTime());
+eq('a day picked on the calendar comes back as that day', purchaseInstant(bareDay(NOON), NOW), NOON);
+eq('its hour is ours', hourUnknown('2026-08-21', NOW), true);
+eq('...no date at all as well', hourUnknown(null, NOW), true);
+eq('...and a date nobody believes', hourUnknown('2087-01-01T10:00:00Z', NOW), true);
+eq('a printed time is the paper’s', hourUnknown(LAST_NIGHT, NOW), false);
+eq('what was printed is still known when it is not used', printedInstant('2025-01-01T10:00:00Z', NOW), Date.parse('2025-01-01T10:00:00Z'));
 
 /* ----------------------------------------------------- a future date -- */
 
@@ -410,7 +425,7 @@ console.log('\nwhat gets planned');
   eq('packs and amount survive', plan.purchases[1].detail, {
     priceCents: 249, store: 'carrefour', quantity: 500, unit: 'g',
     packs: 2, brand: 'Provital', description: 'Provital toast 500 grams',
-    at: Date.parse(LAST_NIGHT),
+    at: Date.parse(LAST_NIGHT), dayOnly: false,
   });
 }
 

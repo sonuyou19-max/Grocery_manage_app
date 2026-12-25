@@ -71,6 +71,8 @@ const LOCAL_DATA_KEYS = [
   ACTIVE_HOUSEHOLD_KEY,
   // The households themselves, with the names of everyone in them.
   ROSTER_KEY,
+  // Which households they asked to join.
+  'korb.askedHouseholds.v1',
   // A cached paragraph of prose ABOUT the household's shopping week.
   // Both versions: sign-out must not leave the previous account's recap behind,
   // and a device that has not yet been through a v2 write still holds the v1

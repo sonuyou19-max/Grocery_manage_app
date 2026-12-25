@@ -501,6 +501,52 @@ check('a future-stamped record is not "recent"',
   mod.recentRecordFor([{ ...ago(0), at: NOW + 60000 }], 'milk', NOW, mod.SESSION_WINDOW_MS), null);
 check('empty log is handled', mod.recentRecordFor([], 'milk', NOW, mod.SESSION_WINDOW_MS), null);
 
+/* ------------------------------------------ one shopping, ticked and scanned */
+
+/*
+ * The app used to ask the rule above for receipts too, with the till's time as
+ * "now". A tick made after paying is then in the future, so it was skipped as a
+ * broken clock and the coffee was counted twice.
+ */
+{
+  const tick = (time, over = {}) => ({ ...buy('Milk', null, `2026-07-08T${time}`), id: time, ...over });
+  const till = (time, over = {}) =>
+    ({ key: 'milk', at: at(`2026-07-08T${time}`), store: 'rewe', receiptId: 'r1', ...over });
+  const found = (log, line, dayOnly) => mod.openRecordFor(log, line, dayOnly)?.id ?? null;
+
+  check('ticked in the aisles, then paid', found([tick('17:30:00')], till('17:50:00')), '17:30:00');
+  check('ticked at the car, ten minutes after paying', found([tick('18:00:00')], till('17:50:00')), '18:00:00');
+  check('ticked while unpacking, three hours after paying', found([tick('21:00:00')], till('17:50:00')), '21:00:00');
+  check('a day and no time: any tick of that day', found([tick('18:00:00')], till('12:00:00'), true), '18:00:00');
+  check('...or of that morning', found([tick('08:15:00')], till('12:00:00'), true), '08:15:00');
+  check('the nearest tick wins', found([tick('20:30:00'), tick('17:40:00')], till('17:50:00')), '17:40:00');
+  check('past midnight is still the same shopping',
+    mod.openRecordFor([{ ...tick('17:00:00'), id: 'x', at: at('2026-07-09T00:20:00') }], till('23:50:00'))?.id, 'x');
+
+  check('this morning is another shopping when the till says evening', found([tick('09:00:00')], till('17:50:00')), null);
+  check('the day before is another shopping',
+    found([{ ...tick('18:00:00'), at: at('2026-07-07T18:00:00') }], till('12:00:00'), true), null);
+  check('another item is another item', found([tick('18:00:00')], till('17:50:00', { key: 'bread' })), null);
+  check('two receipts on one day are two purchases',
+    found([tick('17:40:00', { receiptId: 'r0' })], till('17:50:00')), null);
+  check('two coffees on one receipt are two purchases',
+    found([tick('17:50:00', { receiptId: 'r1' })], till('17:50:00')), null);
+  check('same day, but ticked for another shop', found([tick('09:00:00', { store: 'lidl' })], till('12:00:00'), true), null);
+  check('planned for one shop, bought at another, once',
+    found([tick('17:55:00', { store: 'lidl' })], till('17:50:00')), '17:55:00');
+
+  // A tick has no receipt, and keeps the rule it always had.
+  check('a tick still replaces its own shop', found([tick('17:00:00')], till('17:50:00', { receiptId: null })), '17:00:00');
+  check('a tick still ignores a record from the future', found([tick('18:00:00')], till('17:50:00', { receiptId: null })), null);
+}
+// Both stores of purchases have to ask the same question, or a signed-out phone
+// and a household count differently.
+{
+  const intel = readFileSync(join(here, '..', 'src', 'store', 'pantry-intel.tsx'), 'utf8');
+  check('the phone and the household ask the same rule', (intel.match(/openRecordFor\(/g) ?? []).length, 2);
+  check('...and nobody asks the old one', /recentRecordFor\(/.test(intel), false);
+}
+
 /* ------------------------------------------- what an untick is allowed to undo */
 
 /*

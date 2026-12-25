@@ -602,11 +602,17 @@ export function pickerOptions(
  * So the last comparison happens here, against the number in front of the
  * shopper, using the amounts they can actually see.
  *
- * It is deliberately silent unless EVERY line is included. Unticking one is a
- * normal thing to do and would trip this on the first tap, which is exactly the
- * reasoning that kept the footer from comparing anything at all until now. The
- * fix is not to compare less; it is to compare only when the comparison means
- * something.
+ * EVERY line counts, ticked or not. Leaving one out of the import does not
+ * change what the shop charged, so the paper still has to add up with it.
+ *
+ * This used to go silent as soon as anything was unticked, on the reasoning
+ * that the sums then legitimately differ. They only differ if you compare the
+ * ticked ones. And silence is not neutral here: the review screen takes "no gap"
+ * for "it adds up", so a wrong price plus any unticked line made the warning
+ * disappear and put the "Adds up" stamp back.
+ *
+ * One exception. A line the shopper left out because it was never on the paper
+ * is what makes the rest fit, so the ticked lines on their own may match too.
  */
 export function offBy(
   purchases: readonly ReceiptPurchase[],
@@ -616,8 +622,6 @@ export function offBy(
   discountCents: number,
 ): number | null {
   if (paidCents == null) return null;
-  // Anything left out makes the sums legitimately differ.
-  if (includedCount(purchases, decisions) !== purchases.length) return null;
 
   /*
    * Deposits and discounts are money on the receipt and never purchases, so
@@ -627,7 +631,9 @@ export function offBy(
    * has had taken off already: those are in its row.
    */
   const expected = paidCents - depositCents - discountCents - savedOnRows(purchases);
-  const diff = includedTotal(purchases, decisions) - expected;
+  const printed = purchases.reduce((n, p) => n + (decisions.get(p.key)?.priceCents ?? p.priceCents), 0);
   // A cent or two is rounding on a weighed line, not a misread row.
-  return Math.abs(diff) <= 2 ? null : diff;
+  const fits = (total: number) => Math.abs(total - expected) <= 2;
+  if (fits(printed) || fits(includedTotal(purchases, decisions))) return null;
+  return printed - expected;
 }

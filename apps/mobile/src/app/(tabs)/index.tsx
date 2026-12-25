@@ -21,6 +21,7 @@ import { PlusBadge } from "@/components/plus-badge";
 import { HouseholdNudge } from "@/components/household-nudge";
 import { SyncNote } from "@/components/sync-note";
 import { JoinRequests } from "@/components/join-requests";
+import { LetIn } from "@/components/let-in";
 import { PendingJoins } from "@/components/pending-joins";
 import { TrialNudge } from "@/components/trial-nudge";
 import { WeekCard } from "@/components/week-card";
@@ -320,6 +321,7 @@ function Lists() {
             approval step at all. */}
         <JoinRequests />
         <PendingJoins />
+        <LetIn />
 
         {/* Renders nothing at all unless a free month is genuinely days from
             ending on an account that could act on it. See the component. */}

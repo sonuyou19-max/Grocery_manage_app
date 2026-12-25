@@ -313,7 +313,7 @@ const ShopRow = memo(function ShopRow({
   onClaim: (item: Item) => void;
 }) {
   const { colors } = useTheme();
-  const amount = useLocale().amount(it.quantity, it.unit);
+  const amount = useLocale().amount(it.quantity, it.unit, it.packs);
   return (
     <View
       style={divided && [styles.divided, { borderTopColor: colors.line }]}

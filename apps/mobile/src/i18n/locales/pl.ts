@@ -456,6 +456,9 @@ const pl = {
     withdraw: 'Wycofaj',
     withdrawFor: 'Wycofaj prośbę o dołączenie do %{household}',
     withdrawn: 'Wycofano prośbę o dołączenie do %{household}.',
+    letInTitle: 'Masz dostęp',
+    letInBody: 'Listy %{household} są teraz także twoje.',
+    letInOpen: 'Otwórz',
   },
   staple: {
     badge: 'Podstawa',

@@ -79,8 +79,10 @@ import {
 import {
   claimReceipt,
   isForeign,
+  bareDay,
   isFutureDay,
   planCommit,
+  printedInstant,
   purchaseInstant,
   type ListRow,
 } from '@/lib/receipt-commit';
@@ -502,14 +504,15 @@ export default function ReceiptReviewScreen() {
    * header shows the instant that will be used, and says when the printed one
    * was not believed.
    */
-  const chosen = purchaseInstant(receipt.purchasedAt, Date.now());
-  const printed = receipt.purchasedAt ? Date.parse(receipt.purchasedAt) : NaN;
+  const now = Date.now();
+  const chosen = purchaseInstant(receipt.purchasedAt, now);
+  const printed = printedInstant(receipt.purchasedAt, now);
   /*
    * A date still to come is left BLANK rather than shown. It is a misread —
    * 13 Oct read as 19 Oct — and displaying it would invite the shopper to
    * accept it. See isFutureDay. The import refuses until a day is picked.
    */
-  const dateBlank = isFutureDay(receipt.purchasedAt, Date.now());
+  const dateBlank = isFutureDay(receipt.purchasedAt, now);
   const when = {
     label: dateBlank
       ? t('receipt.datePick')
@@ -520,7 +523,7 @@ export default function ReceiptReviewScreen() {
         }),
     // Only when the paper gave a date AND we declined to use it. A receipt with
     // no legible date at all is ordinary and needs no explaining.
-    substituted: !dateBlank && Number.isFinite(printed) && printed !== chosen,
+    substituted: !dateBlank && printed != null && printed !== chosen,
   };
   const dateInvalid = dateFlagged && dateBlank;
 
@@ -1103,7 +1106,7 @@ export default function ReceiptReviewScreen() {
                   <View style={[styles.note, { backgroundColor: ink.yolk }]}>
                     <Text style={[type.sub, { color: ink.yolkInk }]}>
                       {t('receipt.dateSubstituted', {
-                        printed: new Date(printed).toLocaleDateString(language, {
+                        printed: new Date(printed ?? chosen).toLocaleDateString(language, {
                           day: 'numeric',
                           month: 'short',
                           year: 'numeric',
@@ -1295,8 +1298,8 @@ export default function ReceiptReviewScreen() {
                 {t(amending ? 'receipt.logging' : 'receipt.importing', { count })}
               </Text>
               <Text style={[type.h2, { color: colors.ink }]}>{money(total)}</Text>
-              {/* Only when every line is in and the gap is real. A receipt that
-                  adds up says nothing here. */}
+              {/* Only when the gap is real. A receipt that adds up says nothing
+                  here. */}
               {dateInvalid && (
                 <Text style={[type.label, { color: colors.crit }]}>
                   {t('receipt.dateRequired')}
@@ -1358,10 +1361,9 @@ export default function ReceiptReviewScreen() {
         receipt cannot have been printed tomorrow, and a shop dated forward
         stops the item ever coming due with nothing on screen to say why.
 
-        Stored back as an ISO string because that is what `purchasedAt` is —
-        it came off the paper that way and purchaseInstant parses it. Noon
-        local, which is what DayPicker hands back; midnight is the boundary a
-        timezone conversion moves across.
+        Stored back as the bare day, which is all that was picked: a receipt
+        with no time on it. The hour is then nobody's claim, so anything ticked
+        that day is taken for the same shopping. See openRecordFor.
       */}
       <Sheet
         visible={pickingDate}
@@ -1377,7 +1379,7 @@ export default function ReceiptReviewScreen() {
             <DayPicker
               value={dateBlank ? Date.now() : chosen}
               onChange={(ms) => {
-                setEdits((e) => ({ ...e, purchasedAt: new Date(ms).toISOString() }));
+                setEdits((e) => ({ ...e, purchasedAt: bareDay(ms) }));
                 setPickingDate(false);
               }}
             />

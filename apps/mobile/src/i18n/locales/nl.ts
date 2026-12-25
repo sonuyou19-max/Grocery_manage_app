@@ -418,6 +418,9 @@ const nl = {
     withdraw: 'Intrekken',
     withdrawFor: 'Je verzoek voor %{household} intrekken',
     withdrawn: 'Verzoek voor %{household} ingetrokken.',
+    letInTitle: 'Je doet mee',
+    letInBody: 'De lijsten van %{household} zijn nu ook van jou.',
+    letInOpen: 'Openen',
   },
   staple: {
     badge: 'Basis',

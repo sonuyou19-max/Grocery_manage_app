@@ -548,12 +548,23 @@ console.log('\noffBy — the last comparison');
     null,
   );
 
+  // Leaving a line out does not change what the shop charged. This went silent
+  // instead, and silence puts the "Adds up" stamp back on a wrong receipt.
+  const without = (d, ...keys) => keys.reduce((x, k) => setInclude(x, k, false), d);
   eq(
-    'nothing is claimed when a line has been excluded',
-    offBy(drifted, setInclude(initialDecisions(drifted, new Map()), 'd0', false), paid, 0, 0),
-    null,
+    'a wrong price is still wrong after leaving another line out',
+    offBy(drifted, without(initialDecisions(drifted, new Map()), 'd0'), paid, 0, 0),
+    gap,
   );
-  console.log('       (unticking one is normal and would trip this on the first tap)');
+  eq('...and after leaving the wrong one out', offBy(
+    delhaize, without(setPrice(asRead, 'd3', 205), 'd3'), paid, 0, 0,
+  ), -100);
+  eq('leaving lines out of a good receipt says nothing',
+    offBy(delhaize, without(asRead, 'd0', 'd3', 'd9'), paid, 0, 0), null);
+  const extra = [...delhaize, buy('ghost', 'not on the paper', 999)];
+  const withGhost = initialDecisions(extra, new Map());
+  eq('a line that was never on the paper is noticed', offBy(extra, withGhost, paid, 0, 0), 999);
+  eq('...and leaving it out settles it', offBy(extra, without(withGhost, 'ghost'), paid, 0, 0), null);
 
   eq('nor when the receipt printed no total', offBy(drifted, asRead, null, 0, 0), null);
 
@@ -1167,7 +1178,7 @@ assert(
 }
 
 assert(
-  /purchaseInstant\(receipt\.purchasedAt, Date\.now\(\)\)/.test(sheet),
+  /purchaseInstant\(receipt\.purchasedAt, now\)/.test(sheet),
   'the header shows the instant the IMPORT will use',
   'showing receipt.purchasedAt instead lets the screen say 2028 while the write files under today, with nothing saying so',
 );

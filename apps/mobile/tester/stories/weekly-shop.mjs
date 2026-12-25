@@ -36,7 +36,7 @@ export default {
     });
     await p.step('Goes shopping and ticks everything off', async () => {
       await p.tap('Start shopping');
-      await p.expect(/3 ?[×x]|[×x] ?3/, 'in the shop it should say three packs of milk, or Alex comes home with one');
+      await p.expect(/^3 × 2 L$/, 'in the shop it should say three packs of milk, or Alex comes home with one');
       for (let i = 0; i < 40; i++) {
         const l = await p.look();
         const open = server.t.list_items.filter((x) => x.list_id === home.weekly.id && !x.checked).map((x) => x.name.toLowerCase());

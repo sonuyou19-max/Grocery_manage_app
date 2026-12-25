@@ -418,6 +418,9 @@ const fr = {
     withdraw: 'Retirer',
     withdrawFor: 'Retirer votre demande pour %{household}',
     withdrawn: 'Demande pour %{household} retirée.',
+    letInTitle: 'Demande acceptée',
+    letInBody: 'Les listes de %{household} sont maintenant partagées avec vous.',
+    letInOpen: 'Ouvrir',
   },
   staple: {
     badge: 'Essentiel',

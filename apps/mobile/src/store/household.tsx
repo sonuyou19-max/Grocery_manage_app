@@ -182,6 +182,14 @@ interface HouseholdContext {
   /** This user's own pending asks, waiting on somebody else's owner. */
   outgoingRequests: JoinRequest[];
   /**
+   * Households this user asked to join and now belongs to, until they have
+   * been told. Choosing one, or `acknowledgeLetIn`, takes it off.
+   */
+  letInto: Household[];
+  /** Go to one of them on their behalf, with the telling still to do. */
+  enterLetIn: (householdId: string) => void;
+  acknowledgeLetIn: (householdId: string) => void;
+  /**
    * Ask to join. Returns 'member' when the code names a household this user is
    * already in, which is a no-op rather than a request.
    */
@@ -249,6 +257,8 @@ const ACTIVE_KEY = 'korb.activeHousehold.v1';
  * was ticked off them as a guest's purchases, in a log that nothing ever sends.
  */
 const ROSTER_KEY = 'korb.roster.v1';
+/** Households this person has asked to join. Cleared on sign-out, like the rest. */
+const ASKED_KEY = 'korb.askedHouseholds.v1';
 
 interface Roster {
   userId: string;
@@ -368,10 +378,58 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
       .finally(() => setRestored(true));
   }, []);
 
-  const setActiveHousehold = useCallback((householdId: string) => {
+  /**
+   * The households this person has asked to join, kept on the phone.
+   *
+   * A yes is silent: the request leaves the pending list and a household joins
+   * the roster, and neither says it was the answer. Knowing what was asked is
+   * what turns the pair into "you're in". On the phone, because the yes usually
+   * comes while the app is closed. Null until read.
+   *
+   * A no needs nothing taken off again. That household never turns up in the
+   * roster, so its id sits here and means nothing.
+   */
+  const [asked, setAsked] = useState<{ userId: string; homes: readonly string[] } | null>(null);
+  const me = user?.id ?? null;
+  useEffect(() => {
+    setAsked(null);
+    if (!me) return;
+    let alive = true;
+    AsyncStorage.getItem(ASKED_KEY)
+      .then((raw) => (raw ? (JSON.parse(raw) as { userId: string; homes: string[] }) : null))
+      .catch(() => null)
+      .then((saved) => {
+        if (alive) setAsked({ userId: me, homes: saved?.userId === me ? saved.homes : [] });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [me]);
+  useEffect(() => {
+    if (asked) AsyncStorage.setItem(ASKED_KEY, JSON.stringify(asked)).catch(() => {});
+  }, [asked]);
+
+  const acknowledgeLetIn = useCallback((householdId: string) => {
+    setAsked((prev) =>
+      prev?.homes.includes(householdId)
+        ? { ...prev, homes: prev.homes.filter((id) => id !== householdId) }
+        : prev,
+    );
+  }, []);
+
+  const enterLetIn = useCallback((householdId: string) => {
     setActiveId(householdId);
     AsyncStorage.setItem(ACTIVE_KEY, householdId).catch(() => {});
   }, []);
+
+  const setActiveHousehold = useCallback(
+    (householdId: string) => {
+      enterLetIn(householdId);
+      // Choosing it is knowing about it.
+      acknowledgeLetIn(householdId);
+    },
+    [enterLetIn, acknowledgeLetIn],
+  );
 
   /**
    * Take up a household we have just been handed, and switch to it.
@@ -630,6 +688,20 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
     [requests, user?.id],
   );
 
+  useEffect(() => {
+    if (!asked || asked.userId !== me) return;
+    // Not one we are in already: a yes that lands between the two queries
+    // leaves the request looking pending for one more round.
+    const fresh = outgoingRequests
+      .map((r) => r.household_id)
+      .filter((id) => !asked.homes.includes(id) && !households.some((h) => h.id === id));
+    if (fresh.length > 0) setAsked({ ...asked, homes: [...asked.homes, ...fresh] });
+  }, [asked, me, outgoingRequests, households]);
+  const letInto = useMemo(
+    () => (asked?.userId === me ? households.filter((h) => asked?.homes.includes(h.id)) : []),
+    [households, asked, me],
+  );
+
   const household = useMemo(
     () => households.find((h) => h.id === activeId) ?? households[0] ?? null,
     [households, activeId],
@@ -769,6 +841,9 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
       },
       incomingRequests,
       outgoingRequests,
+      letInto,
+      enterLetIn,
+      acknowledgeLetIn,
       isOwnerOf: (householdId) =>
         (byHousehold[householdId] ?? []).some(
           (m) => m.user_id === user?.id && m.role === 'owner',
@@ -923,6 +998,9 @@ export function HouseholdProvider({ children }: PropsWithChildren) {
       adoptHousehold,
       incomingRequests,
       outgoingRequests,
+      letInto,
+      enterLetIn,
+      acknowledgeLetIn,
       language,
       members,
       byHousehold,

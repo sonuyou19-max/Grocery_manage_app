@@ -48,14 +48,9 @@ export default {
       await r.away();
       if (!(await r.find('Lists', { kind: 'tab' }))) await r.back();
       if (await r.find('Lists', { kind: 'tab' })) await r.tap('Lists');
-      if (!(await r.sees('Weekly shop', { wait: 5000 }))) {
-        await r.shot();
-        r.note('hard to find', `after Alex said yes, Robin’s phone still shows Robin’s own empty home and says nothing about the new one. I see: ${(await r.look()).words.slice(0, 9).join(' / ')}`);
-        await r.tap(/home/i);
-        await r.shot();
-        await r.tap(/^Home/);
-      }
-      await r.expect('Weekly shop', 'the shared list should appear on Robin’s phone', { wait: 9000 });
+      await r.expect('You’re in', 'Robin should be told that Alex said yes');
+      await r.expect('Weekly shop', 'and see the shared list without looking for it', { wait: 9000 });
+      await r.shot();
       await r.tap(/^Weekly shop/);
       await r.expect('Tomatoes');
     });

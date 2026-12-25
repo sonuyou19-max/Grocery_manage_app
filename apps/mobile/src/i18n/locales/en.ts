@@ -429,6 +429,9 @@ const en = {
     withdraw: 'Withdraw',
     withdrawFor: 'Withdraw your request to join %{household}',
     withdrawn: 'Withdrew your request to join %{household}.',
+    letInTitle: 'You’re in',
+    letInBody: 'The lists of %{household} are yours too now.',
+    letInOpen: 'Open',
   },
   staple: {
     badge: 'Staple',

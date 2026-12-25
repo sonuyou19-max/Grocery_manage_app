@@ -281,7 +281,9 @@ function ListDetail() {
    */
   const firstOpenId = grouped.find((g) => g.items.length > 0)?.items[0]?.id ?? null;
   const coachRef = useRef<ComponentRef<typeof View> | null>(null);
-  const deleteCoach = useCoachMark("listSwipeDelete", firstOpenId != null, coachRef);
+  // Never over somebody who is doing something: typing, or in a sheet.
+  const idle = focused && !adding && !quickAdd && !pickingSource && sheetItemId == null;
+  const deleteCoach = useCoachMark("listSwipeDelete", firstOpenId != null && idle, coachRef);
 
   /*
    * What a row can ask for, as functions that never change identity — so ticking

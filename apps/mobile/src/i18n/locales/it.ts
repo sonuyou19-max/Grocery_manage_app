@@ -417,6 +417,9 @@ const it = {
     withdraw: 'Ritira',
     withdrawFor: 'Ritira la tua richiesta per %{household}',
     withdrawn: 'Richiesta per %{household} ritirata.',
+    letInTitle: 'Sei dentro',
+    letInBody: 'Ora le liste di %{household} sono anche tue.',
+    letInOpen: 'Apri',
   },
   staple: {
     badge: 'Essenziale',

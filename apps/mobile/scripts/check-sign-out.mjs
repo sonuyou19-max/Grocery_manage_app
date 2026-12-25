@@ -70,6 +70,7 @@ const HOUSE = {
   'korb.pantryIntel.cloud.H': '{}',
   'korb.purchaseLog.cloud.H': '[]',
   'korb.weeklyRecap.v2': '{}',
+  'korb.askedHouseholds.v1': JSON.stringify({ userId: 'u', homes: ['H2'] }),
   'korb.locale.v1': '{}',
   'korb.loyaltyCards.v1.u': '[]',
   'korb.profileName.v1.u': 'Alex',

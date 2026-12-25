@@ -41,8 +41,18 @@ interface LocaleValue {
   money: (minorUnits: number) => string;
   /** The same, for money that is not the reader's own: a receipt from abroad. */
   moneyIn: (minorUnits: number, currency: string) => string;
-  /** "0,75 kg", "2 Stk.", or a bare count. Null when nobody said how much. */
-  amount: (quantity: number | null | undefined, unit: string | null | undefined) => string | null;
+  /**
+   * "0,75 kg", "2 Stk.", or a bare count. Null when nobody said how much.
+   *
+   * With more than one pack it says how many: "3 × 2 L", or "×3" when the pack
+   * has no size. `quantity` is what is in ONE pack, so leaving the count out
+   * sends somebody home with one carton instead of three.
+   */
+  amount: (
+    quantity: number | null | undefined,
+    unit: string | null | undefined,
+    packs?: number | null,
+  ) => string | null;
   /** The unit alone. Only pieces have a word; g and ml are the same everywhere. */
   unitName: (unit: string) => string;
 }
@@ -73,12 +83,15 @@ const unitIn = (unit: string, language: string): string =>
 function amountIn(
   quantity: number | null | undefined,
   unit: string | null | undefined,
+  packs: number | null | undefined,
   region: string,
   language: string,
 ): string | null {
-  if (quantity == null) return null;
+  const count = packs != null && packs > 1 ? Math.round(packs) : 1;
+  if (quantity == null) return count > 1 ? `×${count}` : null;
   const number = String(Math.round(quantity * 1000) / 1000).replace('.', decimalMarkFor(region));
-  return unit ? `${number} ${unitIn(unit, language)}` : number;
+  const size = unit ? `${number} ${unitIn(unit, language)}` : number;
+  return count > 1 ? `${count} × ${size}` : size;
 }
 
 export function LocaleProvider({ children }: PropsWithChildren) {
@@ -152,7 +165,7 @@ export function LocaleProvider({ children }: PropsWithChildren) {
       // still shops in a country that writes € 2,49. See Region.decimal.
       money: (minor) => formatMoney(minor, currency, region),
       moneyIn: (minor, other) => formatMoney(minor, other, region),
-      amount: (quantity, unit) => amountIn(quantity, unit, region, language),
+      amount: (quantity, unit, packs) => amountIn(quantity, unit, packs, region, language),
       unitName: (unit) => unitIn(unit, language),
     };
   }, [region, language, saved, ready, setLocale]);
