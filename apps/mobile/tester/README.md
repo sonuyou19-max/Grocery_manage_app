@@ -3,7 +3,7 @@
 Invented people use the real app on a pretend phone. They tap, type, lose the signal and share a list, and everything is written down with pictures and films.
 
 ```
-pnpm tester                    every story, about two minutes
+pnpm tester                    every story, two to three minutes
 pnpm tester couple recipe      only these
 pnpm tester:live start alex    a phone you steer yourself, one step at a time
 ```

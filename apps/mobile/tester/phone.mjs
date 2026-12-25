@@ -27,7 +27,7 @@ export function playwright() {
 }
 
 /** The browser's own chatter, which no phone would ever print. */
-const NOISE = /Download the React DevTools|net::ERR|Failed to load resource|useNativeDriver|shadow\*|pointerEvents is deprecated|\[expo-notifications\]|not fully supported on web|expo-av|Animated:|Require cycle|BackHandler is not supported on web/i;
+const NOISE = /Download the React DevTools|net::ERR|Failed to load resource|useNativeDriver|shadow\*|pointerEvents is deprecated|\[expo-notifications\]|not fully supported on web|expo-av|Animated:|Require cycle|BackHandler is not supported on web|Invalid DOM property/i;
 
 const ESC = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pattern = (what) => (what instanceof RegExp ? { src: what.source, flags: what.flags.replace('g', '') } : { src: ESC(what), flags: 'i', text: String(what).toLowerCase() });
@@ -376,8 +376,12 @@ function inside() {
   /** Faded away, or hidden by an ancestor. */
   const shown = (e) => {
     let o = 1;
+    let away = false;
     for (let x = e; x && x !== document.documentElement; x = x.parentElement) {
       const s = getComputedStyle(x);
+      // A tab that is not the current one lies, complete, behind it.
+      away ||= x.getAttribute('aria-hidden') === 'true';
+      if (away && +s.zIndex < 0) return false;
       if (s.display === 'none' || s.visibility === 'hidden') return false;
       if (x.getAttribute('aria-hidden') === 'true' && x.dataset.korb !== '1' && !x.closest('[data-korb]')) {
         if (s.pointerEvents === 'none' && +s.opacity < 0.05) return false;

@@ -27,7 +27,7 @@ The first start builds the app and can take a minute. If a command waits for mor
 
 ## The ready-made stories
 
-`node tester/run.mjs` lets twelve invented people live through a whole shopping life in about two minutes, films them, and writes `tester/out/report/index.html`. `node tester/run.mjs couple recipe` runs only those. Give the command at least 5 minutes. Run the stories first when you are asked about the app as a whole: they cover what the store text promises. Then use the live phone for what they do not cover, and for anything they flag, because a story can also be wrong.
+`node tester/run.mjs` lets a cast of invented people live through a whole shopping life in two to three minutes, films them, and writes `tester/out/report/index.html`. `node tester/run.mjs couple recipe` runs only those. Give the command at least 5 minutes. Run the stories first when you are asked about the app as a whole: they cover what the store text promises. Then use the live phone for what they do not cover, and for anything they flag, because a story can also be wrong.
 
 ## What to do
 
