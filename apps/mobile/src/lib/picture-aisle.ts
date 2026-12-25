@@ -103,14 +103,14 @@ const AISLES: Record<Exclude<ItemCategory, 'other'>, string> = {
  */
 const NO_PICTURE: Partial<Record<ItemCategory, string>> = {
   fruit_veg:
-    'bouquet garni,bouquets garnis,menta,parsley root,petersilienwurzel,wurzelpetersilie,persil racine,peterseliewortel,korzen pietruszki,' +
+    'bouquet garni,bouquets garnis,menta,parsley root,petersilienwurzel,wurzelpetersilie,persil racine,peterseliewortel,korzen pietruszki,bottle gourd,lauki,dudhi,ridge gourd,snake gourd,drumsticks vegetable,moringa pods,fenugreek leaves,fresh fenugreek leaves,methi leaves,fresh methi leaves,' +
     'korzenia pietruszki,pietruszki korzen,radice di prezzemolo,elderflower,holunderbluten,salsify,schwarzwurzeln,puntarelle,friarielli,cime di rapa,grelos',
   dairy_eggs:
     'margarine,margaryna,margaryny,margarina,reblochon,stracchino,scamorza,provola,crescenza,taleggio,caciocavallo,cantal,' +
-    'morbier,idiazabal,cabrales,mimolette,leicester,red leicester,double gloucester,wensleydale,oscypek,bundz,vla,custard,vanillevla',
+    'morbier,idiazabal,cabrales,mimolette,leicester,red leicester,double gloucester,wensleydale,oscypek,bundz,vla,custard,vanillevla,khoya,khoa,mawa',
   meat_fish:
     'fleischwurst,lyoner,shoarmareepjes,shoarmavlees,gyros,gyrosfleisch,sucuk,nduja,lardo,lonzino,cotechino,andouillette,rillettes,' +
-    'kaszanka,parowek,kabanosy,kabanosow,anchoas frescas,boquerones,sardinas frescas,sepia,seppie',
+    'kaszanka,parowek,kabanosy,kabanosow,anchoas frescas,boquerones,sardinas frescas,sepia,seppie,pomfret,rohu,rohu fish,bone in chicken',
   bakery: 'wraps,pitas,brioche buns,hamburger buns,crumpets,krentenbollen,beschuit,' +
     'biscuits,digestive biscuits,digestives,graham crackers,graham cracker crumbs,kekse,butterkekse,petit beurre,petits beurre,' +
     'galletas maria,galletas,biscotti secchi,biscotti digestive,speculoos,speculaas,koekjes,biscuitjes,herbatniki,herbatnikow',
@@ -128,7 +128,10 @@ const NO_PICTURE: Partial<Record<ItemCategory, string>> = {
     'selleriesamen,fond de veau,rinderfond,kalbsfond,kalfsfond,bouillon de boeuf,brodo di manzo,' +
     'caldo de carne,bulion wolowy,bulionu wolowego,olio di colza,' +
     'aceite de colza,raapolie,marzipan,massepain,mazapan,marzapane,marsepein,marcepan,marcepanu,yeast extract,liquid smoke,xanthan gum,' +
-    'lebensmittelfarbe,zimtzucker,sahnesteif,tortenguss,gelierzucker,geleisuiker,pudding mix,pie filling',
+    'lebensmittelfarbe,zimtzucker,sahnesteif,tortenguss,gelierzucker,geleisuiker,pudding mix,pie filling,' +
+    'mace,blade mace,mace blades,ground mace,javitri,macis,muskatblute,foelie,macia,kwiat muszkatolowy,dried rose petals,rose petals,rosenblatter,getrocknete rosenblatter,petales de rose,' +
+    'petalos de rosa,petali di rosa,rozenblaadjes,platki rozy,papad,papadum,papadums,poppadoms,sambar powder,sambar masala,rasam powder,chana masala powder,kewra water,kewra essence,' +
+    'tapioca pearls,sabudana,sago,flattened rice,mustard oil,dry mango powder,stone flower,black salt,kala namak',
   drinks:
     'sherry,dry sherry,marsala,limoncello,cidre,cidre brut,cidre doux,cider,dry cider,sidra,apfelwein,grand marnier,cointreau,triple sec,kirsch,kirschwasser,' +
     'armagnac,grappa,madeira,vin santo,vino marsala,shaoxing wine,cooking wine,kochwein,weinbrand,spirytus,spirytusu,likier,likieru,baileys,kahlua',

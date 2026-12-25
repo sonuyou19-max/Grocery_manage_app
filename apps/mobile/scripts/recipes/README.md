@@ -1,6 +1,6 @@
 # The saved recipes
 
-74 recipes in the seven languages of the app, about 1,500 ingredient names, and
+75 recipes in the seven languages of the app, about 1,600 ingredient names, and
 what must come out of each. They are here so that every change to the recipe import
 can be tested against the same recipes as the last one.
 

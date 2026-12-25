@@ -441,6 +441,23 @@ assert('a short accidental prefix does not ground a word', !groundedIn('oil', 'o
   check('letters that are always capitals stay', __test.cleanTitle('BBQ SPARERIBS'), 'BBQ Spareribs');
 }
 
+// "45 Mins+ / 4 People / the title", twenty lines above the list, and further down
+// the servings of six other recipes.
+{
+  const facts = ['CUISINE', 'Indian', 'SEASON', 'Always', 'OCCASION', 'Party', 'MEAL', 'Dinner', 'SPECIALITY', 'Rice', 'EASY', 'Watch'].map((l) => `<div>${l}</div>`).join('');
+  const list = ['2 onions', '500 g rice', '3 cloves', '1 cup yogurt'].map((l) => `<li>${l}</li>`).join('');
+  const text = __test.visibleLines(`<body><div>45 Mins+</div><div>4 People</div><h1>Royal Dum Pulao</h1><p>Rice with spices.</p>${facts}<h2>Ingredients</h2><ul>${list}</ul><div>3 People</div><h3>Mutton Pulao</h3></body>`);
+  const beside = __test.besideTitle(text, 'Royal Dum Pulao Recipe | Quick & Aromatic - Acme Rice');
+  check('the servings beside the title are found', __test.servingsIn(beside), 4);
+  check('and never those of another recipe', __test.servingsIn(__test.besideTitle(text.replace('4 People', ''), 'Royal Dum Pulao')), null);
+}
+
+// Two amounts of one thing.
+check('a plus sign joins two amounts', line.readLine('¾ cup + 6 tablespoons of fried onion, for garnishing').name, 'fried onion');
+check('and they add up', line.quantityOf(line.readLine('1 cup plus 2 tablespoons milk')), { quantity: 270, unit: 'ml' });
+check('grams too', line.quantityOf(line.readLine('200 g + 50 g butter')), { quantity: 250, unit: 'g' });
+check('grams and a spoon do not', line.quantityOf(line.readLine('150 g + 1 EL Zucker')), { quantity: 150, unit: 'g' });
+
 // Polish bends the word after an amount. Its ending may be put back; the word may not change.
 for (const [said, shelf] of [
   ['500 g białej kapusty', 'biała kapusta'], ['6 jajek', 'jajka'], ['1/2 szklanki cukru', 'cukier'], ['1 łyżka octu', 'ocet'],

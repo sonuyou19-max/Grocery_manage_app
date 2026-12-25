@@ -237,3 +237,28 @@ yield: Serves 4 -> 4
 - Juice of {1} [lemon] = 1 @ veg
 - {2} <cloves> [garlic], minced = - @ veg
 - [Salt] and [pepper] to taste = - @ pantry + - @ pantry
+
+# A rice brand's own page: no recipe data, a brand in the first line, whole spices
+# counted in "blades" and inches, and the same chilies twice.
+@ en-dum-pulao
+kind: web
+name: Royal Dum Pulao
+title: Royal Dum Pulao Recipe | Quick & Aromatic - Acme Rice
+yield: 4 People -> 4
+- {1½} <cups> of [Acme Royal Basmati rice], soaked = - @ pantry
+- {5} [green cardamoms] = 5 @ pantry
+- {1} <blade> [mace] (Javitri) = 1 @ pantry
+- {1}-inch [cinnamon] = 1 @ pantry
+- {6}-8 [cloves] = 8 @ pantry
+- {8}-10 [black peppercorns] = 10 @ pantry
+- {1} [star anise] (Badiyan) = 1 @ pantry
+- {1} <teaspoon> of [ginger-garlic paste] = - @ pantry
+- {2}-3 [green chilies], finely chopped = 3 @ veg
+- {1} <cup~> [yogurt] = 240 ml @ dairy
+- {½} <cup> + 4 tablespoons of [fried onion], for garnishing = - @ pantry
+- {1} <teaspoon> of [garam masala powder] = - @ pantry
+- {2} <tablespoons> of [dried rose petals] = - @ pantry
+- {3} <tablespoons> of [ghee] = - @ pantry
+- [Whole wheat flour], dough as required = - @ pantry
+- {2} [green chilies] = 2 @ veg
+- {1} <inch> [ginger] = 1 @ veg

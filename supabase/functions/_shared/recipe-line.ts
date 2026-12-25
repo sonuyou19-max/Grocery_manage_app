@@ -335,7 +335,11 @@ export function metricInLine(source: string): Quantity | null {
   const lead = Number(/^\s*(\d{1,2})(?![\d.,/]|\s*[¼-¾⅐-⅞]|\s+\d+\/)/.exec(before)?.[1] ?? 1);
   const times =
     Number(TIMES.exec(before)?.[1] ?? 0) || (EACH_BEFORE.test(before) || EACH_AFTER.test(after) ? lead : 1);
-  const total = one * measure.each * Math.max(1, times);
+  // "200 g + 50 g butter" is a quarter of a kilo.
+  const more = PLUS.exec(after);
+  const second = more && MEASURES.get(measureKey(more[2]));
+  const extra = second?.kind === measure.kind ? (parseAmount(more![1], more![2]) ?? 0) * second.each : 0;
+  const total = one * measure.each * Math.max(1, times) + extra;
   return measure.kind === 'g' ? weighed(total) : poured(total);
 }
 
@@ -364,6 +368,8 @@ const AFTER = new RegExp(
     String.raw`(?:${ADJECTIVE}(?![\p{L}])\.?\s+){0,2}(${MEASURE})${END}\s*(?:(?:(?:firmly |lightly )?packed\s*)?\([^)]*\)\s*)?`,
   'iu',
 );
+/** "¾ cup + 6 tablespoons of fried onion", "1 cup plus 2 tbsp milk": two amounts of one thing. */
+const PLUS = new RegExp(String.raw`^\s*(?:\+|plus|più|más)\s*(${NUMBER})\s*(${MEASURE})${END}\s*`, 'iu');
 /** Names that open with what is a measure anywhere else. */
 const NOT_A_MEASURE =
   /^(?:bouquet garni|pa(?:c)?k[- ](?:choi|choy|soi)|bak[- ]choi|rib[- ]?eye|strip (?:loin|steak)|côtes? (?:de |d['’])(?:porc|bœuf|boeuf|veau|agneau)|kostk\p{L}+ rosołow|head cheese|lady ?finger)/iu;
@@ -443,9 +449,18 @@ export function readLine(raw: string): Reading {
     const rest = text.slice(lead[0].length);
     const unit = NOT_A_MEASURE.test(rest) ? null : AFTER.exec(rest);
     const word = unit?.[1] ?? '';
-    const amount = parseAmount(lead[1], word);
+    let amount = parseAmount(lead[1], word);
     let measure = MEASURES.get(measureKey(word)) ?? null;
-    let name = justTheName(rest.slice(unit?.[0].length ?? 0));
+    let left = rest.slice(unit?.[0].length ?? 0);
+    const more = unit && PLUS.exec(left);
+    if (more) {
+      left = left.slice(more[0].length);
+      const second = MEASURES.get(measureKey(more[2]));
+      const extra = parseAmount(more[1], more[2]);
+      // Cups and spoons add up. A cup and a pinch do not.
+      if (amount != null && extra != null && measure && second?.kind === measure.kind) amount += (extra * second.each) / measure.each;
+    }
+    let name = justTheName(left);
     // "1 can" of nothing: the word was the thing itself.
     if (!name && word) {
       measure = null;
@@ -482,7 +497,7 @@ const POURS = new RegExp(
     'vinegar|essig|vinaigre|aceto|vinagre|azijn|ocet|octu|juice|saft|\\bjus|succo|zumo|jugo|\\bsap|\\bsok|\\bsoku|' +
     'soy sauce|soja[- ]?(?:sauce|soße|saus)|sauce soja|salsa di soia|salsa de soja|sosu? sojow\\p{L}+|fish sauce|vissaus|' +
     'syrup|sirup|sirop|sciroppo|jarabe|syrop|rum|rhum|vodka|cognac|brandy|marsala|beer|bier|bière|birra|cerveza|' +
-    'mayonn?aise|mayo|maionese|mayonesa|majonez|majonezu|cream|sahne|crème liquide|\\bpanna|\\bnata|kookroom|slagroom|water|wasser|\\beau|agua|acqua|wod[ay]|extract|extrakt|extrait)(?![\\p{L}])',
+    'yogh?urts?|joghurt|yaourts?|yogure?s?|jogurtu?|curd|mayonn?aise|mayo|maionese|mayonesa|majonez|majonezu|cream|sahne|crème liquide|\\bpanna|\\bnata|kookroom|slagroom|water|wasser|\\beau|agua|acqua|wod[ay]|extract|extrakt|extrait)(?![\\p{L}])',
   'iu',
 );
 

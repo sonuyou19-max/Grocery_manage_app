@@ -49,6 +49,7 @@ import {
   type Unit,
 } from '../_shared/recipe-line.ts';
 import {
+  besideTitle,
   clampServings,
   cleanTitle,
   headingOf,
@@ -629,7 +630,7 @@ Deno.serve(async (req) => {
     lines ??= list?.lines ?? null;
     above = list?.above ?? [];
     // The few lines over the list are where "4 Portionen" stands.
-    servings ??= servingsIn(list ? [title, ...list.near].join('\n') : `${title}\n${whole.slice(0, 600)}`);
+    servings ??= servingsIn(besideTitle(whole, title)) ?? servingsIn(list ? [title, ...list.near].join('\n') : `${title}\n${whole.slice(0, 600)}`);
   }
 
   // No ingredient takes this long to say, and every character is paid for.
@@ -714,6 +715,7 @@ export const __test = {
   parseServings,
   cleanTitle,
   servingsIn,
+  besideTitle,
   visibleLines,
   pageTitle,
   scrapeJsonLd,

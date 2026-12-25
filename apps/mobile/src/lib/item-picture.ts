@@ -210,6 +210,8 @@ export function pictureFor(name: string, category: ItemCategory = 'other'): stri
   return BY_AISLE[category]?.[slug] ?? slug;
 }
 
+const SEEDS = /(?:^| )(?:seeds?|graines?|semillas?|semi|zaden|nasiona)(?: |$)|(?:samen|zaad|zaadjes)$/;
+
 /**
  * The aisle of a thing known by its whole name: its picture's, or its own in
  * the short list of names that have no picture.
@@ -221,7 +223,11 @@ export function pictureAisle(name: string): ItemCategory | null {
   const hit = wholeName(name);
   // Neither the vegetable nor the spice, until somebody says which.
   if (hit?.term === 'pepper') return null;
-  if (hit && !ONLY_IN[hit.term]) return PICTURE_AISLE.get(hit.slug) ?? null;
+  if (hit && !ONLY_IN[hit.term]) {
+    // Coriander is a herb, and its seeds are in a jar.
+    const aisle = PICTURE_AISLE.get(hit.slug) ?? null;
+    return aisle === 'fruit_veg' && SEEDS.test(hit.term) ? 'pantry' : aisle;
+  }
   for (const term of asked(name)) {
     const aisle = NAMED_AISLE.get(term);
     if (aisle) return aisle;

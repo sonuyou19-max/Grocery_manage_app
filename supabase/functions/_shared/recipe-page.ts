@@ -47,6 +47,16 @@ export function servingsIn(text: string): number | null {
   return m ? clampServings(Number(m[1] ?? m[2])) : null;
 }
 
+/** The lines around the recipe's own title, where a page puts "45 mins, 4 people". */
+export function besideTitle(text: string, title: string): string {
+  const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const wanted = letters(cleanTitle(title));
+  if (wanted.length < 5) return '';
+  const lines = text.split('\n', 5000).map((l) => l.trim()).filter(Boolean);
+  // Three lines and no more: further on stand the servings of other recipes.
+  return lines.flatMap((l, i) => (l.length < 120 && letters(cleanTitle(l)) === wanted ? lines.slice(Math.max(0, i - 3), i + 4) : [])).join('\n');
+}
+
 /* ---------------------------------------------------------------- title */
 
 const RECIPE_WORD = 'recipes?|rezepte?|recettes?|ricett[ae]|recetas?|recept(?:en)?|przepisy?';
