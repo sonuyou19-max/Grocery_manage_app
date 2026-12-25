@@ -32,7 +32,7 @@ export default {
       await p.swipe(/^Bread/, 'left');
       if (await p.find('Delete')) await p.tap('Delete');
       await p.expect(() => !here().some((i) => i.item_key === 'bread'), 'bread should be gone');
-      if (!(await p.find('Undo'))) p.note('nice to have', 'after deleting something from a list there is no “Undo”');
+      await p.expect('Undo', 'one wrong swipe should be easy to take back');
     });
     await p.step('Ticks and unticks quickly', async () => {
       await p.tap('Start shopping');

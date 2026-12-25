@@ -46,8 +46,11 @@ const line = (raw, product, cents, x = {}) => ({
   totalCents: cents, confidence: 'high', ...about(product), group: undefined, ...x,
 });
 
+/** Printed once: the same paper says the same time however often it is scanned. */
+const PRINTED = new Date(Date.now() - 36e5);
+
 /** One ordinary weekly receipt. `at` lets two scans be two different shops. */
-export function receipt({ store = 'rewe', at = new Date(Date.now() - 36e5), lines } = {}) {
+export function receipt({ store = 'rewe', at = PRINTED, lines } = {}) {
   const rows = lines ?? [
     line('WEIHENST. H-MILCH 3,5%', 'Milk', 238, { multiplier: 2, unitPriceCents: 119, unitPriceDp: 2, multiplierDp: 0 }),
     line('BANANEN', 'Bananas', 169),

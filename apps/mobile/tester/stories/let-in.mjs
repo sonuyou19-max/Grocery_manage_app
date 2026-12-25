@@ -24,7 +24,7 @@ export default {
 
     await r.step('Robin sees that two answers are still open', async () => {
       await r.expect('Balcony');
-      await r.expect('Waiting to be let in');
+      await r.expect('Waiting to be let in', 'the lists page should say that Robin is still waiting');
       await r.expect('Next door');
     });
     await r.step('Alex says yes, the neighbours say no, Robin opens Korb later', async () => {

@@ -29,26 +29,20 @@ export default {
       await r.tap('Ask to join');
       await r.expect(() => server.t.household_join_requests.length === 1, 'the request should reach the server');
       await r.expect(/will see your request/, 'Robin should be told that somebody has to say yes');
-      await r.tap('Done');
-      if (await r.find('Lists', { kind: 'tab' })) await r.tap('Lists');
-      await r.expect('Waiting to be let in', 'the lists page should say that Robin is still waiting');
     });
     await a.step('Alex sees the request and says yes', async () => {
       await a.away();
-      if (!(await a.sees('Robin', { wait: 4000 }))) {
-        a.note('hard to find', 'the household page does not show that somebody is asking to join; only the Lists page does');
-        for (let i = 0; i < 3 && !(await a.find('Lists', { kind: 'tab' })); i++) await a.back();
-        await a.tap('Lists');
-      }
-      await a.expect('Robin', 'Alex should see who is asking', { wait: 8000 });
+      await a.expect('Robin', 'Alex should see who is asking, on the page the code was read out from', { wait: 8000 });
       await a.tap(/^Let .*in$/i);
       await a.expect(() => server.t.household_members.filter((m) => m.household_id === home.home.id).length === 2, 'Robin should now belong to the household');
     });
     await r.step('Robin finds the shared lists', async () => {
       await r.away();
-      if (!(await r.find('Lists', { kind: 'tab' }))) await r.back();
+      await r.expect('You’re in', 'Robin is still looking at “Request sent”, and it should change by itself');
+      await r.expectGone(/will see your request/);
+      await r.shot();
+      await r.tap('Open');
       if (await r.find('Lists', { kind: 'tab' })) await r.tap('Lists');
-      await r.expect('You’re in', 'Robin should be told that Alex said yes');
       await r.expect('Weekly shop', 'and see the shared list without looking for it', { wait: 9000 });
       await r.shot();
     });

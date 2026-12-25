@@ -29,8 +29,8 @@ export default {
       p.expectRefusal = true;
       await p.type(null, '000000');
       await p.tap('Verify & sign in');
-      await p.expect(/did.t work|wrong|expired|incorrect/i, 'a wrong code should be explained');
-      if (await p.sees(/token/i, { wait: 300 })) p.note('odd text', 'a wrong code is answered with the server’s own English sentence (“Token has expired or is invalid”), in every language');
+      await p.expect(/That code didn.t work/, 'a wrong code should be explained');
+      await p.expectGone(/token/i, 'in Korb’s words, not in the server’s', { wait: 300 });
       p.expectRefusal = false;
     });
     await p.step('Types the right code and her name', async () => {

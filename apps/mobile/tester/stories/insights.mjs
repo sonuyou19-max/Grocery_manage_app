@@ -40,6 +40,25 @@ export default {
       await p.expect(() => sum(kinds) === total, `the kinds of food add up to ${sum(kinds) / 100}, the total says ${total / 100}`);
       await p.expect(() => sum(shops) === total, `the shops add up to ${sum(shops) / 100}, the total says ${total / 100}`);
     });
+    await p.step('Reads where it would be cheaper', async () => {
+      // The last coffee came from Aldi, the cheapest of the four. The last milk did not.
+      await p.scroll(-9999);
+      await p.expect('Cheaper elsewhere', undefined, { scroll: true, wait: 12000 });
+      await p.scroll(300);
+      await p.tap(/^View all \d+ savings/, { scroll: true });
+      await p.pg.waitForTimeout(500);
+      const { words } = await p.look();
+      const said = words.join(' ');
+      const now = [...said.matchAll(/€ ?([\d,]+) at \w+ you last paid € ?([\d,]+)/g)].map((m) => [euro(m[1]), euro(m[2])]);
+      await p.expect(() => now.length > 1 && now.every(([there, paid]) => there < paid), `every hint should be cheaper than what was paid last: ${JSON.stringify(now)}`);
+      await p.expect(/Milk/, 'milk was last bought at the dearer shop');
+      await p.shot();
+      const sheet = words.slice(words.lastIndexOf('Cheaper elsewhere'));
+      await p.expect(() => !sheet.includes('Coffee'), 'coffee is bought at the cheap shop already, that is not news');
+      await p.tap(/^Milk/, { n: 0 });
+      await p.expect(/usual price|all purchases/i, 'tapping one should open its prices');
+      await p.pullDown();
+    });
     await p.step('Looks at the basket and the staples', async () => {
       await p.scroll(-9999);
       await p.tap('Food');
