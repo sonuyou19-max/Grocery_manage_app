@@ -63,9 +63,13 @@ class Reader {
     },
   };
 }
+const purse = { callerBucket: () => 'user:x', reserveBudget: async () => ({ denied: null, charge: (ask) => ask() }) };
 const server = load(join(ROOT, 'supabase', 'functions', 'recipe-import', 'index.ts'), {
   'npm:@anthropic-ai/sdk@0.39.0': { default: Reader },
-  '../_shared/rate-limit.ts': { reserveBudget: async () => ({ denied: null, charge: (ask) => ask() }) },
+  '../_shared/rate-limit.ts': purse,
+  './rate-limit.ts': purse,
+  // Only for an app that sends a key: check-recipe-jobs.
+  '../_shared/scan-jobs.ts': {},
   '../_shared/safe-fetch.ts': { fetchPage: async () => page },
 });
 

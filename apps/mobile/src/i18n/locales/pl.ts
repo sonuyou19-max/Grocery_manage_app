@@ -635,6 +635,7 @@ const pl = {
     fetching: 'Czytam stronę…',
     reading: 'Wyciągam składniki…',
     whereItGoes: 'Składniki trafiają na listę. Przepis zostaje w Moich przepisach.',
+    canLeave: 'Nie musisz czekać. Nawet jeśli zamkniesz Korb, przepis znajdziesz w Moich przepisach.',
     untitled: 'Przepis',
     addToList: 'Dodaj do tej listy',
     servings: {
@@ -689,6 +690,9 @@ const pl = {
     deleted: 'Usunięto: %{name}',
     gone: 'Ten przepis został usunięty.',
     kept: 'Zapisano w Moich przepisach',
+    arrived: '%{name} jest już w Moich przepisach',
+    coming: 'Czytam przepis ze strony %{site}…',
+    comingText: 'Czytam wklejony przepis…',
     start: 'Zacznij gotować',
     resume: 'Wróć do kroku %{step}',
     open: 'Otwórz przepis',

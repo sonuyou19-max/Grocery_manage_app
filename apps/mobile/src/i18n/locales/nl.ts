@@ -573,6 +573,7 @@ const nl = {
     fetching: 'Pagina lezen…',
     reading: 'Ingrediënten eruit halen…',
     whereItGoes: 'De ingrediënten gaan op een lijst. Het recept blijft in Mijn recepten.',
+    canLeave: 'Je hoeft niet te wachten. Ook als je Korb sluit, vind je het recept in Mijn recepten.',
     untitled: 'Recept',
     addToList: 'Aan deze lijst toevoegen',
     servings: {
@@ -621,6 +622,9 @@ const nl = {
     deleted: '%{name} verwijderd',
     gone: 'Dit recept is verwijderd.',
     kept: 'Bewaard in Mijn recepten',
+    arrived: '%{name} staat nu in Mijn recepten',
+    coming: 'Recept van %{site} lezen…',
+    comingText: 'Het geplakte recept lezen…',
     start: 'Begin met koken',
     resume: 'Verder bij stap %{step}',
     open: 'Recept openen',

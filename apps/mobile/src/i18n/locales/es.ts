@@ -572,6 +572,7 @@ const es = {
     fetching: 'Leyendo la página…',
     reading: 'Sacando los ingredientes…',
     whereItGoes: 'Los ingredientes van a una lista. La receta se queda en Mis recetas.',
+    canLeave: 'No hace falta esperar. Aunque cierres Korb, encontrarás la receta en Mis recetas.',
     untitled: 'Receta',
     addToList: 'Añadir a esta lista',
     servings: {
@@ -620,6 +621,9 @@ const es = {
     deleted: '%{name} eliminada',
     gone: 'Esta receta se ha eliminado.',
     kept: 'Guardada en Mis recetas',
+    arrived: '%{name} ya está en Mis recetas',
+    coming: 'Leyendo la receta de %{site}…',
+    comingText: 'Leyendo la receta que pegaste…',
     start: 'Empezar a cocinar',
     resume: 'Seguir en el paso %{step}',
     open: 'Abrir la receta',

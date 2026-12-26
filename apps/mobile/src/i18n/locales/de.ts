@@ -574,6 +574,7 @@ const de = {
     fetching: 'Seite wird gelesen…',
     reading: 'Zutaten werden herausgeholt…',
     whereItGoes: 'Die Zutaten kommen auf eine Liste. Das Rezept bleibt unter „Meine Rezepte“.',
+    canLeave: 'Du musst nicht warten. Auch wenn du Korb schließt, findest du das Rezept unter „Meine Rezepte“.',
     untitled: 'Rezept',
     addToList: 'Zu dieser Liste hinzufügen',
     servings: {
@@ -622,6 +623,9 @@ const de = {
     deleted: '%{name} gelöscht',
     gone: 'Dieses Rezept wurde gelöscht.',
     kept: 'Unter „Meine Rezepte“ gespeichert',
+    arrived: '%{name} ist jetzt unter „Meine Rezepte“',
+    coming: 'Rezept von %{site} wird gelesen…',
+    comingText: 'Dein eingefügtes Rezept wird gelesen…',
     start: 'Loskochen',
     resume: 'Weiter bei Schritt %{step}',
     open: 'Rezept öffnen',

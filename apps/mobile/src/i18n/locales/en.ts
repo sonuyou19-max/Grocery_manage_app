@@ -584,6 +584,7 @@ const en = {
     fetching: 'Reading the page…',
     reading: 'Pulling out the ingredients…',
     whereItGoes: 'The ingredients go on a list. The recipe stays in My recipes.',
+    canLeave: 'No need to wait. Even if you close Korb, you’ll find the recipe in My recipes.',
     untitled: 'Recipe',
     addToList: 'Add to this list',
     servings: {
@@ -632,6 +633,9 @@ const en = {
     deleted: '%{name} deleted',
     gone: 'This recipe has been deleted.',
     kept: 'Saved in My recipes',
+    arrived: '%{name} is in My recipes now',
+    coming: 'Reading the recipe from %{site}…',
+    comingText: 'Reading the recipe you pasted…',
     start: 'Start cooking',
     resume: 'Go on at step %{step}',
     open: 'Open the recipe',

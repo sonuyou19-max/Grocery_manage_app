@@ -26,10 +26,10 @@ import { categorizeSync } from "@/lib/categorize";
 import { haptics } from "@/lib/haptics";
 import { dedupeByName } from "@/lib/item-dup";
 import { BASKETS, basketTint } from "@/lib/list-tint";
-import { cleanLink, type Recipe } from "@/lib/recipe-book";
-import { importRecipe, type ImportOutcome } from "@/lib/recipe-import";
+import type { Recipe } from "@/lib/recipe-book";
+import type { ReadFailure } from "@/lib/recipe-import";
 import { usePlusRoute } from "@/lib/plus-route";
-import { cleanRecipeName, looksLikeUrl, recipeCategory, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
+import { looksLikeUrl, recipeCategory, type ReviewRow } from "@/lib/recipe";
 import { useGroceries } from "@/store/groceries";
 import { useT } from "@/store/locale";
 import { useRecipes } from "@/store/recipes";
@@ -64,7 +64,7 @@ export default function RecipeImportScreen() {
   const scrollIndicator = useScrollIndicator();
   const t = useT();
   const { addList, addParsedItem, addOrReviveItem, lists } = useGroceries();
-  const { saveRecipe, renameRecipe } = useRecipes();
+  const { readRecipe, renameRecipe } = useRecipes();
   /** Set when opened from inside a list: append there rather than create. */
   const { to } = useLocalSearchParams<{ to?: string }>();
   const target = to ? lists.find((l) => l.id === to) : undefined;
@@ -74,8 +74,8 @@ export default function RecipeImportScreen() {
 
   const [input, setInput] = useState("");
   const [phase, setPhase] = useState<Phase>("idle");
-  const [error, setError] = useState<ImportOutcome["status"] | null>(null);
-  const [recipe, setRecipe] = useState<ParsedRecipe | null>(null);
+  const [error, setError] = useState<ReadFailure | null>(null);
+  const [recipe, setRecipe] = useState<Recipe | null>(null);
   /** The same one as it stands in My recipes. */
   const kept = useRef<Recipe | null>(null);
   const [clip, setClip] = useState(false);
@@ -140,14 +140,18 @@ export default function RecipeImportScreen() {
     if (looksLikeUrl(text)) run(text);
   };
 
+  /** Stops telling this page. The reading goes on: see lib/recipe-jobs. */
+  const leave = useRef<(() => void) | null>(null);
+  useEffect(() => () => leave.current?.(), []);
+
   const run = (raw: string) => {
     const value = raw.trim();
     if (!value || phase !== "idle") return;
     haptics.tick();
-    ask(() => void read(value));
+    ask(() => read(value));
   };
 
-  const read = async (value: string) => {
+  const read = (value: string) => {
     setError(null);
     const isUrl = looksLikeUrl(value);
     setPhase(isUrl ? "fetching" : "reading");
@@ -155,35 +159,18 @@ export default function RecipeImportScreen() {
     // A URL has two real stages and one spinner sitting there for six seconds
     // reads as a hang, so the label moves once the fetch is plausibly done.
     const advance = isUrl ? setTimeout(() => setPhase("reading"), 1800) : null;
-    const outcome = await importRecipe(
-      isUrl ? { url: value } : { text: value },
-    );
-    if (advance) clearTimeout(advance);
-    setPhase("idle");
-
-    if (outcome.status === "ok") {
+    leave.current = readRecipe(value, (outcome) => {
+      if (advance) clearTimeout(advance);
+      setPhase("idle");
+      if ("why" in outcome) return setError(outcome.why);
       haptics.success();
       /*
-       * Kept now and not when the list is made: closing the sheet means "nothing
-       * to buy", not "forget this". The steps of a website are read meanwhile.
+       * In My recipes already, and not only once the list is made: closing the
+       * sheet means "nothing to buy", not "forget this".
        */
-      kept.current = saveRecipe(
-        {
-          name: cleanRecipeName(outcome.recipe.name) || t("recipe.untitled"),
-          servings: outcome.recipe.servings,
-          minutes: outcome.recipe.minutes ?? null,
-          sourceUrl: isUrl ? cleanLink(value) : null,
-          items: outcome.recipe.items,
-          steps: outcome.steps,
-          ownWords: !isUrl,
-        },
-        outcome.method,
-      );
-      // Under the name it already has, if it has been here before.
-      setRecipe({ ...outcome.recipe, name: kept.current.name });
-    } else {
-      setError(outcome.status);
-    }
+      kept.current = outcome.recipe;
+      setRecipe(outcome.recipe);
+    });
   };
 
   /**
@@ -295,7 +282,6 @@ export default function RecipeImportScreen() {
             <Pressable
               onPress={() => goBack()}
               hitSlop={12}
-              disabled={busy}
               accessibilityRole="button"
               accessibilityLabel={t("common.back")}
             >
@@ -347,10 +333,10 @@ export default function RecipeImportScreen() {
             )}
 
             {/* What the ingredients will land in, and on its front where the rest
-                of the recipe goes. */}
+                of the recipe goes, or that nobody has to wait here for it. */}
             <View style={styles.basket}>
               <Basket items={[]} tint={tint} width={Math.min(width * 0.8, 340)} size={EMPTY_GLYPH}>
-                <Text style={styles.front}>{t("recipe.whereItGoes")}</Text>
+                <Text style={styles.front}>{t(busy ? "recipe.canLeave" : "recipe.whereItGoes")}</Text>
               </Basket>
             </View>
           </ScrollView>

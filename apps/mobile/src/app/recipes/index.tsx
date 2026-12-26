@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Pressable } from '@/components/pressable';
 import { BigButton, RecipePage, RoundButton, SmallCard, type Icon } from '@/components/recipe-parts';
 import { SearchReveal } from '@/components/search-reveal';
+import { WaitingRecipe } from '@/components/waiting-recipe';
 import { useGoBack } from '@/lib/navigate';
 import { usePlusRoute } from '@/lib/plus-route';
 import { findRecipes } from '@/lib/recipe-book';
@@ -35,7 +36,7 @@ function Recipes() {
   const insets = useSafeAreaInsets();
   const scrollIndicator = useScrollIndicator();
   const { width, fontScale } = useWindowDimensions();
-  const { recipes, known } = useRecipes();
+  const { recipes, known, waiting, readRecipe, forgetReading } = useRecipes();
   const { openOrRedirect } = usePlusRoute();
   const stateOf = useRecipeState();
   const [homeOnly, setHomeOnly] = useState(false);
@@ -125,6 +126,16 @@ function Recipes() {
                 {chip(true, t('recipes.allHome'), 'checkmark-circle')}
               </View>
             ) : null}
+            {query === null &&
+              waiting.map((job) => (
+                <WaitingRecipe
+                  key={job.key}
+                  job={job}
+                  // Started and left alone at once: it comes in by itself.
+                  onAgain={() => readRecipe(job.input, () => {})()}
+                  onForget={() => forgetReading(job.key)}
+                />
+              ))}
           </View>
         }
         ListEmptyComponent={
@@ -132,7 +143,7 @@ function Recipes() {
             <Text style={[type.bodyRegular, { color: colors.muted }]}>
               {query?.trim() ? t('recipes.noneFound', { query: query.trim() }) : t('recipes.noneHome')}
             </Text>
-          ) : known ? (
+          ) : waiting.length > 0 ? undefined : known ? (
             <EmptyState title={t('recipes.emptyTitle')} body={t('recipes.emptyBody')} />
           ) : (
             <ActivityIndicator color={colors.accent} />

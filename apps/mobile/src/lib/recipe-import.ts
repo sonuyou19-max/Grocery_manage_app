@@ -3,83 +3,110 @@ import { asItems, asSteps, type RecipeStep } from '@/lib/recipe-book';
 import { aiFunctionHeaders, supabaseUrl } from '@/lib/supabase';
 
 /**
- * The client half of recipe import: one call, three outcomes.
+ * One question to the recipe reader and what it answered. Asking again, and
+ * what to do in between, is lib/recipe-jobs.
  *
- * The failures are named rather than collapsed into "something went wrong",
+ * The refusals are named rather than collapsed into "something went wrong",
  * because they need different sentences on screen. "We couldn't reach that
  * page" and "that page has no ingredient list" lead a user to different next
  * actions, and this feature lives or dies on whether the failure path is
  * survivable — scraping the open web fails often and normally.
  */
-export type ImportOutcome =
+export type ReadFailure =
+  /** Fetched nothing: blocked, not a page, too many redirects. */
+  | 'unreachable'
+  /** Got the page, found no ingredients in it. */
+  | 'noRecipe'
+  /** Rate limited or the AI budget is spent — worth saying, and try later. */
+  | 'busy'
+  | 'failed';
+
+export interface ReadOrder {
+  /** What the reader files its answer under, for a phone that comes back for it. */
+  key: string;
+  url?: string;
+  text?: string;
+  /** Read before, under these names: only the steps are wanted. */
+  ingredients?: readonly string[];
+  /** Only asks what has come of it. */
+  look?: boolean;
+}
+
+export type ReadAnswer =
   | {
-      status: 'ok';
-      recipe: ParsedRecipe;
+      is: 'read';
+      /** Null when only the steps were asked for. */
+      recipe: ParsedRecipe | null;
+      /** As they came. They point at ingredients by number: see asSteps. */
+      steps: unknown;
+      /** The steps are still being read. */
+      more: boolean;
+      /** The steps could not be read now, but maybe later. */
+      busy: boolean;
       /**
-       * What a web page says to do, word for word. Only to be handed to
-       * `shortenSteps`: it is not Korb's to show or to keep.
+       * What a web page says to do, word for word, from a reader that does not
+       * shorten it itself. Only for `shortenSteps`: not Korb's to show or keep.
        */
       method: string[];
-      /** The steps of a pasted text, in its own words and ready to show. */
-      steps: RecipeStep[] | null;
     }
-  /** Fetched nothing: blocked, offline, not a page, too many redirects. */
-  | { status: 'unreachable' }
-  /** Got the page, found no ingredients in it. */
-  | { status: 'noRecipe' }
-  /** Rate limited or the AI budget is spent — worth saying, and try later. */
-  | { status: 'busy' }
-  | { status: 'failed' };
+  | { is: 'refused'; why: ReadFailure }
+  | { is: 'running' }
+  /** Nothing is filed under that key: it never got there, or it was lost. */
+  | { is: 'nothing' }
+  /** No answer. The reader may well be reading. */
+  | { is: 'lost'; why: ReadFailure };
 
-export async function importRecipe(input: { url?: string; text?: string }): Promise<ImportOutcome> {
+export async function askReader(order: ReadOrder, signal?: AbortSignal): Promise<ReadAnswer> {
+  let res: Response;
   try {
-    const res = await fetch(`${supabaseUrl}/functions/v1/recipe-import`, {
+    res = await fetch(`${supabaseUrl}/functions/v1/recipe-import`, {
       method: 'POST',
       headers: await aiFunctionHeaders(),
-      body: JSON.stringify(input),
+      body: JSON.stringify(order),
+      signal,
     });
-
-    if (res.status === 429 || res.status === 503) return { status: 'busy' };
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      if (body.error === 'unreachable') return { status: 'unreachable' };
-      if (body.error === 'no_recipe') return { status: 'noRecipe' };
-      return { status: 'failed' };
+    if (res.status === 202) return { is: 'running' };
+    if (res.ok) {
+      const data = (await res.json()) as Record<string, unknown>;
+      const items = asItems(data.items);
+      // The function already refuses to return an empty list, but a client that
+      // trusts a server's contract is a client that crashes when the contract
+      // changes.
+      if (items.length === 0 && !order.ingredients) return { is: 'refused', why: 'noRecipe' };
+      return {
+        is: 'read',
+        recipe:
+          items.length === 0
+            ? null
+            : {
+                name: String(data.name ?? '').trim(),
+                servings: typeof data.servings === 'number' ? data.servings : null,
+                minutes: typeof data.minutes === 'number' ? data.minutes : null,
+                items,
+              },
+        steps: data.steps,
+        more: data.more === true,
+        busy: data.busy === true,
+        method: Array.isArray(data.method) ? data.method.filter((m): m is string => typeof m === 'string') : [],
+      };
     }
-
-    const data = (await res.json()) as {
-      name?: string;
-      servings?: number | null;
-      minutes?: number | null;
-      items?: unknown;
-      method?: unknown;
-      steps?: unknown;
-    };
-    const items = asItems(data.items);
-
-    // The function already refuses to return an empty list, but a client that
-    // trusts a server's contract is a client that crashes when the contract
-    // changes.
-    if (items.length === 0) return { status: 'noRecipe' };
-
-    return {
-      status: 'ok',
-      recipe: {
-        name: String(data.name ?? '').trim(),
-        servings: typeof data.servings === 'number' ? data.servings : null,
-        minutes: typeof data.minutes === 'number' ? data.minutes : null,
-        items,
-      },
-      method: Array.isArray(data.method) ? data.method.filter((m): m is string => typeof m === 'string') : [],
-      steps: asSteps(data.steps, items.length),
-    };
   } catch {
-    return { status: 'unreachable' };
+    return { is: 'lost', why: 'unreachable' };
   }
+
+  const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+  if (error === 'unreachable') return { is: 'refused', why: 'unreachable' };
+  if (error === 'no_recipe') return { is: 'refused', why: 'noRecipe' };
+  // A reader that does not know about looking takes it for an empty order.
+  if (order.look && (res.status === 404 || res.status === 400)) return { is: 'nothing' };
+  if (error === 'busy' || (!order.look && (res.status === 429 || res.status === 503))) return { is: 'refused', why: 'busy' };
+  // Anything else says nothing about the recipe: a gateway, a login just renewed.
+  return { is: 'lost', why: 'failed' };
 }
 
 /**
- * A website's method in Korb's own, shorter words.
+ * A website's method in Korb's own, shorter words, from a reader that left that
+ * to the app.
  *
  * Null when what came back could not be held against the page: then there is
  * the link, and nothing made up. 'busy' is worth another try later.

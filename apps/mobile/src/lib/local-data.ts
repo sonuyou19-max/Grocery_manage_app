@@ -6,6 +6,7 @@ import { forgetLexicon } from '@/lib/item-lexicon';
 import { forgetItemDetails } from '@/lib/item-memory';
 import { clearOutbox } from '@/lib/outbox';
 import { forgetAiConsent } from '@/lib/ai-consent';
+import { forgetRecipeJobs } from '@/lib/recipe-jobs';
 import { forgetStorePrefs } from '@/lib/store-prefs';
 import { forgetSwaps } from '@/lib/swaps';
 import { forgetCooking } from '@/store/cooking';
@@ -88,6 +89,8 @@ const LOCAL_DATA_KEYS = [
   'korb.weeklyRecap.v2',
   // Which recipe is on the stove, at which step.
   'korb.cooking.v1',
+  // Which recipes are being read, with the link or the text that was pasted.
+  'korb.recipes.waiting.v1',
 ];
 
 /**
@@ -201,6 +204,7 @@ export async function clearAccountDataFromDevice({ everything = false } = {}): P
     forgetAllHomeLists();
     // And its timers: nothing should ring for a kitchen that is no longer here.
     forgetCooking();
+    forgetRecipeJobs();
     // Whoever uses this phone next answers for themselves.
     forgetAiConsent();
     if (synced || everything) {

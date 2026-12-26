@@ -346,12 +346,16 @@ const held = [];
 let handler;
 globalThis.Deno = { env: { get: () => undefined }, serve: (h) => (handler = h) };
 const quiet = console.log;
+const purse = { reserveBudget: async (_r, fn, _t, max, model) => (held.push([fn, max, model]), { denied: null, charge: (ask) => ask() }) };
 const fresh = (name) => {
   cache.delete(join(FUNCTIONS, name, 'index.ts'));
   let page = '';
   const mod = load(join(FUNCTIONS, name, 'index.ts'), {
     'npm:@anthropic-ai/sdk@0.39.0': { __esModule: true, default: Reader },
-    '../_shared/rate-limit.ts': { reserveBudget: async (_r, fn, _t, max, model) => (held.push([fn, max, model]), { denied: null, charge: (ask) => ask() }) },
+    '../_shared/rate-limit.ts': purse,
+    './rate-limit.ts': purse,
+    // Reading on without the phone is check-recipe-jobs.
+    '../_shared/scan-jobs.ts': {},
     '../_shared/safe-fetch.ts': { fetchPage: async () => page },
   });
   const run = handler;

@@ -19,9 +19,15 @@
 //
 // THE STEPS come along as a second thing, found by code and not by the AI: it
 // is asked for ingredients and nothing else. What somebody pasted goes back in
-// their own words, cut into steps. What a website says goes back as `method`,
-// which the app hands to recipe-steps to be shortened and checked, and neither
-// shows nor keeps: an author's prose is theirs.
+// their own words, cut into steps. What a website says is shortened and checked
+// first (_shared/shorten-steps): an author's prose is theirs.
+//
+// READ TO THE END, whether or not the phone is still there. An app that sends a
+// `key` can be minimised or closed: the reading goes on, and what comes of it
+// waits under that key for a day (_shared/scan-jobs). The ingredients go out as
+// soon as there are any, marked `more` while the steps are still to come. The
+// apps from before that send no key: they get the page's own steps as `method`,
+// and take them to recipe-steps themselves.
 //
 // Deploy:  supabase functions deploy recipe-import
 // Secrets: supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
@@ -30,7 +36,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@0.39.0';
 
 import { FAST_MODEL, LOW_EFFORT, textOf, THINKING_ROOM } from '../_shared/ai-model.ts';
 import { asMany, sameWord } from '../_shared/polish.ts';
-import { reserveBudget } from '../_shared/rate-limit.ts';
+import { callerBucket, reserveBudget } from '../_shared/rate-limit.ts';
 import {
   convertAmount,
   isHeading,
@@ -69,6 +75,8 @@ import {
 } from '../_shared/recipe-page.ts';
 import { cutLong, MAX_STEPS, readySteps } from '../_shared/recipe-steps.ts';
 import { fetchPage } from '../_shared/safe-fetch.ts';
+import { readJob, sweepJobs, writeJob, type JobStatus } from '../_shared/scan-jobs.ts';
+import { shortenSteps, strings } from '../_shared/shorten-steps.ts';
 
 /** What the AI is shown when no list could be found, and it has to look itself. */
 const MAX_TEXT = 6000;
@@ -585,60 +593,72 @@ function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsR
 
 /* ------------------------------------------------------------------------ */
 
-Deno.serve(async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+type Why = 'unreachable' | 'no_recipe' | 'busy';
+const STATUS: Record<Why, number> = { unreachable: 422, no_recipe: 422, busy: 503 };
+const refusal = (why: Why): Response => Response.json({ error: why }, { status: STATUS[why] });
+/** `says`: when somebody else worded the answer, like the day's limit. */
+interface No {
+  why: Why;
+  says?: Response;
+}
 
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== 'object') {
-    return Response.json({ error: 'Body must be {"url"} or {"text"}' }, { status: 400 });
-  }
+/** What code finds before anybody is asked. */
+interface Source {
+  whole: string;
+  title: string;
+  lines: string[] | null;
+  servings: number | null;
+  minutes: number | null;
+  /** The steps as the page has them. For shortening, and for nothing else. */
+  method: string[];
+}
 
-  const { url, text } = body as { url?: unknown; text?: unknown };
-  const inputUrl = typeof url === 'string' ? url.trim() : '';
-  // Room for a whole blog page with the recipe at the end. What goes to the AI
-  // is bounded separately: an unbounded paste is an unbounded bill.
-  const inputText = typeof text === 'string' ? text.trim().slice(0, 60000).normalize('NFC') : '';
-
-  if (!inputUrl && !inputText) {
-    return Response.json({ error: 'Give a url or some text' }, { status: 400 });
-  }
-
-  /*
-   * Every way in ends at an explicit list wherever one can be found: the page's
-   * own recipe data, its markup, or the list in its text, under a video or in a
-   * paste. Only a text without one falls through to "here it is, find the list",
-   * which is the shape that lost three ingredients off the top.
-   */
-  let lines: string[] | null = null;
-  let title = '';
-  let servings: number | null = null;
-  let minutes: number | null = null;
-  let method: string[] = [];
-  let whole = inputText;
-
-  if (inputUrl) {
-    const html = (await fetchPage(inputUrl))?.normalize('NFC');
-    if (!html) {
-      // One message for "blocked", "unreachable", "not html" and "too many
-      // redirects" on purpose: the differences are not actionable by the user,
-      // and enumerating them would confirm to a prober which hosts are blocked.
-      return Response.json({ error: 'unreachable' }, { status: 422 });
-    }
-    const video = isYouTube(inputUrl) ? youtubeDescription(html) : null;
+async function sourceOf(url: string, text: string): Promise<Source | null> {
+  const it: Source = { whole: text, title: '', lines: null, servings: null, minutes: null, method: [] };
+  if (url) {
+    const html = (await fetchPage(url))?.normalize('NFC');
+    // One answer for "blocked", "unreachable", "not html" and "too many
+    // redirects" on purpose: the differences are not actionable by the user,
+    // and enumerating them would confirm to a prober which hosts are blocked.
+    if (!html) return null;
+    const video = isYouTube(url) ? youtubeDescription(html) : null;
     const data = video ? null : (scrapeJsonLd(html) ?? scrapeMarkup(html));
-    title = video?.title ?? (data?.name || pageTitle(html));
+    it.title = video?.title ?? (data?.name || pageTitle(html));
     // A video page's description, when there is one, beats its stripped body by
     // a mile — the body is navigation.
-    whole = video?.description ?? visibleLines(html);
+    it.whole = video?.description ?? visibleLines(html);
     if (data) {
-      lines = data.ingredients;
-      servings = data.servings;
-      minutes = data.minutes;
-      method = data.method;
+      it.lines = data.ingredients;
+      it.servings = data.servings;
+      it.minutes = data.minutes;
+      it.method = data.method;
     }
   }
+  if (it.method.length === 0) it.method = stepsIn(it.whole, { loose: !url });
+  it.method = cutLong(it.method).slice(0, MAX_STEPS);
+  return it;
+}
+
+interface Found {
+  name: string;
+  servings: number | null;
+  items: OutItem[];
+  source: 'structured' | 'inferred' | 'plain';
+  minutes: number | null;
+}
+
+/**
+ * The name, the servings and the ingredients.
+ *
+ * Every way in ends at an explicit list wherever one can be found: the page's
+ * own recipe data, its markup, or the list in its text, under a video or in a
+ * paste. Only a text without one falls through to "here it is, find the list",
+ * which is the shape that lost three ingredients off the top.
+ */
+async function ingredientsOf(req: Request, from: Source): Promise<Found | No> {
+  const { whole, title, minutes } = from;
+  let { lines, servings } = from;
   const structured = lines != null;
-  if (method.length === 0) method = stepsIn(whole, { loose: !inputUrl });
 
   let above: string[] = [];
   if (!lines || servings == null) {
@@ -657,27 +677,23 @@ Deno.serve(async (req) => {
   const payload = JSON.stringify(
     lines ? { title: heading, servings, ingredientLines: lines } : { title: heading, text: excerpt },
   );
-  if (!lines && excerpt.length < 8) return Response.json({ error: 'no_recipe' }, { status: 422 });
-
-  /** The steps beside the ingredients: ready to cook from, or still to be shortened. */
-  const steps = (items: OutItem[]) => {
-    const cut = cutLong(method).slice(0, MAX_STEPS);
-    if (cut.length === 0) return { minutes };
-    return inputUrl ? { minutes, method: cut } : { minutes, steps: readySteps(cut, items.map((i) => i.name)) };
-  };
+  if (!lines && excerpt.length < 8) return { why: 'no_recipe' };
 
   /** The recipe as far as code can read it, for when the AI has no answer. */
-  const plainly = (otherwise: Response): Response => {
+  const plainly = (otherwise: No): Found | No => {
     const items = (lines ?? []).flatMap(itemsFromLine);
     if (items.length < 2) return otherwise;
-    return Response.json({ name: cleanTitle(title || above[0] || ''), servings, items, source: 'plain', ...steps(items) });
+    return { name: cleanTitle(title || above[0] || ''), servings, items, source: 'plain', minutes };
   };
 
   // Sixty ingredients at about 65 tokens.
   const MAX_TOKENS = 4000 + THINKING_ROOM;
   const guard = await reserveBudget(req, 'recipe-import', SYSTEM_PROMPT + payload, MAX_TOKENS);
-  // Over the limit, or the budget is spent. Anything else it says stands.
-  if (guard.denied) return guard.denied.status === 429 || guard.denied.status === 503 ? plainly(guard.denied) : guard.denied;
+  if (guard.denied) {
+    const no: No = { why: 'busy', says: guard.denied };
+    // Over the limit, or the budget is spent. Anything else it says stands.
+    return guard.denied.status === 429 || guard.denied.status === 503 ? plainly(no) : no;
+  }
 
   const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
   let message: Anthropic.Message;
@@ -693,7 +709,7 @@ Deno.serve(async (req) => {
     );
   } catch {
     // Overloaded or down. The app says "try again later" to this one.
-    return plainly(Response.json({ error: 'busy' }, { status: 503 }));
+    return plainly({ why: 'busy' });
   }
 
   const raw = textOf(message);
@@ -706,24 +722,135 @@ Deno.serve(async (req) => {
     servings = clampServings(answer.servings);
   }
   const items = answer.items.length > 0 ? sanitizeItems(answer.items, shownText, lines ?? [], answer.language) : [];
-
-  if (items.length === 0) return plainly(Response.json({ error: 'no_recipe' }, { status: 422 }));
+  if (items.length === 0) return plainly({ why: 'no_recipe' });
 
   // `source` tells the client which path answered, so a scraped result can be
   // trusted more than an inferred one if that ever matters.
-  return Response.json({
-    name: name.slice(0, 60),
-    servings,
-    items,
-    source: structured ? 'structured' : 'inferred',
-    ...steps(items),
-  });
+  return { name: name.slice(0, 60), servings, items, source: structured ? 'structured' : 'inferred', minutes };
+}
+
+const namesOf = (items: readonly OutItem[]): string[] => items.map((i) => i.name);
+
+/* ------------------------------------------------------------------------ */
+/* Reading on without the phone                                              */
+/* ------------------------------------------------------------------------ */
+
+interface Order {
+  url: string;
+  text: string;
+  /** Read already, under these names, and only the steps are wanted. */
+  names: string[];
+  /** Asks what has come of it, and does not start anything. */
+  look: boolean;
+}
+
+/**
+ * The longest a worker lives is 150 seconds, or 400 on the paid plan. A reading
+ * that has not said anything for this long is not coming any more.
+ */
+const LOST_AFTER_MINUTES = 3;
+
+/**
+ * From the link or the text to the finished recipe. `tell` answers the phone and
+ * may be called into nothing; what counts is what is written down.
+ *
+ * What a website says in its own words is never among it.
+ */
+async function readToTheEnd(req: Request, key: string, order: Order, tell: (r: Response) => void): Promise<void> {
+  const caller = callerBucket(req);
+  const job = await readJob(caller, key, LOST_AFTER_MINUTES);
+  if (job?.status === 'done') return tell(Response.json(job.result));
+  if (job?.status === 'failed') return tell(refusal((job.error ?? 'busy') as Why));
+  if (job) {
+    return tell(job.result ? Response.json({ ...job.result, more: true }) : Response.json({ status: 'running' }, { status: 202 }));
+  }
+  if (order.look) return tell(Response.json({ error: 'nothing under this key' }, { status: 404 }));
+
+  // Not waited for: the phone should not be. The next line of the diary is.
+  let last = writeJob(caller, key, 'running', null, null);
+  const file = (status: JobStatus, result: unknown, error: Why | null = null) =>
+    (last = last.then(() => writeJob(caller, key, status, result, error)));
+  const end = async (result: unknown) => {
+    tell(Response.json(result));
+    await file('done', result);
+  };
+  const giveUp = async ({ why, says }: No) => {
+    tell(says ?? refusal(why));
+    await file('failed', null, why);
+  };
+
+  try {
+    const from = await sourceOf(order.url, order.text);
+    if (!from) return await giveUp({ why: 'unreachable' });
+
+    let names = order.names;
+    let recipe: Found | null = null;
+    if (names.length === 0) {
+      const found = await ingredientsOf(req, from);
+      if ('why' in found) return await giveUp(found);
+      recipe = found;
+      names = namesOf(found.items);
+    }
+    if (from.method.length === 0) return await end({ ...recipe, steps: null });
+    if (!order.url) return await end({ ...recipe, steps: readySteps(from.method, names) });
+
+    if (recipe) {
+      tell(Response.json({ ...recipe, more: true }));
+      await file('running', recipe);
+    }
+    const read = await shortenSteps(req, strings(from.method, MAX_STEPS, 4000), strings(names, 60, 60));
+    await end(read.refused ? { ...recipe, steps: null, busy: true } : { ...recipe, steps: read.steps });
+  } catch (err) {
+    console.log(JSON.stringify({ at: 'recipe-import.failed', why: String((err as Error)?.name ?? err) }));
+    await giveUp({ why: 'busy' });
+  } finally {
+    await sweepJobs();
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body || typeof body !== 'object') {
+    return Response.json({ error: 'Body must be {"url"} or {"text"}' }, { status: 400 });
+  }
+
+  const url = typeof body.url === 'string' ? body.url.trim() : '';
+  // Room for a whole blog page with the recipe at the end. What goes to the AI
+  // is bounded separately: an unbounded paste is an unbounded bill.
+  const text = typeof body.text === 'string' ? body.text.trim().slice(0, 60000).normalize('NFC') : '';
+  // Chosen by the app before it sent anything. The receipts have theirs in the
+  // same table, so these say what they are.
+  const key = typeof body.key === 'string' && /^[\w-]{8,64}$/.test(body.key) ? `recipe:${body.key}` : null;
+  const look = key != null && body.look === true;
+
+  if (!url && !text && !look) return Response.json({ error: 'Give a url or some text' }, { status: 400 });
+
+  if (key) {
+    // The headers say who asks, and are gone once the phone has hung up.
+    const who = new Request('http://korb', { headers: new Headers(req.headers) });
+    return new Promise<Response>((tell) => {
+      const work = readToTheEnd(who, key, { url, text, names: strings(body.ingredients, 60, 60), look }, tell);
+      // Handed over before the first of it is done: a request nobody waits for
+      // any more can be torn down, and with it what is not registered here.
+      (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work);
+    });
+  }
+
+  const from = await sourceOf(url, text);
+  if (!from) return refusal('unreachable');
+  const found = await ingredientsOf(req, from);
+  if ('why' in found) return found.says ?? refusal(found.why);
+  if (from.method.length === 0) return Response.json(found);
+  return Response.json(url ? { ...found, method: from.method } : { ...found, steps: readySteps(from.method, namesOf(found.items)) });
 });
 
-// Deliberately absent: any persistence. The page, its text and the model's
-// reading of it live for the length of one request. What is kept is kept by the
-// app, in the person's own recipes: the ingredients, the link, and the steps
-// once they are Korb's own words or were theirs to begin with.
+// Deliberately absent: the page, its text and its author's steps. They live for
+// as long as the reading takes. What came of it waits for the phone for a day,
+// and what is kept is kept by the app, in the person's own recipes: the
+// ingredients, the link, and the steps once they are Korb's own words or were
+// theirs to begin with.
 
 /** Test seam: the pure helpers, so check-recipe.mjs can exercise them. */
 export const __test = {

@@ -71,7 +71,7 @@ Some features send text or pictures to our server, and from there to Anthropic, 
 - **Sorting an item** — when you are signed in and add a word the app does not know, that word.
 - **Quick add** — the sentence you typed.
 - **Scanning a receipt** — the photos or the PDF you choose. The pictures are read and not kept. What was read is held for up to a day so that a lost connection does not cost you the scan. A receipt can show more than groceries, so photograph only what you want read.
-- **Importing a recipe** — our server fetches the page you linked, or reads the text you pasted, and takes the recipe's name, its serving count, its cooking time and its ingredients. If the page has cooking steps, they are sent once more, to be written down in short. For a video link it reads the description its creator wrote. We do not keep the page. The recipe itself is saved for you, as listed above, with the steps in short, or in the words you pasted.
+- **Importing a recipe** — our server fetches the page you linked, or reads the text you pasted, and takes the recipe's name, its serving count, its cooking time and its ingredients. If the page has cooking steps, they are sent once more, to be written down in short. For a video link it reads the description its creator wrote. We do not keep the page. What was read is held for up to a day, so that you can put the app away or close it meanwhile and still get your recipe. The recipe itself is saved for you, as listed above, with the steps in short, or in the words you pasted.
 - **Lighter alternatives** — the name of the item you tapped.
 - **Weekly recap** — a short summary of your household's week, such as totals and item names.
 
@@ -110,7 +110,7 @@ Some of these companies process data outside the EU/EEA, for example in the Unit
 - Purchases: one year. Older ones are deleted automatically.
 - Recipes: until somebody in your household deletes them, or your household is deleted.
 - Receipts: until your household is deleted, or until you ask us to remove them.
-- What was read from a receipt but not yet saved: up to a day or two.
+- What was read from a receipt or for a recipe but not yet saved: up to a day or two.
 - Counts of AI use, including internet addresses: about a week.
 
 When you delete your account in Settings, we remove it and the data tied to it. If you are the last member of a household, that household goes too, with its lists, pantry, recipes and receipts. If others are still in it, the lists and recipes stay with them, without your name. Backups are overwritten on our provider's schedule.

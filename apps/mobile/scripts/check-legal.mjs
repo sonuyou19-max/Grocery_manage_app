@@ -164,8 +164,9 @@ const cleanup = latest('forget_old_data');
 check('purchases go after a year, as promised',
   has(/Purchases: one year\./) &&
     cleanup.includes("delete from price_entries where recorded_at < now() - interval '1 year'"));
-check('unsaved scans go after a day, as promised',
-  has(/not yet saved: up to a day or two\./) &&
+check('unsaved scans and recipes go after a day, as promised',
+  has(/from a receipt or for a recipe but not yet saved: up to a day or two\./) &&
+    has(/\*\*Importing a recipe\*\*[^\n]*held for up to a day/) &&
     cleanup.includes("delete from scan_jobs where created_at < now() - interval '1 day'"));
 check('AI use counts go after a week, as promised',
   has(/including internet addresses: about a week\./) &&

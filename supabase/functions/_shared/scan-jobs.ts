@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 
 /**
- * Where a receipt read waits for the phone to come back.
+ * Where a receipt read waits for the phone to come back. Recipes wait here too:
+ * see recipe-import, which answers a phone that is still there bit by bit.
  *
  * ---------------------------------------------------------------------------
  * The problem
@@ -68,7 +69,7 @@ const KEEP_HOURS = 24;
 const STALE_MINUTES = 5;
 
 /** The row for this caller and key, or null. Stale `running` rows read as null. */
-export async function readJob(caller: string, key: string): Promise<Job | null> {
+export async function readJob(caller: string, key: string, staleMinutes = STALE_MINUTES): Promise<Job | null> {
   try {
     const { data, error } = await adminClient()
       .from('scan_jobs')
@@ -81,7 +82,7 @@ export async function readJob(caller: string, key: string): Promise<Job | null> 
     const row = data as Job & { updated_at: string };
     if (row.status === 'running') {
       const age = Date.now() - new Date(row.updated_at).getTime();
-      if (age > STALE_MINUTES * 60_000) return null;
+      if (age > staleMinutes * 60_000) return null;
     }
     return { status: row.status, result: row.result, error: row.error };
   } catch {

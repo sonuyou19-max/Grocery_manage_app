@@ -83,6 +83,27 @@ export const RECIPE = {
   ].map(([name, quantity, unit]) => ({ name, quantity, unit, ...about(name) })),
 };
 
+/**
+ * Like the real one it reads on when the phone has hung up, and is asked again
+ * by the key the phone chose. The ingredients first, then a website's steps.
+ */
+const readings = new Map();
+const STEPS_LATER = 2200;
+async function readRecipe({ key, look, url = '', text = '', ingredients }) {
+  if (look && !readings.has(key)) return { status: 404, body: { error: 'nothing under this key' } };
+  if (!readings.has(key)) readings.set(key, { from: Date.now(), url, text, only: !!ingredients });
+  const it = readings.get(key);
+  const takes = /slow/.test(it.url) ? 7000 : 1800;
+  if (!look) await wait(takes);
+  const since = Date.now() - it.from;
+  if (since < takes) return { status: 202, body: { status: 'running' } };
+  if (/unreachable|nowhere/.test(it.url)) return { status: 422, body: { error: 'unreachable' } };
+  if (/norecipe/.test(it.url + it.text)) return { status: 422, body: { error: 'no_recipe' } };
+  const steps = /nosteps/.test(it.url) ? null : STEPS;
+  if (it.only) return ok({ steps });
+  return ok(it.url && steps && since < takes + STEPS_LATER ? { ...RECIPE, more: true } : { ...RECIPE, steps });
+}
+
 export async function answer(name, body) {
   switch (name) {
     case 'categorize':
@@ -100,12 +121,7 @@ export async function answer(name, body) {
       await wait(600);
       return ok({ matches: [] });
     case 'recipe-import':
-      await wait(1800);
-      if (/unreachable|nowhere/.test(body.url ?? '')) return { status: 422, body: { error: 'unreachable' } };
-      if (/norecipe/.test(`${body.url ?? ''}${body.text ?? ''}`)) return { status: 422, body: { error: 'no_recipe' } };
-      // A website's steps go to the next helper; a pasted text keeps its own.
-      if (body.url) return ok({ ...RECIPE, method: /nosteps/.test(body.url) ? [] : STEPS.map((x) => x.text), steps: null });
-      return ok({ ...RECIPE, method: [], steps: STEPS });
+      return readRecipe(body);
     case 'recipe-steps':
       await wait(2200);
       return ok({ steps: STEPS });

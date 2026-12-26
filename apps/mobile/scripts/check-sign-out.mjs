@@ -47,6 +47,7 @@ globalThis.__world = {
   forgetAiConsent: note('ai'),
   forgetSwaps: note('swaps'),
   forgetCooking: note('timers'),
+  forgetRecipeJobs: note('recipes to come'),
 };
 const body = ts
   .transpileModule(read('lib', 'local-data.ts'), {
@@ -74,6 +75,7 @@ const HOUSE = {
   'korb.weeklyRecap.v2': '{}',
   'korb.askedHouseholds.v1': JSON.stringify({ userId: 'u', homes: ['H2'] }),
   'korb.cooking.v1': '{}',
+  'korb.recipes.waiting.v1': '[]',
   'korb.recipes.cloud.H': lists('soup'),
   'korb.locale.v1': '{}',
   'korb.loyaltyCards.v1.u': '[]',
@@ -91,6 +93,7 @@ check('with a household, only settings and cards stay', [...phone.keys()].sort()
 check('...and typed names go, in memory too', TYPED.every((t) => forgot.includes(t)));
 check('...and unsent changes go', forgot.includes('unsent'));
 check('...and no kitchen timer rings any more', forgot.includes('timers'));
+check('...and no recipe arrives any more', forgot.includes('recipes to come'));
 check('...and the yes to AI, which was this person\'s', forgot.includes('ai'));
 
 start({ ...HOUSE, 'korb.lists.v2': lists('weekly', 'camping'), 'korb.lists.migrated.v1': '1' });

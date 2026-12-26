@@ -521,7 +521,7 @@ function inside() {
       return `${s}|${document.body.innerText.length}`;
     },
     /** Words that only a mistake can put on a screen. */
-    korbOddWords: () => words().filter((t) => /\b(undefined|NaN|Infinity|\[object)\b|\{\{|\}\}/.test(t) || /^[a-z][a-zA-Z]+(\.[a-z][a-zA-Z0-9]+){1,3}$/.test(t)).slice(0, 4),
+    korbOddWords: () => words().filter((t) => /\b(undefined|NaN|Infinity|\[object)\b|\{\{|\}\}/.test(t) || (/^[a-z][a-zA-Z]+(\.[a-z][a-zA-Z0-9]+){1,3}$/.test(t) && !/\.example$/.test(t))).slice(0, 4),
     /** Buttons a screen reader can only call "button". */
     korbNameless: () => {
       const page = words()[0] ?? '';

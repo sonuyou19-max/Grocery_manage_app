@@ -745,7 +745,7 @@ assert(
  * would answer 202 for ever and no retry could ever start.
  */
 assert(
-  /STALE_MINUTES/.test(jobs) && /age > STALE_MINUTES/.test(jobs),
+  /staleMinutes = STALE_MINUTES/.test(jobs) && /age > staleMinutes/.test(jobs),
   'a running job that died is not running for ever',
   'Without an age check a torn-down read blocks every later attempt at that receipt.',
 );
