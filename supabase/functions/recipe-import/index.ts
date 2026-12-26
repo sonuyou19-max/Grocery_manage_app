@@ -17,11 +17,11 @@
 // JSON-LD because Google requires it for rich results, so the free, exact path
 // covers the majority.
 //
-// WE TAKE THE INGREDIENTS ONLY. Never `recipeInstructions`. An ingredient list
-// is close to a statement of fact and is thin on copyright in most
-// jurisdictions; the written method is an author's prose and is not. Extracting
-// what to buy is defensible, copying how to cook it is not, and it would buy
-// this feature nothing.
+// THE STEPS come along as a second thing, found by code and not by the AI: it
+// is asked for ingredients and nothing else. What somebody pasted goes back in
+// their own words, cut into steps. What a website says goes back as `method`,
+// which the app hands to recipe-steps to be shortened and checked, and neither
+// shows nor keeps: an author's prose is theirs.
 //
 // Deploy:  supabase functions deploy recipe-import
 // Secrets: supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
@@ -62,8 +62,10 @@ import {
   scrapeJsonLd,
   scrapeMarkup,
   servingsIn,
+  stepsIn,
   visibleLines,
 } from '../_shared/recipe-page.ts';
+import { cutLong, MAX_STEPS, readySteps } from '../_shared/recipe-steps.ts';
 import { fetchPage } from '../_shared/safe-fetch.ts';
 
 /** What the AI is shown when no list could be found, and it has to look itself. */
@@ -601,6 +603,8 @@ Deno.serve(async (req) => {
   let lines: string[] | null = null;
   let title = '';
   let servings: number | null = null;
+  let minutes: number | null = null;
+  let method: string[] = [];
   let whole = inputText;
 
   if (inputUrl) {
@@ -620,9 +624,12 @@ Deno.serve(async (req) => {
     if (data) {
       lines = data.ingredients;
       servings = data.servings;
+      minutes = data.minutes;
+      method = data.method;
     }
   }
   const structured = lines != null;
+  if (method.length === 0) method = stepsIn(whole, { loose: !inputUrl });
 
   let above: string[] = [];
   if (!lines || servings == null) {
@@ -643,11 +650,18 @@ Deno.serve(async (req) => {
   );
   if (!lines && excerpt.length < 8) return Response.json({ error: 'no_recipe' }, { status: 422 });
 
+  /** The steps beside the ingredients: ready to cook from, or still to be shortened. */
+  const steps = (items: OutItem[]) => {
+    const cut = cutLong(method).slice(0, MAX_STEPS);
+    if (cut.length === 0) return { minutes };
+    return inputUrl ? { minutes, method: cut } : { minutes, steps: readySteps(cut, items.map((i) => i.name)) };
+  };
+
   /** The recipe as far as code can read it, for when the AI has no answer. */
   const plainly = (otherwise: Response): Response => {
     const items = (lines ?? []).flatMap(itemsFromLine);
     if (items.length < 2) return otherwise;
-    return Response.json({ name: cleanTitle(title || above[0] || ''), servings, items, source: 'plain' });
+    return Response.json({ name: cleanTitle(title || above[0] || ''), servings, items, source: 'plain', ...steps(items) });
   };
 
   // Sixty ingredients at about 65 tokens.
@@ -687,19 +701,20 @@ Deno.serve(async (req) => {
   if (items.length === 0) return plainly(Response.json({ error: 'no_recipe' }, { status: 422 }));
 
   // `source` tells the client which path answered, so a scraped result can be
-  // trusted more than an inferred one if that ever matters. Nothing is stored:
-  // the recipe is not saved anywhere, only the list the user chooses to create.
+  // trusted more than an inferred one if that ever matters.
   return Response.json({
     name: name.slice(0, 60),
     servings,
     items,
     source: structured ? 'structured' : 'inferred',
+    ...steps(items),
   });
 });
 
 // Deliberately absent: any persistence. The page, its text and the model's
-// reading of it live for the length of one request. Korb keeps the shopping
-// list the user creates, which is theirs, and nothing about the recipe itself.
+// reading of it live for the length of one request. What is kept is kept by the
+// app, in the person's own recipes: the ingredients, the link, and the steps
+// once they are Korb's own words or were theirs to begin with.
 
 /** Test seam: the pure helpers, so check-recipe.mjs can exercise them. */
 export const __test = {
@@ -717,6 +732,7 @@ export const __test = {
   servingsIn,
   besideTitle,
   visibleLines,
+  stepsIn,
   pageTitle,
   scrapeJsonLd,
   scrapeMarkup,

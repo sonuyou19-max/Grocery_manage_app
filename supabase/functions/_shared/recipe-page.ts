@@ -16,6 +16,9 @@ export interface Found {
   name: string;
   servings: number | null;
   ingredients: string[];
+  /** The steps as the site has them. Empty when it does not say. */
+  method: string[];
+  minutes: number | null;
 }
 
 /** More than any recipe, and a bound on what goes to the AI. */
@@ -182,6 +185,31 @@ const linesOf = (raw: unknown): string[] =>
     .filter(Boolean)
     .slice(0, MAX_LINES);
 
+/** "PT1H15M", "P0DT45M" → 75, 45. Nothing longer than a day is time at the stove. */
+export function minutesOf(raw: unknown): number | null {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+)M)?(?:\d+S)?)?$/i.exec(String(raw ?? '').trim());
+  const n = m ? Math.round(Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)) : 0;
+  return n > 0 && n <= 1440 ? n : null;
+}
+const sumOf = (a: number | null, b: number | null): number | null => (a == null && b == null ? null : (a ?? 0) + (b ?? 0));
+
+/** Written instructions, in any of the shapes sites use: one text, a list, sections. */
+function methodOf(raw: unknown, depth = 0): string[] {
+  if (raw == null || depth > 5) return [];
+  if (typeof raw === 'string') return tidySteps(decodeEntities(raw).replace(/<\/?(?:p|li|br|div|ol|ul|h\d)\b[^>]*>/gi, '\n').split(/\r?\n/));
+  if (Array.isArray(raw)) return tidySteps(raw.flatMap((x) => methodOf(x, depth + 1)));
+  if (typeof raw !== 'object') return [];
+  const o = raw as Record<string, unknown>;
+  if (/tip$/i.test(String(o['@type'] ?? ''))) return [];
+  const inner = methodOf(o.itemListElement ?? o.steps, depth + 1);
+  if (inner.length) {
+    // "For the sauce" is said once, over its steps, and needed in the first.
+    const title = /section$/i.test(String(o['@type'] ?? '')) ? tidyLine(String(o.name ?? '')).replace(/:$/, '') : '';
+    return title && title.length < 60 && !STEPS_TITLE.test(title) ? [`${title}: ${inner[0]}`, ...inner.slice(1)] : inner;
+  }
+  return methodOf(typeof o.text === 'string' && o.text.trim() ? o.text : o.name, depth + 1);
+}
+
 export function scrapeJsonLd(html: string): Found | null {
   for (const tag of tagsOf(html)) {
     if (tag.name !== 'script' || tag.close || !/ld\+json/i.test(tag.text)) continue;
@@ -193,6 +221,8 @@ export function scrapeJsonLd(html: string): Found | null {
       name: tidyLine(String(recipe.name ?? '')),
       servings: parseServings(recipe.recipeYield ?? recipe.yield),
       ingredients,
+      method: methodOf(recipe.recipeInstructions),
+      minutes: minutesOf(recipe.totalTime) ?? sumOf(minutesOf(recipe.prepTime), minutesOf(recipe.cookTime)),
     };
   }
   return null;
@@ -204,6 +234,8 @@ export function scrapeJsonLd(html: string): Found | null {
  */
 export function scrapeMarkup(html: string): Found | null {
   const found: string[][] = INGREDIENT_TAG.map(() => []);
+  const told: string[][] = STEP_TAG.map(() => []);
+  let time: number | null = null;
   let name = '';
   let said = '';
   let h1 = '';
@@ -215,6 +247,10 @@ export function scrapeMarkup(html: string): Found | null {
     if (/itemprop\s*=\s*["']?recipeYield\b|class\s*=\s*["'][^"']*recipe-servings(?:-with-unit)?(?![\w-])/i.test(tag.text) && !/\d/.test(said)) {
       said = /content\s*=\s*["']([^"']*\d[^"']*)/i.exec(tag.text)?.[1] ?? inside(html, tag, 300);
     }
+    if (/itemprop\s*=\s*["']?totalTime\b/i.test(tag.text)) time ??= minutesOf(/(?:content|datetime)\s*=\s*["']([^"']+)/i.exec(tag.text)?.[1]);
+    STEP_TAG.forEach((mark, i) => {
+      if (told[i].length < 80 && mark.test(tag.text)) told[i].push(...methodOf(inside(html, tag, 20_000)));
+    });
     INGREDIENT_TAG.forEach((mark, i) => {
       if (found[i].length >= MAX_LINES || !mark.test(tag.text)) return;
       const line = tidyLine(inside(html, tag, 1500));
@@ -222,8 +258,14 @@ export function scrapeMarkup(html: string): Found | null {
     });
   }
   const ingredients = found.find((f) => f.length >= 3);
-  return ingredients ? { name: tidyLine(name || h1), servings: said ? parseServings(tidyLine(said)) : null, ingredients } : null;
+  if (!ingredients) return null;
+  const method = tidySteps(told.find((t) => t.length > 0) ?? []);
+  return { name: tidyLine(name || h1), servings: said ? parseServings(tidyLine(said)) : null, ingredients, method, minutes: time };
 }
+const STEP_TAG = [
+  /itemprop\s*=\s*["']?recipeInstructions\b/i,
+  /class\s*=\s*["'][^"']*(?<![\w-])(?:wprm-recipe-instruction-text|e-instructions|recipe-(?:method|steps?|directions?)__(?:list-)?(?:item|text)|direction-text|instruction-text)(?![\w-])/i,
+];
 const INGREDIENT_TAG = [
   /itemprop\s*=\s*["']?(?:recipeIngredient|ingredients)\b/i,
   /class\s*=\s*["'][^"']*(?<![\w-])p-ingredient(?![\w-])/i,
@@ -309,6 +351,8 @@ export function ingredientLinesFromText(text: string): string[] | null {
 
 interface Listed {
   lines: string[];
+  /** The row after its last one. */
+  end: number;
   /** Everything above the list: the name of the dish is the first of it. */
   above: string[];
   /** The last few lines before it, its own title included. */
@@ -387,7 +431,77 @@ function take({ lines, bullet, amount, title }: Rows, from: number, to: number):
     if (picked.length < 3) return null;
   }
   const above = lines.slice(0, picked[0]).filter((l, i) => l && !title[i] && !isHeading(l));
-  return { lines: picked.slice(0, MAX_LINES).map((i) => lines[i]), above, near: lines.slice(Math.max(0, picked[0] - 12), picked[0]) };
+  return { lines: picked.slice(0, MAX_LINES).map((i) => lines[i]), end: picked[picked.length - 1] + 1, above, near: lines.slice(Math.max(0, picked[0] - 12), picked[0]) };
+}
+
+/* ----------------------------------------------------- steps in a text */
+
+const STEP_NUMBER = /^(?:\d\uFE0F?\u20E3\s*|(?:(?:step|schritt|[ée]tape|paso|passo|fase|stap|krok)\s*)?\d{1,2}\s?[.):](?=\s|\p{L})\s*|(?:step|schritt|[ée]tape|paso|passo|fase|stap|krok)\s*\d{1,2}\s*[-–]?\s*)/iu;
+/** What follows the last step on a page: tips, the calories, what others say. */
+const AFTERWARDS =
+  /^[\s#*•\-–—]*(?:notes?|tips?|nutrition|calories|comments?|reviews?|related|you may also|more recipes|video|equipment|storage|faqs?|share|print|n[aä]hrwerte?|kommentare?|tipps?|notizen?|bewertung|weitere|das könnte|astuces?|conseils?|valeurs? nutri|commentaires?|vous aimerez|consejos?|trucos?|notas?|comentarios?|valor(?:es)? nutri|consigli|note|commenti|valori nutri|potrebbe|conservazione|opmerkingen|voedingswaarde|reacties|lees ook|uwagi|wskaz[oó]wki|warto[sś][cć]|komentarze|smacznego|podobne)(?!\p{L})[^.!?]{0,40}:?\s*$/iu;
+
+/** Numbers off, empty rows out, and "For the sauce:" put in front of what follows it. */
+function tidySteps(rows: readonly string[]): string[] {
+  const out: string[] = [];
+  let title = '';
+  for (const row of rows) {
+    const text = tidyLine(row).replace(STEP_NUMBER, '').trim();
+    if (text.length < 3 || !/\p{L}/u.test(text)) continue;
+    if (isHeading(text) || (text.length < 50 && /:$/.test(text))) {
+      title = STEPS_TITLE.test(text) ? '' : text.replace(/:$/, '');
+      continue;
+    }
+    if (out.at(-1) === text) continue;
+    out.push(title ? `${title}: ${text}` : text);
+    title = '';
+  }
+  return out;
+}
+
+const saysToDo = (line: string): boolean => line.split(' ').length > 3 || /[.!]$/.test(line);
+
+/**
+ * The steps in a text, or nothing when there is no telling.
+ *
+ * Under a title of their own, or numbered. In something pasted (`loose`), also
+ * the sentences that follow the ingredients: there is no menu and no footer to
+ * mistake for them.
+ */
+export function stepsIn(text: string, { loose }: { loose: boolean }): string[] {
+  const rows = String(text ?? '').split(/\r?\n/, 20_000);
+  const after = listIn(text)?.end ?? 0;
+  const titles = rows.flatMap((r, i) => (STEPS_TITLE.test(r.slice(0, 200)) ? [i] : []));
+  const starts = [...titles.filter((i) => i >= after), ...titles.filter((i) => i < after)].slice(0, 12);
+
+  /** From one row on, as long as they read like steps. */
+  const from = (start: number, first = ''): string[] => {
+    const got: string[] = first ? [first] : [];
+    let strays = 0;
+    for (const raw of rows.slice(start, start + 200)) {
+      const line = tidyLine(raw);
+      if (!line) continue;
+      // "…and enjoy! Tag me if you make it" is still a step. That sentence alone is not.
+      if (AFTERWARDS.test(line) || LIST_TITLE.test(raw.slice(0, 200)) || line.split(/(?<=[.!?])\s/).every((x) => BLURB.test(x))) break;
+      if (saysToDo(line) || isHeading(line) || /:$/.test(line)) got.push(line);
+      // A picture's caption, a "print" button. A second one is the menu.
+      else if (!STEP_NUMBER.test(line) && (strays += 1) > 1) break;
+    }
+    return tidySteps(got);
+  };
+
+  for (const i of starts) {
+    // "Method: Mix everything…" goes on in the same row.
+    const rest = tidyLine(rows[i]).replace(/^[^:]{2,40}:\s*/, '');
+    const same = rest !== tidyLine(rows[i]) && saysToDo(rest) && rest.length > 20 ? rest : '';
+    const steps = from(i + 1, same);
+    if (steps.length >= 2 || (loose && steps.length === 1) || (steps[0]?.length ?? 0) > 200) return steps;
+  }
+  if (!loose) return [];
+  const rest = rows.slice(after).filter((r) => tidyLine(r));
+  const numbered = rest.findIndex((r, i) => STEP_NUMBER.test(tidyLine(r)) && saysToDo(tidyLine(r)) && rest.slice(i + 1, i + 3).some((x) => STEP_NUMBER.test(tidyLine(x))));
+  const first = numbered >= 0 ? numbered : after > 0 ? rest.findIndex((r) => saysToDo(tidyLine(r)) && tidyLine(r).length > 15) : -1;
+  return first < 0 ? [] : from(rows.indexOf(rest[first], after));
 }
 
 /** The name and the servings, as they stand above a pasted list. */
