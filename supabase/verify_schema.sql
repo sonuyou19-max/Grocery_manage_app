@@ -279,6 +279,22 @@ checks as (
          exists (select 1 from pg_publication_tables
                  where pubname = 'supabase_realtime' and schemaname = 'public'
                    and tablename = 'pantry_items')
+
+  -- 0053: recipes are the household's own, and nobody else's.
+  union all select '0053 RLS on recipes',
+         coalesce((select c.relrowsecurity from pg_class c
+                   join pg_namespace n on n.oid = c.relnamespace
+                   where n.nspname = 'public' and c.relname = 'recipes'), false)
+  union all select '0053 recipes closed to anybody without an account',
+         not has_table_privilege('anon', 'public.recipes', 'select')
+  union all select '0053 recipes in realtime (shared cookbook)',
+         exists (select 1 from pg_publication_tables
+                 where pubname = 'supabase_realtime' and schemaname = 'public'
+                   and tablename = 'recipes')
+  union all select '0053 shopping_lists.recipe_id exists',
+         exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'shopping_lists'
+                   and column_name = 'recipe_id')
 )
 select case when ok then 'PASS' else '*** FAIL ***' end as result, check_name
 from checks
