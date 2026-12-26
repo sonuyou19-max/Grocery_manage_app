@@ -4,14 +4,14 @@ title: Omas Kartoffelsuppe mit Würstchen | Beispielküche
 name: Omas Kartoffelsuppe mit Würstchen
 yield: 4 Portionen -> 4
 - {1} <kg> [Kartoffeln], mehligkochend = 1 kg @ veg
-- {1} <Bund> [Suppengrün] = 1 @ veg
+- {1} <Bund> [Suppengrün] = 1 @ veg ~ 1 Bund
 - {1} <große> [Zwiebel] = 1 @ veg
-- {2} <EL~> [Öl] = 30 ml @ pantry
+- {2} <EL~> [Öl] = 30 ml @ pantry ~ 2 EL
 - {1 1/2} <Liter~> [Gemüsebrühe] = 1.5 L @ pantry
 - {4} [Wiener Würstchen] = 4 @ meat
-- {1/2} <Bund> [Petersilie] = 1 @ veg
+- {1/2} <Bund> [Petersilie] = 1 @ veg ~ ½ Bund
 - {1/4} <l~> [Milch] = 250 ml @ dairy
-- {1} <Prise> [Muskat] = - @ pantry
+- {1} <Prise> [Muskat] = - @ pantry ~ 1 Prise
 - [Salz] und [Pfeffer] = - @ pantry + - @ pantry
 
 @ de-apfelkuchen
@@ -29,8 +29,8 @@ yield: 20 Stücke -> 20
 - Für den Belag: = skip
 - {1,5} <kg> [Äpfel] (z. B. Boskop) = 1.5 kg @ veg
 - {150} <g> [Butter] = 150 g @ dairy
-- {1} <Pck.> [Vanillezucker] = 1 @ pantry
-- {1} <TL> [Zimt] = - @ pantry
+- {1} <Pck.> [Vanillezucker] = 1 @ pantry ~ 1 Pck
+- {1} <TL> [Zimt] = - @ pantry ~ 1 TL
 - {100} <g> [gehobelte Mandeln] = 100 g @ pantry
 
 @ de-chili
@@ -40,17 +40,17 @@ name: Chili con Carne
 yield: Für 6 Personen -> 6
 - {2} [Zwiebeln] = 2 @ veg
 - {3} [Knoblauchzehen] = 3 @ veg
-- {2 - 3} <EL~> [Olivenöl] = 45 ml @ pantry
+- {2 - 3} <EL~> [Olivenöl] = 45 ml @ pantry ~ 2–3 EL
 - {750} <g> [Rinderhackfleisch] = 750 g @ meat
 - {2} <Dosen> [gehackte Tomaten] (à 400 g) = 800 g @ pantry
 - {1} <Dose> [Kidneybohnen] (Abtropfgewicht 250 g) = 250 g @ pantry
-- {1} <kleine Dose> [Mais] = 1 @ pantry
+- {1} <kleine Dose> [Mais] = 1 @ pantry ~ 1 Dose
 - {2} [rote Paprikaschoten] = 2 @ veg
-- {1} <TL> [Kreuzkümmel] = - @ pantry
-- {1} <TL> [Paprikapulver edelsüß] = - @ pantry
-- {1} <TL> [Oregano], getrocknet = - @ pantry
+- {1} <TL> [Kreuzkümmel] = - @ pantry ~ 1 TL
+- {1} <TL> [Paprikapulver edelsüß] = - @ pantry ~ 1 TL
+- {1} <TL> [Oregano], getrocknet = - @ pantry ~ 1 TL
 - {1} [Chilischote] = 1 @ veg
-- {1} <Becher> [saure Sahne] = 1 @ dairy
+- {1} <Becher> [saure Sahne] = 1 @ dairy ~ 1 Becher
 - etwas [Zucker] = - @ pantry
 
 @ de-spaetzle-paste
@@ -67,7 +67,7 @@ text: Zutaten:
 - {250} <g> [Bergkäse], gerieben = 250 g @ dairy
 - {3} <große> [Zwiebeln] = 3 @ veg
 - {50} <g> [Butterschmalz] = 50 g @ dairy|pantry
-- {1} <TL> [Salz] = - @ pantry
+- {1} <TL> [Salz] = - @ pantry ~ 1 TL
 - [Schnittlauch] zum Garnieren = - @ veg
 text:
 text: Zubereitung:
@@ -82,12 +82,12 @@ yield: 6 Portionen -> 6
 text: Schneller Nudelsalat (6 Portionen)
 text:
 - {500} <g> [Fusilli] = 500 g @ pantry
-- {1} <Glas> [Gewürzgurken] = 1 @ pantry
+- {1} <Glas> [Gewürzgurken] = 1 @ pantry ~ 1 Glas
 - {200} <g> [Fleischwurst] = 200 g @ meat
-- {1} <Dose> [Erbsen] = 1 @ pantry
-- {4} <EL~> [Mayonnaise] = 60 ml @ pantry
+- {1} <Dose> [Erbsen] = 1 @ pantry ~ 1 Dose
+- {4} <EL~> [Mayonnaise] = 60 ml @ pantry ~ 4 EL
 - {150} <g> [Naturjoghurt] = 150 g @ dairy
-- {2} <EL~> [Weißweinessig] = 30 ml @ pantry
+- {2} <EL~> [Weißweinessig] = 30 ml @ pantry ~ 2 EL
 - [Salz], [Pfeffer] = - @ pantry + - @ pantry
 text:
 text: Zubereitung
@@ -109,9 +109,9 @@ text: Zutaten für 2 Portionen:
 - {200} <g> [Räucherlachs] = 200 g @ meat
 - {1} <Becher~> [Sahne] (200 ml) = 200 ml @ dairy
 - {1} [Schalotte] = 1 @ veg
-- {1/2} [Bio-Zitrone] = 1 @ veg
-- {1} <Handvoll> [Babyspinat] = - @ veg
-- {2} <EL> [TK-Dill] = - @ frozen
+- {1/2} [Bio-Zitrone] = 1 @ veg ~ ½
+- {1} <Handvoll> [Babyspinat] = - @ veg ~ 1 Handvoll
+- {2} <EL> [TK-Dill] = - @ frozen ~ 2 EL
 text:
 text: *Werbung* Meine Pfanne: https://example.com/pfanne #pasta #lachs
 
@@ -124,8 +124,8 @@ yield: ergibt 8 Stück -> 8
 - {1} [altbackenes Brötchen → altbackenes Brötchen | Brötchen] = 1 @ bakery
 - {1} <mittelgroße> [Zwiebel] = 1 @ veg
 - {1} [Ei] = 1 @ dairy
-- {1} <EL> [mittelscharfer Senf] = - @ pantry
-- {1/2} <TL> [Majoran] = - @ pantry
+- {1} <EL> [mittelscharfer Senf] = - @ pantry ~ 1 EL
+- {1/2} <TL> [Majoran] = - @ pantry ~ ½ TL
 - [Butterschmalz] zum Braten = - @ dairy|pantry
 
 @ de-rouladen
@@ -134,16 +134,16 @@ title: Klassische Rinderrouladen
 name: Klassische Rinderrouladen
 yield: 4 -> 4
 - {4} [Rinderrouladen] à 180 g = 720 g @ meat
-- {8} <Scheiben> [Bacon] = - @ meat
+- {8} <Scheiben> [Bacon] = - @ meat ~ 8 Scheiben
 - {4} [Gewürzgurken] = 4 @ pantry
-- {2} <EL> [Senf] = - @ pantry
-- {1/2} <Knolle> [Sellerie] = 1 @ veg
-- {2} <Stangen> [Lauch] = 2 @ veg
-- {2} <Zweige> [Rosmarin] = - @ veg
+- {2} <EL> [Senf] = - @ pantry ~ 2 EL
+- {1/2} <Knolle> [Sellerie] = 1 @ veg ~ ½ Knolle
+- {2} <Stangen> [Lauch] = 2 @ veg ~ 2 Stangen
+- {2} <Zweige> [Rosmarin] = - @ veg ~ 2 Zweige
 - {1/2} <kg> [Rotkohl] = 500 g @ veg
 - {250} <ml~> [trockener Rotwein] = 250 ml @ drinks
-- {1} <EL> [Speisestärke] = - @ pantry
-- {3} <EL> [Preiselbeeren] (Glas) = - @ pantry
+- {1} <EL> [Speisestärke] = - @ pantry ~ 1 EL
+- {3} <EL> [Preiselbeeren] (Glas) = - @ pantry ~ 3 EL
 - {1} <Pfund> [Kartoffeln] = 500 g @ veg
 
 @ de-curry
@@ -152,14 +152,14 @@ title: Gemüsecurry mit Kichererbsen
 name: Gemüsecurry mit Kichererbsen
 yield: ca. 3 Portionen -> 3
 - {1} <Dose~> [Kokosmilch] (400 ml) = 400 ml @ pantry
-- {1} <Dose> [Kichererbsen] = 1 @ pantry
+- {1} <Dose> [Kichererbsen] = 1 @ pantry ~ 1 Dose
 - {1} <Stück> [Ingwer] (ca. 3 cm) = 1 @ veg
-- {2} bis 3 <Zehen> [Knoblauch] = - @ veg
+- {2} bis 3 <Zehen> [Knoblauch] = - @ veg ~ 2–3 Zehen
 - {1} [Blumenkohl] = 1 @ veg
-- {2} <EL> [rote Currypaste] = - @ pantry
+- {2} <EL> [rote Currypaste] = - @ pantry ~ 2 EL
 - {200} <g> [Basmatireis] = 200 g @ pantry
 - {300} <g> [TK-Erbsen] = 300 g @ frozen
-- {1} <Schuss~> [Limettensaft] = - @ pantry
+- {1} <Schuss~> [Limettensaft] = - @ pantry ~ 1 Schuss
 - [frischer Koriander] nach Belieben = - @ veg
 - {2} <Tassen~> Wasser = skip
 
@@ -171,12 +171,12 @@ yield: 4 -> 4
 - {800} <g> [Rindergulasch] (aus der Schulter) = 800 g @ meat
 - {600} <g> [Zwiebeln] = 600 g @ veg
 - {2} [rote Paprikaschoten] = 2 @ veg
-- {2} <EL> [Butterschmalz] = - @ dairy|pantry
-- {3} <EL> [Tomatenmark] = - @ pantry
-- {2} <EL> [Paprikapulver], edelsüß = - @ pantry
+- {2} <EL> [Butterschmalz] = - @ dairy|pantry ~ 2 EL
+- {3} <EL> [Tomatenmark] = - @ pantry ~ 3 EL
+- {2} <EL> [Paprikapulver], edelsüß = - @ pantry ~ 2 EL
 - {250} <ml> trockener [Rotwein → Rotwein | trockener Rotwein] = 250 ml @ drinks
 - {¾} <l> [Rinderbrühe] = 750 ml @ pantry
-- {1} <TL> [Kümmel], gemahlen = - @ pantry
+- {1} <TL> [Kümmel], gemahlen = - @ pantry ~ 1 TL
 - {2} [Lorbeerblätter] = 2 @ veg|pantry
 - etwas [Speisestärke] zum Binden = - @ pantry
 - [Salz], [Pfeffer] = - @ pantry + - @ pantry
@@ -191,10 +191,20 @@ text: Zutaten:
 - {250}<g> [Mehl] = 250 g @ pantry
 - {½} <Liter> [Milch] = 500 ml @ dairy
 - {3} [Eier] (Größe M) = 3 @ dairy
-- {1} <Prise> [Salz] = - @ pantry
-- {1} <Pck.> [Vanillezucker] = 1 @ pantry
+- {1} <Prise> [Salz] = - @ pantry ~ 1 Prise
+- {1} <Pck.> [Vanillezucker] = 1 @ pantry ~ 1 Pck
 - [Butter] zum Ausbacken = - @ dairy
-- {1} <Glas> [Apfelmus] = 1 @ pantry
+- {1} <Glas> [Apfelmus] = 1 @ pantry ~ 1 Glas
 text: Und so wird's gemacht:
 text: 1. Mehl und Milch verrühren.
 text: 2. Eier zugeben und 20 Minuten ruhen lassen.
+
+@ de-tomatennudeln
+kind: page
+title: Tomatennudeln aus einem Topf
+name: Tomatennudeln aus einem Topf
+yield: 2 Portionen -> 2
+- {400} <g> [frische Tomaten] oder 1 Dose gehackte Tomaten = 400 g @ veg
+- {1/2} <TL> [getrockneter Oregano] = - @ pantry ~ ½ TL
+- {250} <g> [Spaghetti] = 250 g @ pantry
+- {1} <Tasse~> Nudelwasser = skip

@@ -59,7 +59,7 @@ const AISLES: Record<Exclude<ItemCategory, 'other'>, string> = {
     'chicken-broth chickpea-flour chickpeas chili-crisp chili-oil chili-powder chili-sauce chimichurri chinese-five-spice chocolate-chips ' +
     'chocolate-hazelnut-spread cinnamon cinnamon-stick cocoa-powder coconut-flakes coconut-milk coconut-oil coffee-beans condensed-milk cooking-spray ' +
     'cornichons cornmeal cornstarch cranberry-sauce croutons cumin curry-powder dark-chocolate dijon-mustard dried-apricots dried-basil dried-cranberries ' +
-    'dried-dates dried-dill dried-fava-bean dried-figs dried-mango dried-mint dried-mushrooms dried-parsley dried-rosemary dried-shrimp dried-thyme ' +
+    'dried-dates dried-dill dried-fava-bean dried-figs dried-leaves dried-mango dried-mint dried-mushrooms dried-parsley dried-rosemary dried-shrimp dried-thyme ' +
     'dry-couscous dry-japanese-soba-noodle dulce-de-leche egg-noodle elbow-macaroni espresso falafel farfalle fennel-seed fenugreek flaxseed flour ' +
     'food-coloring fried-shallots fusilli garam-masala garlic-paste garlic-powder gelatin ghee ginger-paste glass-noodles gnocchi gochujang golden-syrup ' +
     'granola grape-leaf grapeseed-oil green-chutney green-curry-paste green-tea ground-coffee ground-coriander ground-cumin ground-ginger ground-nutmeg ' +

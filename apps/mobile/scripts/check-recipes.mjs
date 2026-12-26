@@ -163,8 +163,35 @@ const cook = (quantity, unit, factor) => book.cookAmount({ quantity, unit }, fac
 check('for four instead of two', [book.factorFor(SOUP, 4), book.factorFor({ servings: null }, 4), book.factorFor(SOUP, null)], [2, 1, 1]);
 check('weights follow', [cook(500, 'g', 2), cook(null, null, 2)], ['1000 g', null]);
 check('half an onion stays half at the stove', [cook(1, 'pcs', 0.5), cook(1, 'pcs', 1.5), cook(3, null, 1 / 3), cook(1, 'pcs', 4 / 3), cook(1, 'pcs', 0.05)], ['½', '1½', '1', '1⅓', '¼']);
-const beside = (i) => book.usesOf(SOUP, i).map((u) => `${u.item.name}${u.whole ? '' : '?'}`);
+const beside = (i) => book.usesOf(SOUP, i).map((u) => `${u.item.name}${u.all.length ? '' : '?'}`);
 check('an ingredient used twice shows no full amount', [beside(0), beside(1), beside(9)], [['Onion', 'Olive oil?'], ['Tomatoes', 'Olive oil?'], []]);
+
+const said = (n, word, from) => ({ n, word, ...(from ? { from } : {}) });
+const line = (name, ...parts) => ({ name, quantity: null, unit: null, said: parts });
+const tell = (it, factor = 1) => book.cookAmount(book.asItems([it])[0], factor, amount);
+check('spoons and cloves are told as written', [line('Cumin', said(1.5, 'tsp')), line('Garlic', said(3, 'cloves', 2)), line('Sugar', said(null, 'pinch')), line('Onion', said(0.5, 'cup'), said(4, 'tbsp'))].map((it) => tell(it)), ['1½ tsp', '2–3 cloves', 'pinch', '½ cup + 4 tbsp']);
+check('the spoon outranks the millilitres to buy', tell({ name: 'Oil', quantity: 30, unit: 'ml', said: [said(2, 'EL')] }), '2 EL');
+check('for more and for fewer, with the word for it', [tell(line('a', said(2, 'cloves')), 0.5), tell(line('a', said(1, 'Zehe')), 2), tell(line('a', said(1, 'gousse')), 1.5), tell(line('a', said(1, 'spicchio')), 3), tell(line('a', said(1, 'łyżeczka')), 5), tell(line('a', said(1, 'łyżeczka')), 3), tell(line('a', said(2, 'cuillères à soupe')), 0.5), tell(line('a', said(3, 'blobs')), 2)], ['1 clove', '2 Zehen', '1½ gousse', '3 spicchi', '5 łyżeczek', '3 łyżeczki', '1 cuillère à soupe', '6 blobs']);
+check('grams too small to buy are weighed', [tell(line('Yeast', said(7, 'g'))), tell(line('Yeast', said(7, 'g')), 0.5)], ['7 g', '3.5 g']);
+check('never nothing', tell(line('Cayenne', said(0.25, 'tsp')), 0.25), '⅛ tsp');
+const TWICE = {
+  items: book.asItems([line('Garam masala', said(0.5, 'tsp')), { name: 'Chicken', quantity: 500, unit: 'g' }, line('garam masala', said(1.5, 'tsp', 1)), { name: 'Butter', quantity: 50, unit: 'g' }, line('Butter', said(1, 'tbsp')), { name: 'Chicken', quantity: 1, unit: 'kg' }]),
+  steps: [{ text: 'a', uses: [0, 1], timers: [] }, { text: 'b', uses: [2, 3, 4], timers: [] }],
+};
+const all = (key) => book.cookAmounts(book.linesOf(TWICE, key), 1, amount);
+check('listed twice, both together', [all('garam masala'), all('butter'), all('chicken'), all('salt')], ['1½–2 tsp', '50 g + 1 tbsp', '1.5 kg', null]);
+const at = (i) => book.usesOf(TWICE, i).map((u) => `${u.item.name} ${book.cookAmounts(u.all, 1, amount)}`);
+check('...and each at its own step', [at(0), at(1)], [['Garam masala ½ tsp', 'Chicken 500 g'], ['garam masala 1–1½ tsp', 'Butter 50 g + 1 tbsp']]);
+check('nonsense from anywhere is dropped', book.asItems([{ name: 'x', said: [{ n: -1 }, null, { n: 'two', word: '' }, 7] }, { name: 'y', said: 'lots' }]), [{ name: 'x', quantity: null, unit: null }, { name: 'y', quantity: null, unit: null }]);
+{
+  // The database takes 20000 bytes of ingredients, and the reader at most 60 lines.
+  const most = book.asItems(Array.from({ length: 60 }, () => ({ name: 'ó'.repeat(60), quantity: 1234.5, unit: 'pcs', shelf: 'tinned', said: [{ n: 1.333, from: 1.25, word: 'cuillères à soupe' }] })));
+  const text = JSON.stringify(most).replaceAll('":', '": ').replaceAll(',"', ', "').replaceAll('},{', '}, {');
+  check('the longest recipe still fits', most.length === 60 && Buffer.byteLength(text) < 20000, true);
+}
+check('it survives the way to the server and back', book.fromRow({ ...book.toRow({ ...SOUP, id: 'q', items: TWICE.items, createdAt: 0 }, 'h'), created_at: '' }).items, TWICE.items);
+const words = (key, o) => `${o.count}${key === 'recipes.hours' ? 'h' : 'm'}`;
+check('hours are hours', [35, 60, 75, 775, 1440].map((m) => book.timeWords(m, words)), ['35m', '1h', '1h 15m', '12h 55m', '24h']);
 const bits = book.bitsOf(SOUP.steps[0]);
 check('the time is marked where it stands', bits.filter((b) => b.mark).map((b) => b.text), ['5 minutes']);
 check('...and no word is lost', bits.map((b) => b.text).join(''), SOUP.steps[0].text);

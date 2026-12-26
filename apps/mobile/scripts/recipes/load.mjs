@@ -31,7 +31,7 @@ function ingredient(marked, where) {
   const names = shelf.map((s) => s[0]);
   const outs = right.split(' + ').map((o) => {
     // "2?": two of them, or no amount when the name leaves out what was counted.
-    const m = /^(-|[\d.]+)(\?)?(?: (kg|g|ml|L|pcs))? @ ([\w|]+)$/.exec(o.trim());
+    const m = /^(-|[\d.]+)(\?)?(?: (kg|g|ml|L|pcs))? @ ([\w|]+)(?: ~ (.+))?$/.exec(o.trim());
     if (!m || m[4].split('|').some((a) => !AISLE[a])) throw new Error(`${where}: cannot read "= ${right}"`);
     return {
       quantity: m[1] === '-' ? null : Number(m[1]),
@@ -39,6 +39,8 @@ function ingredient(marked, where) {
       unit: m[1] === '-' ? null : (m[3] ?? 'pcs'),
       // "veg|pantry": shops differ, and so may Korb.
       aisle: m[4].split('|').map((a) => AISLE[a]),
+      // "~ 2 tsp": what the cook is told, where the shopper is told something else.
+      cook: m[5]?.replaceAll(' & ', ' + ') ?? null,
     };
   });
   if (names.length !== outs.length) throw new Error(`${where}: ${names.length} names, ${outs.length} answers`);

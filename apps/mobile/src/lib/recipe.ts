@@ -1,6 +1,7 @@
 import type { ItemCategory, ItemUnit } from '@korb/shared';
 
 import { LOW_THRESHOLD, lifeRemaining, normalizeKey, type ItemStat } from '@/lib/pantry-intel';
+import { saysFresh } from '@/lib/says-fresh';
 
 /**
  * Recipe import: the maths and the judgements, with no network and no React.
@@ -18,6 +19,21 @@ export interface RecipeItem {
   quantity: number | null;
   unit: ItemUnit | null;
   shelf?: Shelf;
+  /** For the stove, where the amount to buy does not say it. */
+  said?: Said[];
+}
+
+/**
+ * An amount as the recipe has it: "1½ tsp", "3 cloves", "a pinch". No use in a
+ * shop, where a jar is a jar, and all that counts beside the pan.
+ */
+export interface Said {
+  /** Null for a pinch nobody counted. */
+  n: number | null;
+  /** The lower end of "2-3 cloves". */
+  from?: number;
+  /** In the recipe's own words, or empty: "½" of an onion. */
+  word: string;
 }
 
 /**
@@ -282,6 +298,8 @@ const VEG_OR_SPICE = new Set(['pepper', 'paprika', 'papryka']);
  * which the importer hands over as no amount at all.
  */
 export function recipeCategory(item: Pick<RecipeItem, 'name' | 'quantity' | 'shelf'>, categorize: Categorize): ItemCategory {
+  // "Fresh tomatoes" are not tinned, whatever else the line allows instead.
+  if (item.shelf && saysFresh(item.name)) item = { ...item, shelf: undefined };
   if (item.quantity == null && item.shelf !== 'frozen' && VEG_OR_SPICE.has(normalizeKey(item.name))) return 'pantry';
   const aisle = categorize(item.name);
   if (item.shelf === 'frozen' && FRESH_AISLES.has(aisle)) return 'frozen';

@@ -602,6 +602,7 @@ const fr = {
     all: 'Toutes (%{count})',
     allHome: 'Tout est là',
     minutes: '%{count} min',
+    hours: '%{count} h',
     steps: {
       one: '%{count} étape',
       other: '%{count} étapes',

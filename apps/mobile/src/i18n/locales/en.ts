@@ -613,6 +613,7 @@ const en = {
     all: 'All %{count}',
     allHome: 'All at home',
     minutes: '%{count} min',
+    hours: '%{count} h',
     steps: {
       one: '%{count} step',
       other: '%{count} steps',

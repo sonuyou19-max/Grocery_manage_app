@@ -255,6 +255,7 @@ export const PICTURE_FILES: Record<string, (() => number) | undefined> = {
   'dried-dill': () => require('../../assets/pictures/dried-dill.webp'),
   'dried-fava-bean': () => require('../../assets/pictures/dried-fava-bean.webp'),
   'dried-figs': () => require('../../assets/pictures/dried-figs.webp'),
+  'dried-leaves': () => require('../../assets/pictures/dried-leaves.webp'),
   'dried-mango': () => require('../../assets/pictures/dried-mango.webp'),
   'dried-mint': () => require('../../assets/pictures/dried-mint.webp'),
   'dried-mushrooms': () => require('../../assets/pictures/dried-mushrooms.webp'),

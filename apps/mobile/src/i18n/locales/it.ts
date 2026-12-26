@@ -601,6 +601,7 @@ const it = {
     all: 'Tutte (%{count})',
     allHome: 'Tutto in casa',
     minutes: '%{count} min',
+    hours: '%{count} h',
     steps: {
       one: '%{count} passaggio',
       other: '%{count} passaggi',

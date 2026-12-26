@@ -690,21 +690,38 @@ export function sameLanguage(was: readonly string[], now: readonly string[]): bo
 /** No kitchen timer runs for longer. Marinades are not waited for at the stove. */
 const TIMER_MAX = 4 * 3600;
 
+/**
+ * The step each ingredient goes in at: where it is first named.
+ *
+ * Listed twice, for the marinade and for the sauce, the second one goes in where
+ * it is named the second time.
+ */
+function placesOf(named: readonly number[][], names: readonly string[]): number[][] {
+  const places: number[][] = named.map(() => []);
+  const before = new Map<string, number>();
+  names.forEach((name, i) => {
+    const key = name.toLowerCase().trim();
+    const nth = before.get(key) ?? 0;
+    before.set(key, nth + 1);
+    const at = named.flatMap((list, step) => (list.includes(i) ? [step] : []));
+    if (at.length) places[at[Math.min(nth, at.length - 1)]].push(i);
+  });
+  return places;
+}
+
 /** The steps as the app keeps them. */
 export function readySteps(texts: readonly string[], names: readonly string[]): Step[] {
-  const seen = new Set<number>();
   const lang = languageOf(texts.join('\n'));
-  return texts
+  const kept = texts
     .map((t) => t.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
-    .slice(0, MAX_STEPS)
-    .map((text) => {
-      const uses = namedIn(text, names, lang).filter((i) => !seen.has(i));
-      for (const i of uses) seen.add(i);
-      const timers = timesIn(text)
-        .filter((t) => t.wait && t.from >= 20 && t.from <= TIMER_MAX)
-        // "25 to 30 minutes" rings at 25: looking early costs nothing.
-        .map((t) => ({ at: t.at, len: t.len, seconds: t.from }));
-      return { text, uses, timers, ...(countsIn(text, { spelled: null }).length ? { amounts: true as const } : {}) };
-    });
+    .slice(0, MAX_STEPS);
+  const places = placesOf(kept.map((text) => namedIn(text, names, lang)), names);
+  return kept.map((text, step) => {
+    const timers = timesIn(text)
+      .filter((t) => t.wait && t.from >= 20 && t.from <= TIMER_MAX)
+      // "25 to 30 minutes" rings at 25: looking early costs nothing.
+      .map((t) => ({ at: t.at, len: t.len, seconds: t.from }));
+    return { text, uses: places[step], timers, ...(countsIn(text, { spelled: null }).length ? { amounts: true as const } : {}) };
+  });
 }

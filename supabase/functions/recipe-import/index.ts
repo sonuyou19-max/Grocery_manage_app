@@ -40,11 +40,13 @@ import {
   quantityOf,
   readLine,
   seasonings,
+  saidOf,
   shelfOf,
   tidyLine,
   tidyName,
   withoutHow,
   type Reading,
+  type Said,
   type Shelf,
   type Unit,
 } from '../_shared/recipe-line.ts';
@@ -393,6 +395,8 @@ interface OutItem {
   unit: Unit | null;
   /** What the line said that the name does not: tinned, dried or frozen. */
   shelf?: Shelf;
+  /** For the cook, where the amount to buy does not say it: "1½ tsp", "3 cloves". */
+  said?: Said[];
 }
 
 /** One line as the app gets it when there is no AI to say what to call it. */
@@ -403,14 +407,16 @@ function itemsFromLine(line: string): OutItem[] {
   if (pair) return pair.map((name) => ({ name, quantity: null, unit: null }));
   const r = readLine(text);
   if (!r.name || isWater(r.name)) return [];
-  return [made(r.name, quantityOf(r) ?? { quantity: null, unit: null }, shelfOf(r))];
+  const q = quantityOf(r) ?? { quantity: null, unit: null };
+  return [made(r.name, q, shelfOf(r), saidOf(r, q))];
 }
 
-const made = (name: string, q: { quantity: number | null; unit: Unit | null }, shelf: Shelf | null): OutItem => ({
+const made = (name: string, q: { quantity: number | null; unit: Unit | null }, shelf: Shelf | null, said: Said[] | null = null): OutItem => ({
   name: name.slice(0, 60),
   quantity: q.quantity,
   unit: q.unit,
   ...(shelf ? { shelf } : {}),
+  ...(said ? { said: said.map((s) => ({ ...s, word: s.word.slice(0, 24) })) } : {}),
 });
 
 const letters = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -569,7 +575,10 @@ function itemsFrom(entries: Record<string, unknown>[], source: string, sourceIsR
     // "Salz, Pfeffer" given back as one.
     const pair = q?.quantity == null ? seasonings(name) : null;
     if (pair) for (const one of pair) out.push(made(one, { quantity: null, unit: null }, null));
-    else out.push(made(name, q ?? { quantity: null, unit: null }, sourceIsReal ? shelfOf(r, name) : null));
+    else {
+      const buy = q ?? { quantity: null, unit: null };
+      out.push(made(name, buy, sourceIsReal ? shelfOf(r, name) : null, sourceIsReal ? saidOf(r, buy, name) : null));
+    }
   });
   return out;
 }

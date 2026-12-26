@@ -3,6 +3,7 @@ import type { ItemCategory } from '@korb/shared';
 import { canonicalize, fold } from '@/lib/item-emoji';
 import { NAMED_AISLE, PICTURE_AISLE } from '@/lib/picture-aisle';
 import { PICTURE_WORDS } from '@/lib/picture-words';
+import { saysFresh } from '@/lib/says-fresh';
 
 /**
  * Item name → product picture, or nothing.
@@ -77,6 +78,10 @@ const BY_AISLE: Partial<Record<ItemCategory, Record<string, string>>> = {
   pantry: {
     tuna: 'tuna-in-oil', corn: 'canned-corn', tomato: 'canned-tomatoes', salmon: 'canned-salmon',
     'ginger-root': 'ground-ginger',
+    // Herbs on the pantry shelf are the ones in a jar.
+    basil: 'dried-basil', dill: 'dried-dill', 'fresh-mint': 'dried-mint', parsley: 'dried-parsley',
+    rosemary: 'dried-rosemary', thyme: 'dried-thyme', oregano: 'dried-leaves', marjoram: 'dried-leaves',
+    sage: 'dried-leaves', tarragon: 'dried-leaves',
   },
   frozen: {
     spinach: 'frozen-spinach', pea: 'frozen-peas', corn: 'frozen-corn', broccoli: 'frozen-broccoli',
@@ -112,7 +117,7 @@ const NON_FOOD = new Set(
  * word list under its full name.
  */
 const SET_ASIDE = new Set(
-  ('fresh frisch frische frischer frisches frais fraiche verse vers fresco fresca freschi swiezy swieze ' +
+  ('fresh frisch frische frischer frisches frais fraiche fraiches verse vers fresco fresca freschi fresche frescos frescas frischen frischem swiezy swieze swieza swiezego swiezej swiezych ' +
     'large small big medium grosse klein kleine grote kleine grand petit grande piccolo duzy maly ' +
     'pack packs packet bag bags bottle bottles jar jars box carton bunch bund loose lose piece pieces ' +
     'packung pack. flasche flaschen beutel glas becher stuck kiste paquet bouteille sachet boite zak pak ' +
@@ -128,6 +133,8 @@ const SET_ASIDE = new Set(
     'weiche weicher weiches kalte kalter kaltes lauwarme warme geschmolzene zerlassene gehackte gewurfelte ' +
     'koude zachte lauwe warm gesmolten gesneden fijngesneden fondu fondue ramolli froid froide ' +
     'fuso morbido freddo fredda tritato tritata derretida derretido troceado troceada ' +
+    'raw roh rohe roher rohes rohen cru crue crus crues crudo cruda crudi crude crudos crudas rauw rauwe ' +
+    'surowy surowa surowe surowej surowych slit soaked halved quartered ' +
     'miekkie miekkiego zimne zimnego stopione stopionego roztopione roztopionego posiekana posiekanej posiekane').split(/\s+/),
 );
 
@@ -207,6 +214,8 @@ export function pictureFor(name: string, category: ItemCategory = 'other'): stri
   // "Pepper" alone is either one. "Crushed pepper" is the spice, even on a list
   // that filed it with the vegetables.
   if (slug === 'black-pepper' && term !== 'pepper') return slug;
+  // Nor is it in a tin or a jar when the name says it is fresh.
+  if (saysFresh(name)) return slug;
   return BY_AISLE[category]?.[slug] ?? slug;
 }
 

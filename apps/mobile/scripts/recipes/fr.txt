@@ -9,7 +9,7 @@ yield: 6 personnes -> 6
 - {20} <cl~> de [crème fraîche épaisse] = 200 ml @ dairy
 - {20} <cl~> de [lait] = 200 ml @ dairy
 - {80} <g> de [gruyère râpé] = 80 g @ dairy
-- {1} <pincée> de [noix de muscade] = - @ pantry
+- {1} <pincée> de [noix de muscade] = - @ pantry ~ 1 pincée
 - [Sel] et [poivre] = - @ pantry + - @ pantry
 
 @ fr-boeuf-bourguignon
@@ -21,10 +21,10 @@ yield: 4 à 6 personnes -> 4
 - {75} <cl~> de [vin rouge] = 750 ml @ drinks
 - {4} [carottes] = 4 @ veg
 - {2} <gros> [oignons] = 2 @ veg
-- {2} <gousses> d'[ail] = - @ veg
+- {2} <gousses> d'[ail] = - @ veg ~ 2 gousses
 - {250} <g> de [champignons de Paris] = 250 g @ veg
-- {2} <c. à soupe> de [farine] = - @ pantry
-- {3} <c. à s.~> d'[huile d'olive] = 45 ml @ pantry
+- {2} <c. à soupe> de [farine] = - @ pantry ~ 2 c. à soupe
+- {3} <c. à s.~> d'[huile d'olive] = 45 ml @ pantry ~ 3 c. à s
 - {1} [bouquet garni] = 1 @ veg
 - {50} <g> de [beurre] = 50 g @ dairy
 - {1} <l~> de [bouillon de boeuf] = 1 L @ pantry
@@ -42,10 +42,10 @@ text: Ingrédients
 - {250} <g> de [farine] = 250 g @ pantry
 - {4} [œufs] = 4 @ dairy
 - {1/2} <litre~> de [lait] = 500 ml @ dairy
-- {1} <pincée> de [sel] = - @ pantry
+- {1} <pincée> de [sel] = - @ pantry ~ 1 pincée
 - {50} <g> de [beurre fondu → beurre fondu | beurre] = 50 g @ dairy
-- {1} <sachet> de [sucre vanillé] = 1 @ pantry
-- {1} <cuillère à soupe~> de [rhum] = - @ drinks
+- {1} <sachet> de [sucre vanillé] = 1 @ pantry ~ 1 sachet
+- {1} <cuillère à soupe~> de [rhum] = - @ drinks ~ 1 cuillère à soupe
 text:
 text: Préparation
 text: 1. Versez les 250 g de farine dans un saladier et ajoutez les 4 œufs.
@@ -63,8 +63,8 @@ text: Ratatouille de mamie – 6 parts
 - {1} [poivron vert] = 1 @ veg
 - {5} [tomates] = 5 @ veg
 - {2} [oignons] = 2 @ veg
-- {3} à 4 <gousses> d'[ail] = - @ veg
-- {4} <càs~> d'[huile d'olive] = 60 ml @ pantry
+- {3} à 4 <gousses> d'[ail] = - @ veg ~ 3–4 gousses
+- {4} <càs~> d'[huile d'olive] = 60 ml @ pantry ~ 4 càs
 - quelques <brins> de [thym] = - @ veg
 - [herbes de Provence] = - @ pantry
 text: Préparation :
@@ -82,11 +82,11 @@ text: ⏱ 00:00 Présentation ⏱ 01:12 La pâte
 text:
 text: 📝 INGRÉDIENTS (8 personnes) :
 - {1} <pot> de [yaourt nature] (125 g) = 125 g @ dairy
-- {2} <pots> de [sucre] = - @ pantry
-- {3} <pots> de [farine] = - @ pantry
-- {1/2} <pot~> d'[huile de tournesol] = - @ pantry
+- {2} <pots> de [sucre] = - @ pantry ~ 2 pots
+- {3} <pots> de [farine] = - @ pantry ~ 3 pots
+- {1/2} <pot~> d'[huile de tournesol] = - @ pantry ~ ½ pot
 - {3} [oeufs] = 3 @ dairy
-- {1} <sachet> de [levure chimique] = 1 @ pantry
+- {1} <sachet> de [levure chimique] = 1 @ pantry ~ 1 sachet
 - le zeste d'{un} [citron] = 1 @ veg
 text:
 text: 👉 Instagram : https://example.com/insta #gateau #yaourt
@@ -100,9 +100,9 @@ yield: Pour 4 personnes -> 4
 - {40} <g> de [beurre demi-sel] = 40 g @ dairy
 - {1,5} <litre~> de [bouillon de volaille] = 1.5 L @ pantry
 - {15} <cl~> de [vin blanc sec] = 150 ml @ drinks
-- {1/2} [baguette] = 1 @ bakery
+- {1/2} [baguette] = 1 @ bakery ~ ½
 - {150} <g> de [comté râpé → comté râpé | comté] = 150 g @ dairy
-- {1} <cuil. à soupe> de [farine] = - @ pantry
+- {1} <cuil. à soupe> de [farine] = - @ pantry ~ 1 cuil. à soupe
 
 @ fr-saumon
 kind: page
@@ -111,7 +111,7 @@ name: Pavés de saumon, sauce citron
 yield: 4 -> 4
 - {4} [pavés de saumon] de 150 g chacun = 600 g @ meat
 - {1} [citron bio] = 1 @ veg
-- {1} <botte> d'[aneth] = 1 @ veg
+- {1} <botte> d'[aneth] = 1 @ veg ~ 1 botte
 - {2} [échalotes] = 2 @ veg
 - {1} <brique~> de [crème liquide] (25 cl) = 250 ml @ dairy
 - {500} <g> de [haricots verts → haricots verts | haricots verts frais] frais = 500 g @ veg
@@ -128,12 +128,12 @@ yield: ["4", "4 personnes"] -> 4
 - {1} [poulet fermier] d'environ 1,5 kg = 1.5 kg @ meat
 - {2} [citrons confits] = 2 @ pantry
 - {100} <g> d'[olives vertes] = 100 g @ pantry
-- {1} <boîte> de [pois chiches] = 1 @ pantry
+- {1} <boîte> de [pois chiches] = 1 @ pantry ~ 1 boîte
 - {1} <boîte> de [tomates concassées] (400 g) = 400 g @ pantry
-- {1} <c. à café> de [cumin] = - @ pantry
-- {1} <c. à café> de [gingembre → gingembre | gingembre en poudre] en poudre = - @ pantry
-- {1} <dose> de [safran] = 1 @ pantry
-- {1/2} <botte> de [coriandre → coriandre | coriandre fraîche] fraîche = 1 @ veg
+- {1} <c. à café> de [cumin] = - @ pantry ~ 1 c. à café
+- {1} <c. à café> de [gingembre → gingembre | gingembre en poudre] en poudre = - @ pantry ~ 1 c. à café
+- {1} <dose> de [safran] = 1 @ pantry ~ 1 dose
+- {1/2} <botte> de [coriandre → coriandre | coriandre fraîche] fraîche = 1 @ veg ~ ½ botte
 - {40} <cl~> d'eau = skip
 - {300} <g> de [semoule] = 300 g @ pantry
 
@@ -147,7 +147,7 @@ yield: 6 parts -> 6
 - {3} [œufs] = 3 @ dairy
 - {20} <cl~> de [crème fraîche épaisse] = 200 ml @ dairy
 - {20} <cl~> de [lait] = 200 ml @ dairy
-- {1} <pincée> de [noix de muscade] = - @ pantry
+- {1} <pincée> de [noix de muscade] = - @ pantry ~ 1 pincée
 - {30} <g> de [beurre] = 30 g @ dairy
 - [Sel], [poivre] = - @ pantry + - @ pantry
 
@@ -162,10 +162,10 @@ text: Ingrédients
 - {200} <g> de [chocolat noir → chocolat noir | chocolat noir pâtissier] pâtissier = 200 g @ pantry
 - {150} <g> de [beurre → beurre | beurre doux] doux = 150 g @ dairy
 - {4} [oeufs] = 4 @ dairy
-- {1} <sachet> de [sucre vanillé] = 1 @ pantry
-- {2} <c. à soupe> bombées de [farine] = - @ pantry
-- {1/2} <sachet> de [levure chimique] = 1 @ pantry
-- {1} <càs~> de [rhum] = - @ drinks
+- {1} <sachet> de [sucre vanillé] = 1 @ pantry ~ 1 sachet
+- {2} <c. à soupe> bombées de [farine] = - @ pantry ~ 2 c. à soupe
+- {1/2} <sachet> de [levure chimique] = 1 @ pantry ~ ½ sachet
+- {1} <càs~> de [rhum] = - @ drinks ~ 1 càs
 text: Préparation
 text: - Faire fondre le chocolat et le beurre.
 text: - Ajouter les 4 oeufs un par un.

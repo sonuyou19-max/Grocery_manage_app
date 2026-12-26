@@ -11,7 +11,7 @@ import { Pressable } from '@/components/pressable';
 import { PressScale } from '@/components/press-scale';
 import { basketTint } from '@/lib/list-tint';
 import { FAINT, PAPER, PRINT } from '@/lib/receipt-paper';
-import { pinsOf, type Recipe } from '@/lib/recipe-book';
+import { pinsOf, timeWords, type Recipe } from '@/lib/recipe-book';
 import { useT } from '@/store/locale';
 import { radii, spacing, type, useTheme } from '@/theme';
 
@@ -120,7 +120,7 @@ export function SmallCard({
             )}
             {recipe.minutes != null && (
               <Meta icon="time-outline" size={13}>
-                {t('recipes.minutes', { count: recipe.minutes })}
+                {timeWords(recipe.minutes, t)}
               </Meta>
             )}
           </View>
@@ -135,17 +135,25 @@ export function SmallCard({
   );
 }
 
-/** A page with an arrow back, and a button that stays at the bottom. */
+/**
+ * A page with an arrow back, and a button that stays at the bottom.
+ *
+ * `paper` is for a page that is one long card. White paper cannot fade into a
+ * dark page without turning grey, so it moves behind a window with the corners
+ * of the card instead, and always ends the way it began.
+ */
 export function RecipePage({
   onBack,
   bar,
   footer,
+  paper = false,
   children,
 }: PropsWithChildren<{
   onBack: () => void;
   /** Beside the arrow, up to the right-hand edge. */
   bar?: ReactNode;
   footer?: ReactNode;
+  paper?: boolean;
 }>) {
   const { colors } = useTheme();
   const t = useT();
@@ -157,8 +165,10 @@ export function RecipePage({
         <RoundButton icon="chevron-back" label={t('common.back')} onPress={onBack} color={colors.ink} />
         {bar}
       </View>
-      {children}
-      {footer ? (
+      {paper ? <View style={styles.window}>{children}</View> : children}
+      {footer && paper ? (
+        <View style={[styles.below, { paddingBottom: insets.bottom + spacing.sm }]}>{footer}</View>
+      ) : footer ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
           {/* So a row slides out of sight behind the button instead of being cut. */}
           <LinearGradient
@@ -295,6 +305,8 @@ const styles = StyleSheet.create({
   metaText: { fontWeight: '500', flexShrink: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, gap: spacing.xs, minHeight: 48 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  window: { flex: 1, marginHorizontal: spacing.md, borderRadius: radii.md, overflow: 'hidden' },
+  below: { paddingHorizontal: spacing.md, paddingTop: spacing.sm },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: 36 },
   big: {
     minHeight: 56,

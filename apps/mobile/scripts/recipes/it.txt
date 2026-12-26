@@ -22,12 +22,12 @@ yield: 6 -> 6
 - [Burro] {100} <g> = 100 g @ dairy
 - [Farina 00] {100} <g> = 100 g @ pantry
 - [Carote] {1} = 1 @ veg
-- [Sedano] {1} <costa> = - @ veg
+- [Sedano] {1} <costa> = - @ veg ~ 1 costa
 - [Cipolle dorate] {1} = 1 @ veg
-- [Vino rosso] {1/2} <bicchiere~> = - @ drinks
+- [Vino rosso] {1/2} <bicchiere~> = - @ drinks ~ ½ bicchiere
 - [Noce moscata] q.b. = - @ pantry
-- [Olio extravergine d'oliva] {2} <cucchiai~> = 30 ml @ pantry
-- [Sale fino] {1} <pizzico> = - @ pantry
+- [Olio extravergine d'oliva] {2} <cucchiai~> = 30 ml @ pantry ~ 2 cucchiai
+- [Sale fino] {1} <pizzico> = - @ pantry ~ 1 pizzico
 
 @ it-tiramisu-paste
 kind: text
@@ -43,7 +43,7 @@ text: Ingredienti
 - {300} <g> di [savoiardi] = 300 g @ bakery
 - {300} <ml~> di [caffè] = 300 ml @ pantry
 - [cacao amaro → cacao amaro | cacao amaro in polvere] in polvere q.b. = - @ pantry
-- {2} <cucchiai~> di [marsala] = 30 ml @ drinks
+- {2} <cucchiai~> di [marsala] = 30 ml @ drinks ~ 2 cucchiai
 text:
 text: Preparazione
 text: 1. Montare i 5 tuorli con lo zucchero per 5 minuti.
@@ -60,9 +60,9 @@ text: Minestrone di verdure (per 4 persone)
 - {1} [porro] = 1 @ veg
 - {200} <g> di [fagioli borlotti] = 200 g @ pantry
 - {150} <g> di [piselli surgelati] = 150 g @ frozen
-- {1} <spicchio> d'[aglio] = - @ veg
+- {1} <spicchio> d'[aglio] = - @ veg ~ 1 spicchio
 - {1} <litro~> di [brodo vegetale] = 1 L @ pantry
-- {4} <foglie> di [basilico] = - @ veg
+- {4} <foglie> di [basilico] = - @ veg ~ 4 foglie
 - [Olio], [sale] e [pepe] = - @ pantry + - @ pantry + - @ pantry
 text: Procedimento
 text: • Tagliare tutte le verdure a cubetti
@@ -81,10 +81,10 @@ text:
 text: INGREDIENTI per 2 pizze:
 - {500} <g> di [farina Manitoba] = 500 g @ pantry
 - {350} <ml~> di acqua = skip
-- {3} <g> di [lievito di birra → lievito di birra | lievito di birra fresco] fresco = - @ dairy
-- {10} <g> di [sale] = - @ pantry
+- {3} <g> di [lievito di birra → lievito di birra | lievito di birra fresco] fresco = - @ dairy ~ 3 g
+- {10} <g> di [sale] = - @ pantry ~ 10 g
 - {250} <g> di [mozzarella] = 250 g @ dairy
-- {1} <scatola> di [pelati] = 1 @ pantry
+- {1} <scatola> di [pelati] = 1 @ pantry ~ 1 scatola
 - {2} <etti> di [prosciutto cotto] = 200 g @ meat
 - [origano] = - @ pantry
 text:
@@ -98,7 +98,7 @@ yield: Per 8 persone -> 8
 - {3} [mele] = 3 @ veg
 - {200} <g> di [farina] = 200 g @ pantry
 - {2} [uova] = 2 @ dairy
-- {1} <bustina> di [lievito per dolci] = 1 @ pantry
+- {1} <bustina> di [lievito per dolci] = 1 @ pantry ~ 1 bustina
 - {1} <vasetto> di [yogurt bianco] (125 g) = 125 g @ dairy
 - la scorza di {1} [limone] = 1 @ veg
 - {80} <g> di [burro] fuso = 80 g @ dairy
@@ -109,12 +109,12 @@ title: Pollo alla cacciatora
 name: Pollo alla cacciatora
 yield: ["4 porzioni"] -> 4
 - {1} [pollo] da circa 1,2 kg = 1.2 kg @ meat
-- {1} <rametto> di [rosmarino] = - @ veg
+- {1} <rametto> di [rosmarino] = - @ veg ~ 1 rametto
 - {400} <g> di [pomodori pelati] = 400 g @ pantry
-- {2} <coste> di [sedano] = - @ veg
-- {1} <bicchiere~> di [vino rosso] = - @ drinks
-- {3} <cucchiai~> d'[olio d'oliva] = 45 ml @ pantry
-- {1} <mazzetto> di [prezzemolo] = 1 @ veg
+- {2} <coste> di [sedano] = - @ veg ~ 2 coste
+- {1} <bicchiere~> di [vino rosso] = - @ drinks ~ 1 bicchiere
+- {3} <cucchiai~> d'[olio d'oliva] = 45 ml @ pantry ~ 3 cucchiai
+- {1} <mazzetto> di [prezzemolo] = 1 @ veg ~ 1 mazzetto
 - {mezzo} <chilo> di [funghi] = 500 g @ veg
 - {100} <g> di [olive nere] = 100 g @ pantry
 - [sale] e [pepe] q.b. = - @ pantry + - @ pantry
@@ -131,7 +131,7 @@ yield: 4 porzioni -> 4
 - [Brodo vegetale] {1,5} <l~> = 1.5 L @ pantry
 - [Burro] {40} <g> = 40 g @ dairy
 - [Grana Padano] {60} <g> = 60 g @ dairy
-- [Prezzemolo] tritato {1} <cucchiaio> = - @ veg
+- [Prezzemolo] tritato {1} <cucchiaio> = - @ veg ~ 1 cucchiaio
 
 @ it-carbonara-2
 kind: page
@@ -155,9 +155,9 @@ text: Ingredienti per 8 persone:
 - {300} <gr> di [farina 00] = 300 g @ pantry
 - {150} <gr> di [zucchero] = 150 g @ pantry
 - {3} [uova] = 3 @ dairy
-- {un} <bicchiere~> di [latte] = - @ dairy
+- {un} <bicchiere~> di [latte] = - @ dairy ~ 1 bicchiere
 - {80} <ml~> di [olio di semi] = 80 ml @ pantry
-- {una} <bustina> di [lievito per dolci] = 1 @ pantry
+- {una} <bustina> di [lievito per dolci] = 1 @ pantry ~ 1 bustina
 - la scorza di {un} [limone] = 1 @ veg
 - [zucchero a velo] per decorare = - @ pantry
 text: Procedimento:

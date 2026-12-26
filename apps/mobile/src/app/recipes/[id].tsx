@@ -37,7 +37,7 @@ import { oneWord } from '@/lib/one-word';
 import { usePlusRoute } from '@/lib/plus-route';
 import { FAINT, PRINT } from '@/lib/receipt-paper';
 import { recipeCategory, scaleQuantity, type ReviewRow } from '@/lib/recipe';
-import { atHome, cookAmount, factorFor, pinsOf, siteOf, type Recipe } from '@/lib/recipe-book';
+import { atHome, cookAmounts, factorFor, linesOf, pinsOf, siteOf, timeWords, type Recipe } from '@/lib/recipe-book';
 import { clockText, endCooking, startCooking, useCooking } from '@/store/cooking';
 import { useGroceries, type List } from '@/store/groceries';
 import { HoldStill } from '@/store/hold-still';
@@ -112,8 +112,10 @@ function Card({ recipe }: { recipe: Recipe }) {
   const busy = reading.has(recipe.id);
   const edge = basketTint(recipe.id, scheme).rim;
 
+  const stoveAmount = (row: ReviewRow) => cookAmounts(linesOf(recipe, row.key), factor, amount);
+  // A teaspoon is nothing to buy by. It does say whether the jar at home will do.
   const shelfAmount = (row: ReviewRow) =>
-    row.quantity == null ? null : amount(scaleQuantity(row.quantity, row.unit, factor), row.unit);
+    row.quantity == null ? stoveAmount(row) : amount(scaleQuantity(row.quantity, row.unit, factor), row.unit);
 
   const put = (listId: string, listName: string) => {
     haptics.success();
@@ -188,11 +190,12 @@ function Card({ recipe }: { recipe: Recipe }) {
         </>
       }
       footer={footer}
+      paper
     >
       <ScrollView
         {...scrollIndicator}
         style={styles.fill}
-        contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + (footer ? 108 : spacing.xl) }]}
+        contentContainerStyle={[styles.page, { paddingBottom: footer ? 0 : insets.bottom + spacing.xl }]}
       >
         <View style={styles.pinned}>
           <PaperCard edge={edge} inner={styles.card}>
@@ -202,7 +205,7 @@ function Card({ recipe }: { recipe: Recipe }) {
             <View style={styles.metas}>
               {recipe.minutes != null && (
                 <Meta icon="time-outline" size={15}>
-                  {t('recipes.minutes', { count: recipe.minutes })}
+                  {timeWords(recipe.minutes, t)}
                 </Meta>
               )}
               {steps && (
@@ -300,7 +303,7 @@ function Card({ recipe }: { recipe: Recipe }) {
                   {t('recipes.atHome', { count: home.length, total: home.length + buy.length })}
                 </Text>
                 {home.map((row, i) => {
-                  const much = cookAmount(row, factor, amount);
+                  const much = stoveAmount(row);
                   return (
                     <View key={row.key} style={[styles.line, i === 0 && styles.first]}>
                       <ItemEmoji name={row.name} category={aisleOf(row)} size={24} />
@@ -345,7 +348,7 @@ function Card({ recipe }: { recipe: Recipe }) {
                             <Text style={styles.pillText}>
                               {timer.seconds % 60
                                 ? clockText(timer.seconds)
-                                : t('recipes.minutes', { count: timer.seconds / 60 })}
+                                : timeWords(timer.seconds / 60, t)}
                             </Text>
                           </View>
                         ))}
@@ -504,7 +507,7 @@ const styles = StyleSheet.create({
   print: { color: PRINT },
   faint: { color: FAINT },
   dim: { opacity: 0.45 },
-  page: { paddingHorizontal: spacing.md, gap: spacing.lg },
+  page: { gap: spacing.lg },
   pinned: { paddingTop: 34 },
   pins: { right: spacing.lg },
   card: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },

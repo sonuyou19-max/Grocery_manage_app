@@ -40,8 +40,9 @@ const compileAt = (path, req = () => ({})) => {
 };
 
 const pantryIntel = compileAt(join(LIB, 'pantry-intel.ts'));
+const fresh = compileAt(join(LIB, 'says-fresh.ts'));
 const recipe = compileAt(join(LIB, 'recipe.ts'), (spec) =>
-  spec === '@/lib/pantry-intel' ? pantryIntel : {},
+  spec === '@/lib/pantry-intel' ? pantryIntel : spec === '@/lib/says-fresh' ? fresh : {},
 );
 const { cleanRecipeName, scaleQuantity, reviewRows, checkedCount, inPantryCount, looksLikeUrl, recipeCategory } =
   recipe;
@@ -265,6 +266,13 @@ check(
   check('"2 pepper" is the vegetable', aisle('Pepper', 2), 'fruit_veg');
   check('the same for paprika', [aisle('Paprika', null), aisle('Paprika', 1)].join(), 'pantry,fruit_veg');
   check('...and nothing else is touched', aisle('Peppers', null), 'fruit_veg');
+}
+
+// Recipes saved before the reader knew better still say "tinned" about these.
+{
+  const aisle = (name) => recipeCategory({ name, quantity: 600, shelf: 'tinned' }, () => 'fruit_veg');
+  check('"fresh" in the name beats a tin on the shelf', ['fresh tomatoes', 'frische Tomaten', 'tomates fraîches', 'pomodori freschi', 'tomates frescos', 'verse tomaten', 'świeże pomidory'].map(aisle).join(), Array(7).fill('fruit_veg').join());
+  check('...and a tin stays a tin', aisle('tomatoes'), 'pantry');
 }
 
 // A retired item is not a claim about the cupboard.

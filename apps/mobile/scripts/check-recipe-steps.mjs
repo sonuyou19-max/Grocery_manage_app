@@ -90,6 +90,13 @@ for (const [lang, r] of Object.entries(COOKED)) {
   for (const s of ready) for (const t of s.timers) say(/\d|\p{L}{3}/u.test(s.text.slice(t.at, t.at + t.len)), `${lang}: a timer marks its own words`);
   for (const [other, o] of Object.entries(COOKED)) if (other !== lang) same(`${lang} answered in ${other} is refused`, S.sameLanguage(r.was, o.now), false);
 }
+{
+  const names = ['garam masala', 'chicken', 'yogurt', 'garam masala', 'butter'];
+  const two = S.readySteps(['Mix the chicken with the yogurt and garam masala.', 'Melt the butter.', 'Stir in the garam masala.'], names);
+  same('listed twice, it goes in where it is named the second time', two.map((s) => s.uses), [[0, 1, 2], [4], [3]]);
+  const one = S.readySteps(['Mix the chicken with the garam masala.', 'Melt the butter.'], names);
+  same('...and named once, both go in there', one.map((s) => s.uses), [[0, 1, 3], [4]]);
+}
 part('good answers in seven languages, and none in another one');
 
 /* --------------------------------------------------- wrong ones do not */

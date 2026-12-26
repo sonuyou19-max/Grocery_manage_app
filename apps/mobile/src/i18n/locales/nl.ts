@@ -602,6 +602,7 @@ const nl = {
     all: 'Alle %{count}',
     allHome: 'Alles in huis',
     minutes: '%{count} min',
+    hours: '%{count} uur',
     steps: {
       one: '%{count} stap',
       other: '%{count} stappen',

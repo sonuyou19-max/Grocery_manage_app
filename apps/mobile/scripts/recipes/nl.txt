@@ -8,7 +8,7 @@ yield: 4 personen -> 4
 - {1} [rookworst] = 1 @ meat
 - {150} <ml~> [melk] = 150 ml @ dairy
 - {50} <g> [boter] = 50 g @ dairy
-- {2} <el> [mosterd] = - @ pantry
+- {2} <el> [mosterd] = - @ pantry ~ 2 el
 - {1} [ui] = 1 @ veg
 - [peper] en [zout] = - @ pantry + - @ pantry
 
@@ -23,8 +23,8 @@ text: Ingrediënten
 - {250} <gram> [bloem] = 250 g @ pantry
 - {500} <ml~> [halfvolle melk] = 500 ml @ dairy
 - {2} [eieren] = 2 @ dairy
-- {1} <snufje> [zout] = - @ pantry
-- {2} <eetlepels~> [zonnebloemolie] = 30 ml @ pantry
+- {1} <snufje> [zout] = - @ pantry ~ 1 snufje
+- {2} <eetlepels~> [zonnebloemolie] = 30 ml @ pantry ~ 2 eetlepels
 - [stroop] om te serveren = - @ pantry
 text:
 text: Bereiding
@@ -38,13 +38,13 @@ name: Snelle tomatensoep
 yield: 2-3 porties -> 2
 - {1} <blik> [gepelde tomaten] (400 g) = 400 g @ pantry
 - {1} <grote> [ui] = 1 @ veg
-- {2} <teentjes> [knoflook] = - @ veg
+- {2} <teentjes> [knoflook] = - @ veg ~ 2 teentjes
 - {1/2} <liter~> [groentebouillon] = 500 ml @ pantry
-- {1} <eetlepel~> [olijfolie] = - @ pantry
+- {1} <eetlepel~> [olijfolie] = - @ pantry ~ 1 eetlepel
 - {125} <ml~> [kookroom] = 125 ml @ dairy
-- {1} <theelepel> [gedroogde oregano] = - @ pantry
-- {4} <takjes> [verse basilicum] = - @ veg
-- {4} <sneetjes> [stokbrood] = - @ bakery
+- {1} <theelepel> [gedroogde oregano] = - @ pantry ~ 1 theelepel
+- {4} <takjes> [verse basilicum] = - @ veg ~ 4 takjes
+- {4} <sneetjes> [stokbrood] = - @ bakery ~ 4 sneetjes
 
 @ nl-bullets-pasta
 kind: text
@@ -56,9 +56,9 @@ text: 4 porties
 - {400} <gram> [volkoren penne] = 400 g @ pantry
 - {300} <gram> [gerookte zalm] = 300 g @ meat
 - {400} <gram> [verse spinazie] = 400 g @ veg
-- {1} <bakje> [kruidenroomkaas] = 1 @ dairy
-- {2} <tenen> [knoflook] = - @ veg
-- {1/2} [citroen] = 1 @ veg
+- {1} <bakje> [kruidenroomkaas] = 1 @ dairy ~ 1 bakje
+- {2} <tenen> [knoflook] = - @ veg ~ 2 tenen
+- {1/2} [citroen] = 1 @ veg ~ ½
 - [Zout], [peper] = - @ pantry + - @ pantry
 text: Bereidingswijze:
 text: * Kook de pasta in 10 minuten gaar
@@ -81,8 +81,8 @@ text: Ingrediënten (12 stukken):
 - {1} [ei] = 1 @ dairy
 - {1} <kilo> [Goudreinetten] = 1 kg @ veg
 - {75} <g> [rozijnen] = 75 g @ pantry
-- {3} <tl> [kaneel] = - @ pantry
-- {1} <zakje> [vanillesuiker] = 1 @ pantry
+- {3} <tl> [kaneel] = - @ pantry ~ 3 tl
+- {1} <zakje> [vanillesuiker] = 1 @ pantry ~ 1 zakje
 text:
 text: Volg mij: https://example.com/eva #appeltaart
 
@@ -93,8 +93,8 @@ name: Gehaktballen in jus
 yield: Voor 4 personen -> 4
 - {1} <pond> [half-om-half gehakt] = 500 g @ meat
 - {1} [ei] = 1 @ dairy
-- {4} <eetlepels> [paneermeel] = - @ pantry
-- {1} <theelepel> [nootmuskaat] = - @ pantry
+- {4} <eetlepels> [paneermeel] = - @ pantry ~ 4 eetlepels
+- {1} <theelepel> [nootmuskaat] = - @ pantry ~ 1 theelepel
 - {100} <g> [boter] = 100 g @ dairy
 - {2} [laurierblaadjes] = 2 @ veg|pantry
 - {3} <dl~> [runderbouillon] = 300 ml @ pantry
@@ -107,12 +107,12 @@ yield: 4 -> 4
 - {2} <ons> [sperziebonen] = 200 g @ veg
 - {500} <gr> [kipfilet], in blokjes = 500 g @ meat
 - {1} <blikje~> [kokosmelk] à 400 ml = 400 ml @ pantry
-- {2} <eetlepels> [rode currypasta] = - @ pantry
-- {1} <stukje> [gember] van 2 cm = 1 @ veg
+- {2} <eetlepels> [rode currypasta] = - @ pantry ~ 2 eetlepels
+- {1} <stukje> [gember] van 2 cm = 1 @ veg ~ 1 stukje
 - {1} [rode paprika] = 1 @ veg
 - {300} <g> [basmatirijst] = 300 g @ pantry
-- {1} <bosje> [koriander] = 1 @ veg
-- {1} <scheutje~> [vissaus] = - @ pantry
+- {1} <bosje> [koriander] = 1 @ veg ~ 1 bosje
+- {1} <scheutje~> [vissaus] = - @ pantry ~ 1 scheutje
 - {1} [limoen], sap = 1 @ veg
 
 @ nl-erwtensoep
@@ -123,12 +123,12 @@ yield: 8 kommen -> 8
 - {500} <g> [spliterwten] = 500 g @ pantry
 - {2} <liter~> water = skip
 - {2} [karbonades] = 2 @ meat
-- {1/4} [knolselderij] = 1 @ veg
-- {2} <stengels> [prei] = 2 @ veg
+- {1/4} [knolselderij] = 1 @ veg ~ ¼
+- {2} <stengels> [prei] = 2 @ veg ~ 2 stengels
 - {1} [winterpeen] = 1 @ veg
 - {2} [runderbouillonblokjes] = 2 @ pantry
-- {1} <pak> [roggebrood] = 1 @ bakery
-- {1} <flinke bos> [selderij] = 1 @ veg
+- {1} <pak> [roggebrood] = 1 @ bakery ~ 1 pak
+- {1} <flinke bos> [selderij] = 1 @ veg ~ 1 bos
 
 @ nl-lasagne
 kind: page
@@ -137,15 +137,15 @@ name: Klassieke lasagne
 yield: 4 personen -> 4
 - {500} <gram> [rundergehakt] = 500 g @ meat
 - {1} [ui], gesnipperd = 1 @ veg
-- {2} <teentjes> [knoflook] = - @ veg
+- {2} <teentjes> [knoflook] = - @ veg ~ 2 teentjes
 - {1} <blik> [tomatenblokjes] (400 g) = 400 g @ pantry
-- {1} <blikje> [tomatenpuree] = 1 @ pantry
+- {1} <blikje> [tomatenpuree] = 1 @ pantry ~ 1 blikje
 - {250} <g> [lasagnebladen] = 250 g @ pantry
 - {50} <gram> [roomboter] = 50 g @ dairy
 - {50} <gram> [bloem] = 50 g @ pantry
 - {halve} <liter~> [melk] = 500 ml @ dairy
-- {1} <zakje> [geraspte kaas] = 1 @ dairy
-- snufje [nootmuskaat] = - @ pantry
+- {1} <zakje> [geraspte kaas] = 1 @ dairy ~ 1 zakje
+- snufje [nootmuskaat] = - @ pantry ~ snufje
 - [peper] en [zout] = - @ pantry + - @ pantry
 
 @ nl-paste-pannenkoeken
@@ -159,7 +159,7 @@ text: Dit heb je nodig:
 - {400} <gr> [bloem] = 400 g @ pantry
 - {8} <dl~> [melk] = 800 ml @ dairy
 - {2} [eieren] = 2 @ dairy
-- <mespuntje> [zout] = - @ pantry
+- <mespuntje> [zout] = - @ pantry ~ mespuntje
 - [boter] om in te bakken = - @ dairy
 - [stroop] = - @ pantry
 text: Zo maak je het:

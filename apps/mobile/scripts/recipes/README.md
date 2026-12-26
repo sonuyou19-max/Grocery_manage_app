@@ -66,6 +66,7 @@ people's recipes are theirs. Put it in the file of its language:
 
 | | |
 |---|---|
+| `~ 2 EL` | at the end: what the cook is told, when the amount to buy does not say it. `&` between two of them |
 | `kind` | `page` a page with recipe data, `web` a page without, `text` pasted, `video` under a YouTube video |
 | `title` | the title as the page has it; `name` is what the list should be called |
 | `yield` | as the page says it `->` how many that is; `null` when it does not say |

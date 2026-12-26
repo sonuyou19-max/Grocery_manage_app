@@ -29,7 +29,7 @@ import { DURATION } from '@/lib/motion';
 import { useGoBack } from '@/lib/navigate';
 import { FAINT, PRINT } from '@/lib/receipt-paper';
 import { recipeCategory } from '@/lib/recipe';
-import { bitsOf, cookAmount, factorFor, usesOf, type Recipe, type RecipeStep } from '@/lib/recipe-book';
+import { bitsOf, cookAmounts, factorFor, timeWords, usesOf, type Recipe, type RecipeStep } from '@/lib/recipe-book';
 import {
   clockText,
   goToStep,
@@ -153,7 +153,7 @@ function Steps({ recipe, steps, cooking }: { recipe: Recipe; steps: RecipeStep[]
 
   const dial = Math.min(uses.length > 0 ? 190 : 224, height * 0.27);
   const words = (seconds: number) =>
-    seconds % 60 ? clockText(seconds) : t('recipes.minutes', { count: seconds / 60 });
+    seconds % 60 ? clockText(seconds) : timeWords(seconds / 60, t);
 
   return (
     <View
@@ -210,8 +210,8 @@ function Steps({ recipe, steps, cooking }: { recipe: Recipe; steps: RecipeStep[]
 
               {uses.length > 0 && (
                 <View style={dialled ? styles.uses : styles.usesTall}>
-                  {uses.map(({ item, whole }, i) => {
-                    const much = whole ? cookAmount(item, factor, amount) : null;
+                  {uses.map(({ item, all }, i) => {
+                    const much = cookAmounts(all, factor, amount);
                     return (
                       <View key={i} style={dialled ? styles.use : [styles.useTall, short && styles.useShort]}>
                         <ItemEmoji

@@ -140,6 +140,7 @@ const plainish = (s) => squash(s.replace(/&\w+;|[^\p{L}\p{N}]/gu, ''));
 /* ---------------------------------------------------------------- the app */
 
 const app = load(join(MOBILE, 'src', 'lib', 'recipe'));
+const book = load(join(MOBILE, 'src', 'lib', 'recipe-book'));
 const { categorizeSync } = load(join(MOBILE, 'src', 'lib', 'categorize'));
 const { pictureFor } = load(join(MOBILE, 'src', 'lib', 'item-picture'));
 const { emojiFor } = load(join(MOBILE, 'src', 'lib', 'item-emoji'));
@@ -151,6 +152,9 @@ export function rowsInApp(result) {
     return { name: r.name, quantity: r.quantity, unit: r.unit, aisle, picture: pictureFor(r.name, aisle), emoji: emojiFor(r.name, aisle) };
   });
 }
+
+/** What stands beside the pan, when the amount to buy says nothing about it. */
+export const beside = (it) => (it.said ? book.cookAmount(book.asItems([it])[0], 1, (n, unit) => `${n} ${unit}`) : null);
 
 /* ------------------------------------------------------------- the marking */
 
@@ -182,6 +186,16 @@ export function mark(recipe, result, { loose = false } = {}) {
     const twin = want.find((x) => key(x.name) === key(w.name) && x.unit === w.unit);
     if (twin && twin.quantity != null) twin.quantity += w.quantity;
     else if (!twin) want.push({ ...w });
+  }
+  if (!loose) {
+    const cooks = [...result.items];
+    for (const w of recipe.rows.flatMap((r) => r.want ?? [])) {
+      const at = cooks.findIndex((it) => w.names.some((n) => same(it.name, n)));
+      if (at < 0) continue;
+      const [got] = cooks.splice(at, 1);
+      // Called "garlic cloves" they are two, called "garlic" they are two cloves.
+      if (beside(got) !== w.cook && !(w.orNone && w.cook == null)) fault('cook', w.name, beside(got) ?? '-', w.cook ?? '-');
+    }
   }
   const rows = rowsInApp(result);
   const left = [...rows];

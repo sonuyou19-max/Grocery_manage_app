@@ -668,6 +668,7 @@ const pl = {
     all: 'Wszystkie (%{count})',
     allHome: 'Wszystko w domu',
     minutes: '%{count} min',
+    hours: '%{count} godz.',
     steps: {
       one: '%{count} krok',
       few: '%{count} kroki',

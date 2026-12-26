@@ -38,10 +38,11 @@ const compile = (file, links = {}) => {
 const emojiUrl = compile('item-emoji');
 const wordsUrl = compile('picture-words');
 const aisleUrl = compile('picture-aisle');
+const freshUrl = compile('says-fresh');
 const { PICTURE_WORDS } = await import(wordsUrl);
 const { NAMED_AISLE, PICTURE_AISLE } = await import(aisleUrl);
 const { pictureFor, pictureAisle, CATEGORY_PICTURE } = await import(
-  compile('item-picture', { 'item-emoji': emojiUrl, 'picture-words': wordsUrl, 'picture-aisle': aisleUrl })
+  compile('item-picture', { 'item-emoji': emojiUrl, 'picture-words': wordsUrl, 'picture-aisle': aisleUrl, 'says-fresh': freshUrl })
 );
 const { PRODUCE_PICTURE } = await import(compile('seasonal'));
 
@@ -149,6 +150,23 @@ for (const [name, aisle, slug] of [
   ['Pan', 'bakery', 'bread'], ['Pan', 'household', null],
   ['Rosé', 'drinks', 'rose-wine'], ['Roses', 'other', null],
   ['Cream', 'dairy_eggs', 'cream'], ['Cream', 'personal_care', null],
+]) check(`"${name}" in ${aisle}`, pictureFor(name, aisle), slug);
+
+/* ------------------------------------------ fresh, raw, dried and off the bone */
+
+for (const [name, aisle, slug] of [
+  // Whatever shelf it was put on, a name that says fresh is not the tin.
+  ['Fresh tomatoes', 'pantry', 'tomato'], ['Frische Tomaten', 'pantry', 'tomato'], ['Tomates fraîches', 'pantry', 'tomato'],
+  ['Świeże pomidory', 'pantry', 'tomato'], ['Tomatoes', 'pantry', 'canned-tomatoes'],
+  ['Thyme', 'fruit_veg', 'thyme'], ['Thyme', 'pantry', 'dried-thyme'], ['Frischer Thymian', 'pantry', 'thyme'],
+  ['Oregano', 'pantry', 'dried-leaves'], ['Dried oregano', 'pantry', 'dried-leaves'], ['Fresh oregano', 'pantry', 'oregano'],
+  ['Kasuri methi', 'pantry', 'dried-leaves'], ['Fenugreek seeds', 'pantry', 'fenugreek'],
+  // Raw is how it is sold, except where it is another thing.
+  ['Whole raw cashews', 'pantry', 'cashew'], ['Rohe Garnelen', 'meat_fish', 'shrimp'], ['Lait cru', 'dairy_eggs', 'milk'],
+  ['Raw sugar', 'pantry', 'brown-sugar'], ['Roher Schinken', 'meat_fish', 'prosciutto'], ['Prosciutto crudo', 'meat_fish', 'prosciutto'],
+  // No bones, so not the whole bird.
+  ['Boneless chicken', 'meat_fish', 'chicken-breast'], ['Hähnchenfleisch', 'meat_fish', 'chicken-breast'],
+  ['Boneless chicken thighs', 'meat_fish', 'chicken-thighs'], ['Chicken', 'meat_fish', 'whole-chicken'],
 ]) check(`"${name}" in ${aisle}`, pictureFor(name, aisle), slug);
 
 /* ------------------------------------------------- not sure means no photograph */

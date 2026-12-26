@@ -5,7 +5,7 @@ import { PressScale } from '@/components/press-scale';
 import { PaperCard, Pins } from '@/components/recipe-parts';
 import { basketTint } from '@/lib/list-tint';
 import { FAINT, PRINT } from '@/lib/receipt-paper';
-import { pinsOf, type Recipe } from '@/lib/recipe-book';
+import { pinsOf, timeWords, type Recipe } from '@/lib/recipe-book';
 import { useT } from '@/store/locale';
 import { spacing, type, useTheme } from '@/theme';
 
@@ -17,7 +17,7 @@ export function RecipeSlip({ recipe, servings }: { recipe: Recipe; servings: num
   const facts = [
     eat != null && t('recipe.servings', { count: eat }),
     recipe.steps && t('recipes.steps', { count: recipe.steps.length }),
-    recipe.minutes != null && t('recipes.minutes', { count: recipe.minutes }),
+    recipe.minutes != null && timeWords(recipe.minutes, t),
   ].filter(Boolean);
   return (
     <PressScale

@@ -347,10 +347,26 @@ export function metricInLine(source: string): Quantity | null {
 
 /* ------------------------------------------------------- reading the line */
 
+/**
+ * An amount as the line has it: "1½ tsp", "3 cloves", "a pinch".
+ *
+ * Useless in a shop, where a jar is a jar, and all that counts at the stove.
+ */
+export interface Said {
+  /** Null for a pinch nobody counted. */
+  n: number | null;
+  /** The lower end of "1 to 1½ tsp". */
+  from?: number;
+  /** As written, or nothing: "½" of an onion. */
+  word: string;
+}
+
 export interface Reading {
   /** The line, cleaned of tags, bullets and escapes. */
   text: string;
   amount: number | null;
+  /** The amounts one by one, before "1 cup plus 2 tbsp" is added up. */
+  said: Said[];
   measure: Measure | null;
   /** The measure as written, to tell "2 cloves garlic" from "2 garlic cloves". */
   word: string;
@@ -430,6 +446,13 @@ function justTheName(text: string): string {
   return name.replace(/[\s:.–-]+$/u, '').trim();
 }
 
+/** "1 to 1½" keeps both ends here: a shopper needs the most, a cook wants to know. */
+function saying(number: string, n: number, word: string): Said {
+  const least = new RegExp(String.raw`^(.*[\d¼-¾⅐-⅞])\s*${TO}\s*[\d¼-¾⅐-⅞]`, 'iu').exec(number);
+  const from = least && parseAmount(least[1], word);
+  return { n, ...(from && from < n ? { from } : {}), word: word.replace(/\s+/g, ' ').trim() };
+}
+
 /** A name from the AI, without what it should have left behind. */
 export function tidyName(raw: string): string {
   let name = tidyLine(raw).slice(0, 120).replace(TWO_ADJECTIVES, '$1 ');
@@ -446,13 +469,13 @@ export function readLine(raw: string): Reading {
     .replace(/^[^\d:()]{3,40}:\s+(?=[\d¼-¾⅐-⅞])/u, '')
     // "Optional – 1 small onion"
     .replace(/^(?:optional(?:ly)?|eventuell|facultatif|opcional(?:mente)?|facoltativ[oi]|optioneel|eventueel|opcjonalnie)\s*[:–—-]\s+(?=[\p{L}\d])/iu, '');
-  const none: Reading = { text, amount: null, measure: null, word: '', name: justTheName(text) || text };
+  const none: Reading = { text, amount: null, said: [], measure: null, word: '', name: justTheName(text) || text };
 
   const little = A_LITTLE.exec(text);
-  if (little) return { ...none, measure: MEASURES.get('pinch')!, word: little[0], name: justTheName(text.slice(little.index + little[0].length)) };
+  if (little) return { ...none, said: [{ n: null, word: little[0].replace(/\s+d(?:e|i|['’])\s*$/iu, '').trim() }], measure: MEASURES.get('pinch')!, word: little[0], name: justTheName(text.slice(little.index + little[0].length)) };
 
   const sized = PIECE_OF_SIZE.exec(text);
-  if (sized) return { text, amount: 1, measure: MEASURES.get('piece')!, word: 'piece', name: justTheName(text.slice(sized[0].length)) };
+  if (sized) return { text, amount: 1, said: [], measure: MEASURES.get('piece')!, word: 'piece', name: justTheName(text.slice(sized[0].length)) };
 
   const lead = LEAD.exec(text);
   if (lead) {
@@ -461,12 +484,14 @@ export function readLine(raw: string): Reading {
     const word = unit?.[1] ?? '';
     let amount = parseAmount(lead[1], word);
     let measure = MEASURES.get(measureKey(word)) ?? null;
+    const said = amount == null ? [] : [saying(lead[1], amount, word)];
     let left = rest.slice(unit?.[0].length ?? 0).replace(unit ? AGAIN : /^$/, '');
     const more = unit && PLUS.exec(left);
     if (more) {
       left = left.slice(more[0].length);
       const second = MEASURES.get(measureKey(more[2]));
       const extra = parseAmount(more[1], more[2]);
+      if (extra != null) said.push(saying(more[1], extra, more[2]));
       // Cups and spoons add up. A cup and a pinch do not.
       if (amount != null && extra != null && measure && second?.kind === measure.kind) amount += (extra * second.each) / measure.each;
     }
@@ -478,14 +503,14 @@ export function readLine(raw: string): Reading {
     }
     if (measure?.kind === 'part' && LEAF_OF.test(name)) name = justTheName(rest);
     if (!unit) name = justTheName(rest.replace(/^(?:[x×]\s+)?\([^)]*\)\s*/u, ''));
-    if (amount != null && name) return { text, amount, measure, word: measure ? word : '', name };
+    if (amount != null && name) return { text, amount, said: measure ? said : [saying(lead[1], amount, '')], measure, word: measure ? word : '', name };
   }
 
   const vague = AFTER.exec(text);
   if (vague && MEASURES.get(measureKey(vague[1]))?.kind === 'vague') {
     const rest = AFTER.exec(text.slice(vague[0].length));
     const name = justTheName(text.slice(vague[0].length + (rest?.[0].length ?? 0)));
-    if (name) return { ...none, measure: MEASURES.get('pinch')!, word: vague[1], name };
+    if (name) return { ...none, said: [{ n: null, word: vague[1] }], measure: MEASURES.get('pinch')!, word: vague[1], name };
   }
 
   const trail = TRAIL.exec(text);
@@ -493,7 +518,7 @@ export function readLine(raw: string): Reading {
     const word = trail[4] ?? '';
     const amount = parseAmount(trail[2], word);
     const name = justTheName(trail[1]);
-    if (amount != null && name) return { text, amount, measure: MEASURES.get(measureKey(word)) ?? null, word, name };
+    if (amount != null && name) return { text, amount, said: [saying(trail[2], amount, word)], measure: MEASURES.get(measureKey(word)) ?? null, word, name };
   }
   return none;
 }
@@ -553,6 +578,45 @@ export function quantityOf(r: Reading, name = r.name, form = ''): Quantity | nul
   return pieces(r.amount * m.each);
 }
 
+/** "Some", "a little": no amount for a cook either. */
+const NO_AMOUNT = new Set(
+  ('few couple little bit some etwas wenig bisschen paar einige peu quelques po qualche alcune alcuni poco unas unos algunas algunos ' +
+    'beetje enkele trochę kilka odrobina').split(' '),
+);
+/** "2 pieces" says no more than "2". */
+const JUST_PIECES = /^(?:pcs?|count|pieces?|stücke?|stk|st|pièces?|pezz[oi]|piezas?|unidad(?:es)?|uds?|stuks?|sztuk[ai]?|szt)$/iu;
+const mentions = (name: string, word: string): boolean => new RegExp(String.raw`(?<![\p{L}])${word}(?![\p{L}])`, 'iu').test(name);
+
+/**
+ * What to tell the cook, where the amount to buy does not say it: spoons,
+ * cloves, pinches, seven grams of yeast, half an onion.
+ *
+ * Null when there is nothing to add: "500 g" is the same in a shop and in a pan.
+ */
+export function saidOf(r: Reading, q: Quantity, name = r.name): Said[] | null {
+  const weight = q.unit != null && q.unit !== 'pcs';
+  const said = r.said.flatMap((s): Said[] => {
+    const m = MEASURES.get(measureKey(s.word));
+    if (m?.kind === 'vague') return NO_AMOUNT.has(measureKey(s.word)) ? [] : [s];
+    if (m?.kind === 'g' || m?.kind === 'ml') return q.quantity == null ? [s] : [];
+    // A spoon stays a spoon, whatever it weighs. A cup of milk is in millilitres already.
+    if (m?.kind === 'spoon') return m.each <= 15 || !weight ? [s] : [];
+    if (weight || (s.n ?? 0) > 99) return [];
+    const word = !m || JUST_PIECES.test(s.word) || DOZEN.includes(measureKey(s.word)) || mentions(name, s.word) ? '' : s.word;
+    return [{ ...s, n: m && DOZEN.includes(measureKey(s.word)) ? (s.n ?? 1) * 12 : s.n, word }];
+  });
+  // "2 garlic cloves" called "garlic": what was counted has to be said.
+  if (said.length === 1 && said[0].word === '' && q.quantity == null) {
+    const left = r.name.split(/\s+/).find((w) => !mentions(name, w) && MEASURES.get(measureKey(w))?.kind === 'part');
+    if (left) return [{ ...said[0], word: left }];
+  }
+  const same = said.length === 1 && said[0].word === '' && said[0].n === q.quantity && said[0].from == null;
+  const short = (n: number) => Math.round(n * 1000) / 1000;
+  return said.length === 0 || same
+    ? null
+    : said.map((s) => ({ n: s.n == null ? null : short(s.n), ...(s.from == null ? {} : { from: short(s.from) }), word: s.word }));
+}
+
 /* ------------------------------------------------------- which shelf */
 
 /**
@@ -576,20 +640,43 @@ const FRESH =
 const ALSO_A_SPICE =
   /^(?:oregano|orégano|origan|origano|thyme|thymian|thym|tomillo|timo|tijm|tymian(?:ek|ku)|rosemary|rosmarin|romarin|romero|rosmarino|rozemarijn|rozmaryn(?:u)?|basil|basilikum|basilic|albahaca|basilico|basilicum|bazyli[ai]|marjoram|majoran|marjolaine|mejorana|maggiorana|marjolein|majerane?ku?|majeranek|sage|salbei|sauge|salvia|salie|szałwi[ai]|dill|dillspitzen|coriander|koriander|coriandre|cilantro|coriandolo|kolendr[ay]|ginger|ingwer|gingembre|jengibre|zenzero|gember|imbiru?|tarragon|estragon|bohnenkraut|savory|mint|minze|menthe|menta|munt|mięt[ay]|chil+i(?:es)?|piment|peperoncino)$/iu;
 
+/** The thing itself is fresh. "Freshly ground" is about the grinding. */
+const IS_FRESH = /(?<!\p{L})(?:fresh|frische[rnms]?|frisch|frais|fraîches?|fraiches?|fresc[oaie]s?|freschi|fresche|verse?|śwież(?:y|a|e|ego|ej|ych))(?!\p{L})/iu;
+
 export function shelfOf(r: Reading, name = r.name): Shelf | null {
-  if (FROZEN.test(r.text)) return 'frozen';
-  if (r.measure?.kind === 'tin' || TINNED.test(r.text)) return 'tinned';
+  // "Fresh tomatoes (or 1 cup canned)": the tin is what somebody else may take.
+  const whole = r.text.replace(ALTERNATIVE, '');
+  // What comes before "fresh" still counts: "1 can tomatoes with fresh basil".
+  const fresh = IS_FRESH.exec(whole);
+  const text = fresh ? whole.slice(0, fresh.index) : whole;
+  if (FROZEN.test(text)) return 'frozen';
+  if (r.measure?.kind === 'tin' || TINNED.test(text)) return 'tinned';
   if (r.word.toLowerCase() === 'dose' && !/safran|saffron/i.test(name)) return 'tinned';
-  if (DRIED.test(r.text) && !MEAT.test(r.text)) return 'dried';
+  if (DRIED.test(text) && !MEAT.test(text)) return 'dried';
   const spooned = (r.measure?.kind === 'spoon' && r.measure.each <= 15) || /^(?:pinch|prise|msp|pincée|pizzico|pizca|snufje|szczypta)/i.test(r.word);
-  return spooned && ALSO_A_SPICE.test(name.trim()) && !FRESH.test(r.text) ? 'dried' : null;
+  return spooned && ALSO_A_SPICE.test(name.trim()) && !FRESH.test(whole) ? 'dried' : null;
 }
 
 /* ------------------------------------------------- lines that are no thing */
 
 const WATER =
   /^(?:(?:cold|warm|hot|boiling|lukewarm|tepid|iced?|tap|kalte[ns]?|warme[ns]?|heiße[ns]?|kochende[ns]?|lauwarme[ns]?|eau|froide|chaude|tiède|bouillante|agua|fría|caliente|tibia|hirviendo|acqua|fredda|calda|tiepida|bollente|koud|kokend|heet|lauw|zimn(?:a|ej)|ciepł(?:a|ej)|gorąc(?:a|ej)|letni(?:a|ej)|przegotowan(?:a|ej)|water|wasser|wod[ayęą]|ice|eis|eiswürfel|ice cubes|glaçons|hielo|ghiaccio|ijs|lód|lodu)\s*)+$/iu;
-export const isWater = (name: string): boolean => WATER.test(name.trim());
+/** What the pasta was boiled in. Nobody buys that either. */
+const FROM_THE_POT = new RegExp(
+  '^(?:' +
+    [
+      String.raw`(?:(?:reserved|starchy|salted|hot|warm)\s+)*(?:(?:pasta|spaghetti|noodle|potato)\s+)?(?:cooking\s+)?water`,
+      '(?:nudel|pasta|spaghetti|kartoffel)?(?:koch)?wasser',
+      String.raw`eau de (?:la )?cuisson(?: des? .+)?`,
+      String.raw`agua de (?:la )?cocci[oó]n(?: de .+)?`,
+      String.raw`acqua di cottura(?: d.+)?`,
+      '(?:pasta|kook|pastakook)(?:water|vocht)',
+      String.raw`wod[ayęą] (?:z|po) (?:gotowania |gotowaniu )?makaron\p{L}+`,
+    ].join('|') +
+    ')$',
+  'iu',
+);
+export const isWater = (name: string): boolean => WATER.test(name.trim()) || FROM_THE_POT.test(name.trim());
 
 /** "For the sauce:", "Für den Teig:" — a title inside the list. */
 export const isHeading = (line: string): boolean => /:\s*$/.test(line) && !/\d/.test(line);

@@ -603,6 +603,7 @@ const de = {
     all: 'Alle %{count}',
     allHome: 'Alles zu Hause',
     minutes: '%{count} Min.',
+    hours: '%{count} Std.',
     steps: {
       one: '%{count} Schritt',
       other: '%{count} Schritte',
