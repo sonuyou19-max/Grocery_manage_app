@@ -1,10 +1,14 @@
+import { recipe } from '../homes.mjs';
+
 /** Taps around without a plan, the way a child with a phone does. The seed makes a walk repeatable: KORB_SEED=7 */
 export default {
   title: 'Tapping around without a plan',
   person: 'Somebody who has never seen Korb and touches everything.',
   promise: 'No crash, no dead end, no blank screen',
-  async run({ phone, alex }) {
+  async run({ phone, alex, server }) {
     const home = alex();
+    recipe(server, home.home);
+    recipe(server, home.home, { name: 'Pasta without steps', steps: null });
     const p = await phone('alex', { holds: home.me });
     let x = Number(process.env.KORB_SEED ?? 7) * 7919;
     const dice = (n) => ((x = (x * 48271) % 2147483647), x % n);

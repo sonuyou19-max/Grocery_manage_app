@@ -623,7 +623,6 @@ const es = {
     resume: 'Seguir en el paso %{step}',
     open: 'Abrir la receta',
     toBuy: 'Falta comprar',
-    onList: 'En tu lista',
     put: {
       one: 'Ponerlo en una lista',
       other: 'Poner %{count} en una lista',

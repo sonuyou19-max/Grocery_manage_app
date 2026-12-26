@@ -624,7 +624,6 @@ const fr = {
     resume: 'Reprendre à l’étape %{step}',
     open: 'Ouvrir la recette',
     toBuy: 'Encore à acheter',
-    onList: 'Sur ta liste',
     put: {
       one: 'Mettre sur une liste',
       other: 'En mettre %{count} sur une liste',

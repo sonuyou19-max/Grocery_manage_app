@@ -692,7 +692,6 @@ const pl = {
     resume: 'Wróć do kroku %{step}',
     open: 'Otwórz przepis',
     toBuy: 'Do dokupienia',
-    onList: 'Na Twojej liście',
     put: {
       one: 'Dodaj %{count} na listę',
       few: 'Dodaj %{count} na listę',

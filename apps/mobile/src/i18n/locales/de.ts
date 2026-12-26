@@ -625,7 +625,6 @@ const de = {
     resume: 'Weiter bei Schritt %{step}',
     open: 'Rezept öffnen',
     toBuy: 'Noch einkaufen',
-    onList: 'Auf deiner Liste',
     put: {
       one: 'Auf eine Liste setzen',
       other: '%{count} auf eine Liste setzen',

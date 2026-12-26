@@ -20,7 +20,7 @@ It needs Playwright with a browser, and ffmpeg for the films. Cloud sessions hav
 | `stories/` | One file per person. Each checks one promise from the store text. |
 | `phone.mjs` | The phone: sees only what is on the screen, taps where a finger would land. |
 | `server.mjs`, `columns.mjs` | The pretend server: remembers, enforces who may see what, tells other phones about changes. |
-| `ai.mjs` | Fixed answers in place of the seven AI helpers. |
+| `ai.mjs` | Fixed answers in place of the AI helpers. |
 | `homes.mjs` | Alex's household, for stories that do not start on day one. |
 | `live.mjs` | Steering a phone by hand. |
 | `store.mjs`, `store-words.mjs` | The store pictures, and what they say and show in each language. |

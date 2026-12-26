@@ -624,7 +624,6 @@ const nl = {
     resume: 'Verder bij stap %{step}',
     open: 'Recept openen',
     toBuy: 'Nog te kopen',
-    onList: 'Op je lijst',
     put: {
       one: 'Op een lijst zetten',
       other: '%{count} op een lijst zetten',
