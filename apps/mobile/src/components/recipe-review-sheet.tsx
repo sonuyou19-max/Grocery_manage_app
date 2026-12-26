@@ -80,7 +80,8 @@ export function RecipeReviewSheet({
   /** The colour of the basket they fall into: that list's own. */
   tint: BasketTint;
   onClose: () => void;
-  onConfirm: (name: string, rows: ReviewRow[]) => void;
+  /** `servings` is how many were chosen here, or null when the recipe never said. */
+  onConfirm: (name: string, rows: ReviewRow[], servings: number | null) => void;
   /**
    * Fires once this sheet has ACTUALLY closed — its own exit animation done,
    * one more frame for the native window. Fires for every close, cancel or
@@ -225,6 +226,7 @@ export function RecipeReviewSheet({
           ...r,
           quantity: r.quantity == null ? null : scaleQuantity(r.quantity, r.unit, factor),
         })),
+      servings,
     );
   };
 

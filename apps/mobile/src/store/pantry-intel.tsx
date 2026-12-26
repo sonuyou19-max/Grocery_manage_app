@@ -27,6 +27,7 @@ import {
   applyAlmostOut,
   applyAnswers,
   applyStopped,
+  applyUsedUp,
   applyStaple,
   applyStillGood,
   buildDeck,
@@ -154,6 +155,8 @@ interface PantryIntelContext {
   markAlmostOut: (key: string) => void;
   /** Swipe right: user says it's still good; the model learns to wait longer. */
   markStillGood: (key: string) => void;
+  /** Nothing left of these, said after cooking. One write for all of them. */
+  markUsedUp: (keys: readonly string[]) => void;
   /**
    * A whole list of suggestions answered at once: what went on a list, and what
    * was left unticked. One write for all of them. Calling the two methods above
@@ -548,6 +551,7 @@ function LocalPantryIntelProvider({ children }: PropsWithChildren) {
       // better failure than a crash in a shipped app.
       markAlmostOut: () => {},
       markStillGood: () => {},
+      markUsedUp: () => {},
       answerSuggestions: () => {},
       setStaple: () => {},
       setStopped: () => {},
@@ -580,6 +584,7 @@ interface DbPantryRow {
   keep_stocked: boolean | null;
   cadence_days: number | null;
   archived_at: string | null;
+  emptied_at: string | null;
   home_list_id: string | null;
 }
 
@@ -594,6 +599,7 @@ const mapRow = (r: DbPantryRow): ItemStat => ({
   keepStocked: r.keep_stocked ?? false,
   cadenceDays: r.cadence_days ?? null,
   archivedAt: r.archived_at ? Date.parse(r.archived_at) : null,
+  emptiedAt: r.emptied_at ? Date.parse(r.emptied_at) : null,
   homeList: r.home_list_id ?? null,
 });
 
@@ -611,6 +617,7 @@ const toRow = (householdId: string, s: ItemStat) => ({
   keep_stocked: s.keepStocked ?? false,
   cadence_days: s.cadenceDays ?? null,
   archived_at: s.archivedAt ? new Date(s.archivedAt).toISOString() : null,
+  emptied_at: s.emptiedAt ? new Date(s.emptiedAt).toISOString() : null,
   /*
    * The stat's own value first, the device's memory only as a seed.
    *
@@ -867,7 +874,7 @@ function CloudPantryIntelProvider({
     const { data, error } = await supabase
       .from('pantry_items')
       .select(
-        'item_key, name, display_name, category, last_purchased_at, avg_purchase_interval_days, sample_count, snooze_until, keep_stocked, cadence_days, archived_at, home_list_id',
+        'item_key, name, display_name, category, last_purchased_at, avg_purchase_interval_days, sample_count, snooze_until, keep_stocked, cadence_days, archived_at, emptied_at, home_list_id',
       )
       .eq('household_id', householdId);
     if (!error && data) {
@@ -1178,6 +1185,13 @@ function CloudPantryIntelProvider({
         const next = applyStillGood(statsRef.current, key);
         apply(next);
         upsert([key], next);
+      },
+      markUsedUp: (all) => {
+        const keys = all.filter((k) => statsRef.current[k]);
+        if (keys.length === 0) return;
+        const next = applyUsedUp(statsRef.current, keys);
+        apply(next);
+        upsert(keys, next);
       },
       answerSuggestions: (answers) => {
         const keys = [...answers.added, ...answers.skipped].filter((k) => statsRef.current[k]);

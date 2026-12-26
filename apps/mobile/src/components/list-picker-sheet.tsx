@@ -11,7 +11,7 @@ import { SheetScrollView } from "@/components/sheet-pull";
 import { GlassView } from "@/components/glass";
 import { TextPromptModal } from "@/components/text-prompt-modal";
 import { listStatus, pileOf } from "@/lib/list-status";
-import { useGroceries } from "@/store/groceries";
+import { useGroceries, type FromRecipe } from "@/store/groceries";
 import { useT } from "@/store/locale";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
 
@@ -23,6 +23,8 @@ interface ListPickerSheetProps {
   except?: string;
   /** What is being put somewhere, drawn beside the heading. */
   items?: readonly { display: string; category: ItemCategory }[];
+  /** They are for this recipe, so a new list is offered under its name. */
+  recipe?: FromRecipe & { name: string };
   onCancel: () => void;
   /**
    * The chosen (or freshly-created) list.
@@ -51,6 +53,7 @@ export function ListPickerSheet({
   title,
   except,
   items = [],
+  recipe,
   onCancel,
   onPick,
 }: ListPickerSheetProps) {
@@ -132,9 +135,10 @@ export function ListPickerSheet({
         title={t("lists.newList")}
         placeholder={t("lists.newListPlaceholder")}
         confirmLabel={t("lists.create")}
+        initialValue={recipe?.name}
         onCancel={() => setCreating(false)}
         onSubmit={(name) => {
-          const id = addList(name);
+          const id = addList(name, undefined, recipe);
           setCreating(false);
           onPick(id, name);
         }}

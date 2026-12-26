@@ -3,6 +3,7 @@ import { startTransition, useContext, useEffect, useState, type PropsWithChildre
 
 import { GroceriesCtx } from '@/store/groceries';
 import { PantryIntelCtx } from '@/store/pantry-intel';
+import { RecipesCtx } from '@/store/recipes';
 
 /**
  * A screen nobody is looking at does not redraw while you tap.
@@ -12,7 +13,7 @@ import { PantryIntelCtx } from '@/store/pantry-intel';
  * ---------------------------------------------------------------------------
  *
  * Every tab stays mounted once it has been opened, and so does the screen under
- * the one you are on. They all read the same two stores. So ticking one item in
+ * the one you are on. They all read the same stores. So ticking one item in
  * the shop redrew the shop, the list under it, the baskets on Home, every
  * Pantry row and all of Insights' charts, in ONE uninterruptible pass, before
  * the tick itself could appear. Measured with the processor slowed to a phone's
@@ -54,9 +55,12 @@ export function HoldStill({ children }: PropsWithChildren) {
   const focused = useIsFocused();
   const groceries = useHeld(useContext(GroceriesCtx), focused);
   const pantry = useHeld(useContext(PantryIntelCtx), focused);
+  const recipes = useHeld(useContext(RecipesCtx), focused);
   return (
     <GroceriesCtx.Provider value={groceries}>
-      <PantryIntelCtx.Provider value={pantry}>{children}</PantryIntelCtx.Provider>
+      <RecipesCtx.Provider value={recipes}>
+        <PantryIntelCtx.Provider value={pantry}>{children}</PantryIntelCtx.Provider>
+      </RecipesCtx.Provider>
     </GroceriesCtx.Provider>
   );
 }

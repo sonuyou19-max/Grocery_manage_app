@@ -125,6 +125,7 @@ const FUNCTIONS = {
   'receipt-match': /\*\*Scanning a receipt\*\*/,
   'receipt-scan': /\*\*Scanning a receipt\*\*[^\n]*photos/,
   'recipe-import': /\*\*Importing a recipe\*\*/,
+  'recipe-steps': /\*\*Importing a recipe\*\*[^\n]*steps, they are sent/,
   'suggest-swaps': /\*\*Lighter alternatives\*\*/,
   'weekly-recap': /\*\*Weekly recap\*\*/,
 };

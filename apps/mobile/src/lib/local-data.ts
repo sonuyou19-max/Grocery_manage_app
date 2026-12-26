@@ -8,6 +8,7 @@ import { clearOutbox } from '@/lib/outbox';
 import { forgetAiConsent } from '@/lib/ai-consent';
 import { forgetStorePrefs } from '@/lib/store-prefs';
 import { forgetSwaps } from '@/lib/swaps';
+import { forgetCooking } from '@/store/cooking';
 
 /**
  * Clearing the account's data off the device.
@@ -58,6 +59,10 @@ const LISTS_KEY = 'korb.lists.v2';
 const PURCHASES_KEY = 'korb.purchaseLog.v1';
 /** Ids of the lists that were carried into a household. */
 const LISTS_UPLOADED_KEY = 'korb.lists.uploaded.v1';
+/** The same three for recipes: see lib/recipe-carry. */
+const RECIPES_KEY = 'korb.recipes.v1';
+const RECIPES_UPLOADED_KEY = 'korb.recipes.uploaded.v1';
+const RECIPE_CACHE_PREFIX = 'korb.recipes.cloud.';
 const PURCHASES_MIGRATED_KEY = 'korb.purchaseLog.migrated.v1';
 const ACTIVE_HOUSEHOLD_KEY = 'korb.activeHousehold.v1';
 const ROSTER_KEY = 'korb.roster.v1';
@@ -81,6 +86,8 @@ const LOCAL_DATA_KEYS = [
   // for on exactly the devices most likely to have it.
   'korb.weeklyRecap.v1',
   'korb.weeklyRecap.v2',
+  // Which recipe is on the stove, at which step.
+  'korb.cooking.v1',
 ];
 
 /**
@@ -94,6 +101,8 @@ const LOCAL_DATA_KEYS = [
 const MIGRATION_FLAG_KEYS = [
   'korb.lists.migrated.v1',
   LISTS_UPLOADED_KEY,
+  'korb.recipes.migrated.v1',
+  RECIPES_UPLOADED_KEY,
   PURCHASES_MIGRATED_KEY,
 ];
 
@@ -106,6 +115,7 @@ const MIGRATION_FLAG_KEYS = [
  */
 const CLOUD_CACHE_PREFIXES = [
   'korb.lists.cloud.',
+  RECIPE_CACHE_PREFIX,
   'korb.pantryIntel.cloud.',
   'korb.purchaseLog.cloud.',
 ];
@@ -128,19 +138,19 @@ export async function hasHousehold(): Promise<boolean> {
 }
 
 /**
- * The lists that would be gone for good.
+ * The lists, or the recipes, that would be gone for good.
  *
  * Known to be in the cloud: the ones recorded when they were uploaded, and the
  * ones the saved copy of a household contains. An uploaded list keeps its id,
  * which is what makes the second half work on phones that uploaded theirs
  * before the first was recorded.
  */
-async function onlyHere(caches: readonly string[]): Promise<{ id: string }[]> {
-  const inCloud = new Set(await readJson<string[]>(LISTS_UPLOADED_KEY, []));
-  for (const key of caches) {
-    for (const l of await readJson<{ id: string }[]>(key, [])) inCloud.add(l.id);
+async function onlyHere(key: string, uploadedKey: string, caches: readonly string[]): Promise<{ id: string }[]> {
+  const inCloud = new Set(await readJson<string[]>(uploadedKey, []));
+  for (const cache of caches) {
+    for (const l of await readJson<{ id: string }[]>(cache, [])) inCloud.add(l.id);
   }
-  const mine = await readJson<{ id: string }[]>(LISTS_KEY, []);
+  const mine = await readJson<{ id: string }[]>(key, []);
   return mine.filter((l) => !inCloud.has(l.id));
 }
 
@@ -164,14 +174,19 @@ export async function clearAccountDataFromDevice({ everything = false } = {}): P
     // Without a household the phone is where everything lives, so all of it is
     // the only copy: lists, purchases, and what was learned from typing them.
     if (synced && !everything) {
-      const keep = await onlyHere(cloudCaches.filter((k) => k.startsWith(LIST_CACHE_PREFIX)));
-      if (keep.length > 0) await AsyncStorage.setItem(LISTS_KEY, JSON.stringify(keep));
-      else await AsyncStorage.removeItem(LISTS_KEY);
+      for (const [key, uploaded, prefix] of [
+        [LISTS_KEY, LISTS_UPLOADED_KEY, LIST_CACHE_PREFIX],
+        [RECIPES_KEY, RECIPES_UPLOADED_KEY, RECIPE_CACHE_PREFIX],
+      ]) {
+        const keep = await onlyHere(key, uploaded, cloudCaches.filter((k) => k.startsWith(prefix)));
+        if (keep.length > 0) await AsyncStorage.setItem(key, JSON.stringify(keep));
+        else await AsyncStorage.removeItem(key);
+      }
       if ((await AsyncStorage.getItem(PURCHASES_MIGRATED_KEY)) === '1') {
         await AsyncStorage.removeItem(PURCHASES_KEY);
       }
     } else if (everything) {
-      await AsyncStorage.multiRemove([LISTS_KEY, PURCHASES_KEY]);
+      await AsyncStorage.multiRemove([LISTS_KEY, RECIPES_KEY, PURCHASES_KEY]);
     }
 
     await AsyncStorage.multiRemove([
@@ -184,6 +199,8 @@ export async function clearAccountDataFromDevice({ everything = false } = {}): P
     // next write would put everything back.
     await clearOutbox();
     forgetAllHomeLists();
+    // And its timers: nothing should ring for a kitchen that is no longer here.
+    forgetCooking();
     // Whoever uses this phone next answers for themselves.
     forgetAiConsent();
     if (synced || everything) {

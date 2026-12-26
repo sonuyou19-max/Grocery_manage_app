@@ -19,12 +19,13 @@ const T = (s) =>
 export const TABLES = {
   households: T('id=uuid name! created_at=now invite_code'),
   household_members: T('household_id! user_id! role=member display_name! joined_at=now'),
-  shopping_lists: T('id=uuid household_id! name! store archived=false created_at=now position=0'),
+  shopping_lists: T('id=uuid household_id! name! store archived=false created_at=now position=0 recipe_id recipe_servings'),
+  recipes: T('id=uuid household_id! added_by name! servings minutes source_url items! steps own_words=false created_at=now'),
   list_items: T(
     'id=uuid list_id! name! category=other quantity unit price_cents currency=EUR note checked=false position=0 added_by created_at=now store claimed_by claimed_at item_key bio=false checked_at packs=1',
   ),
   pantry_items: T(
-    'id=uuid household_id! name! category=other stock_level=1 avg_purchase_interval_days last_purchased_at predicted_out_at created_at=now item_key display_name sample_count=0 snooze_until keep_stocked=false cadence_days archived_at home_list_id',
+    'id=uuid household_id! name! category=other stock_level=1 avg_purchase_interval_days last_purchased_at predicted_out_at created_at=now item_key display_name sample_count=0 snooze_until keep_stocked=false cadence_days archived_at emptied_at home_list_id',
   ),
   price_entries: T(
     'id=uuid household_id! item_name! store price_cents currency=EUR recorded_at=now item_key quantity unit category bio=false packs=1 brand receipt_id description',
@@ -46,6 +47,7 @@ export const UNIQUE = {
   households: [{ name: 'households_pkey', on: ['id'] }],
   household_members: [{ name: 'household_members_pkey', on: ['household_id', 'user_id'] }],
   shopping_lists: [{ name: 'shopping_lists_pkey', on: ['id'] }],
+  recipes: [{ name: 'recipes_pkey', on: ['id'] }],
   list_items: [
     { name: 'list_items_pkey', on: ['id'] },
     { name: 'idx_items_unique_open', on: ['list_id', 'item_key'], when: (r) => !r.checked },

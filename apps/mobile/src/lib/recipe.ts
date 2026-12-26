@@ -31,6 +31,8 @@ export interface ParsedRecipe {
   /** Null when the source never said. The scaler does not render without it. */
   servings: number | null;
   items: RecipeItem[];
+  /** How long it takes, when the page says so. */
+  minutes?: number | null;
 }
 
 /* ------------------------------------------------------------- the title */
@@ -158,6 +160,15 @@ function matchCandidates(key: string): string[] {
   return out;
 }
 
+/** The pantry's own entry for an ingredient, unless it has been put to rest. */
+export function findStat(stats: Record<string, ItemStat>, key: string): ItemStat | undefined {
+  for (const candidate of matchCandidates(key)) {
+    const found = stats[candidate];
+    if (found && !found.archivedAt) return found;
+  }
+  return undefined;
+}
+
 type Amount = Pick<RecipeItem, 'quantity' | 'unit'>;
 
 /**
@@ -206,15 +217,7 @@ export function reviewRows(
       continue;
     }
 
-    let stat: ItemStat | undefined;
-    for (const candidate of matchCandidates(key)) {
-      const found = stats[candidate];
-      if (found && !found.archivedAt) {
-        stat = found;
-        break;
-      }
-    }
-
+    const stat = findStat(stats, key);
     const state: PantryState = !stat
       ? 'missing'
       : lifeRemaining(stat, now) < LOW_THRESHOLD

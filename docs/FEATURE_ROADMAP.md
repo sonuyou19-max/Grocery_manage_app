@@ -115,6 +115,11 @@ it, not necessarily seen on a device.
 - **AI cost control (0022).** AI spend is capped in money per user, with a
   ceiling across all users, on top of the per-IP rate limits. Tokens are logged
   for every scan.
+- **My recipes (0053).** An import is kept, for the household: ingredients, link
+  and steps. A website's steps are shortened by `recipe-steps` and checked in
+  code (`_shared/recipe-steps.ts`): when a number, a time or an ingredient does
+  not match, the app shows the link and no steps. Pasted text keeps its own
+  words. Cooking goes step by step with timers, and ends with what was used up.
 - **AI recipe import.** Import from a link (YouTube descriptions included) or
   pasted text. The recipe is scaled and checked against the pantry. The list is
   segmented in code rather than by the model, the source language is enforced,

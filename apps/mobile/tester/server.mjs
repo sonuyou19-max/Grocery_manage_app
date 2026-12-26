@@ -247,6 +247,7 @@ export class Server {
   /** Remove a row and everything that hangs on it. */
   drop(table, row) {
     this.t[table] = this.t[table].filter((r) => r !== row);
+    if (table === 'recipes') for (const l of this.t.shopping_lists) if (l.recipe_id === row.id) l.recipe_id = null;
     if (table === 'shopping_lists') for (const i of this.t.list_items.filter((x) => x.list_id === row.id)) this.drop('list_items', i);
     if (table === 'households') {
       for (const n of Object.keys(TABLES)) {

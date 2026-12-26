@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { router, useLocalSearchParams } from "expo-router";
 import { useGoBack } from '@/lib/navigate';
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -26,11 +26,13 @@ import { categorizeSync } from "@/lib/categorize";
 import { haptics } from "@/lib/haptics";
 import { dedupeByName } from "@/lib/item-dup";
 import { BASKETS, basketTint } from "@/lib/list-tint";
+import { cleanLink, type Recipe } from "@/lib/recipe-book";
 import { importRecipe, type ImportOutcome } from "@/lib/recipe-import";
 import { usePlusRoute } from "@/lib/plus-route";
-import { looksLikeUrl, recipeCategory, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
+import { cleanRecipeName, looksLikeUrl, recipeCategory, type ParsedRecipe, type ReviewRow } from "@/lib/recipe";
 import { useGroceries } from "@/store/groceries";
 import { useT } from "@/store/locale";
+import { useRecipes } from "@/store/recipes";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
 
 type Phase = "idle" | "fetching" | "reading";
@@ -62,6 +64,7 @@ export default function RecipeImportScreen() {
   const scrollIndicator = useScrollIndicator();
   const t = useT();
   const { addList, addParsedItem, addOrReviveItem, lists } = useGroceries();
+  const { saveRecipe, renameRecipe } = useRecipes();
   /** Set when opened from inside a list: append there rather than create. */
   const { to } = useLocalSearchParams<{ to?: string }>();
   const target = to ? lists.find((l) => l.id === to) : undefined;
@@ -73,6 +76,8 @@ export default function RecipeImportScreen() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<ImportOutcome["status"] | null>(null);
   const [recipe, setRecipe] = useState<ParsedRecipe | null>(null);
+  /** The same one as it stands in My recipes. */
+  const kept = useRef<Recipe | null>(null);
   const [clip, setClip] = useState(false);
   /** Where to go once the review sheet has actually gone. See `onConfirm`. */
   const [leaving, setLeaving] = useState<{
@@ -158,7 +163,24 @@ export default function RecipeImportScreen() {
 
     if (outcome.status === "ok") {
       haptics.success();
-      setRecipe(outcome.recipe);
+      /*
+       * Kept now and not when the list is made: closing the sheet means "nothing
+       * to buy", not "forget this". The steps of a website are read meanwhile.
+       */
+      kept.current = saveRecipe(
+        {
+          name: cleanRecipeName(outcome.recipe.name) || t("recipe.untitled"),
+          servings: outcome.recipe.servings,
+          minutes: outcome.recipe.minutes ?? null,
+          sourceUrl: isUrl ? cleanLink(value) : null,
+          items: outcome.recipe.items,
+          steps: outcome.steps,
+          ownWords: !isUrl,
+        },
+        outcome.method,
+      );
+      // Under the name it already has, if it has been here before.
+      setRecipe({ ...outcome.recipe, name: kept.current.name });
     } else {
       setError(outcome.status);
     }
@@ -195,8 +217,10 @@ export default function RecipeImportScreen() {
    * with the same key, and the duplicate renders nothing. That's why append
    * goes `back()` rather than `replace()` — see `onReviewDismissed`.
    */
-  const onConfirm = (name: string, rows: ReviewRow[]) => {
-    const id = target?.id ?? addList(name);
+  const onConfirm = (name: string, rows: ReviewRow[], servings: number | null) => {
+    const from = kept.current;
+    if (from && !target && name !== from.name) renameRecipe(from.id, name);
+    const id = target?.id ?? addList(name, undefined, from ? { recipeId: from.id, servings } : undefined);
     /*
      * Deduped first, because a recipe can list one ingredient twice — olive oil
      * for the dressing and olive oil for the pan — and this loop runs inside a
@@ -228,10 +252,20 @@ export default function RecipeImportScreen() {
    * header comment for what "actually" means and why the old mechanism here
    * was not enough. Fires on EVERY close, including a plain cancel, which is
    * why `leaving` being null (nothing was confirmed) is the ordinary case and
-   * not an error: this function simply has nothing to do then.
+   * not an error: nothing goes on a list, and all there is to say is where the
+   * recipe went.
    */
   const onReviewDismissed = () => {
-    if (!leaving) return;
+    if (!leaving) {
+      const id = kept.current?.id;
+      if (id) {
+        showToast(t("recipes.kept"), {
+          label: t("recipes.open"),
+          onPress: () => router.push({ pathname: "/recipes/[id]", params: { id } }),
+        });
+      }
+      return;
+    }
     const { id, append } = leaving;
     setLeaving(null);
     if (append) {
@@ -312,11 +346,11 @@ export default function RecipeImportScreen() {
               </View>
             )}
 
-            {/* What the ingredients will land in, and on its front the copyright
-                position, where a user can see it. */}
+            {/* What the ingredients will land in, and on its front where the rest
+                of the recipe goes. */}
             <View style={styles.basket}>
               <Basket items={[]} tint={tint} width={Math.min(width * 0.8, 340)} size={EMPTY_GLYPH}>
-                <Text style={styles.front}>{t("recipe.ingredientsOnly")}</Text>
+                <Text style={styles.front}>{t("recipe.whereItGoes")}</Text>
               </Basket>
             </View>
           </ScrollView>

@@ -63,6 +63,11 @@ export interface ItemStat {
    */
   cadenceDays?: number | null;
   /**
+   * When somebody said there is none left, after cooking with it. It counts
+   * until the next purchase, whatever the usual pace would make of it.
+   */
+  emptiedAt?: number | null;
+  /**
    * When the user said they had stopped buying this, or null while it is
    * tracked normally.
    *
@@ -229,9 +234,12 @@ export function applyStopped(
   return { ...stats, [key]: { ...s, archivedAt: null, lastPurchasedAt: now, snoozeUntil: null } };
 }
 
+/** Said to be used up, and not bought again since. */
+export const isEmpty = (stat: ItemStat): boolean => stat.emptiedAt != null && stat.emptiedAt >= stat.lastPurchasedAt;
+
 /** Epoch ms at which the item becomes due (90% of lifespan, respecting snooze). */
 export function dueAt(stat: ItemStat): number {
-  const base = stat.lastPurchasedAt + DUE_FRACTION * effectiveInterval(stat) * DAY;
+  const base = isEmpty(stat) ? stat.emptiedAt! : stat.lastPurchasedAt + DUE_FRACTION * effectiveInterval(stat) * DAY;
   return stat.snoozeUntil ? Math.max(base, stat.snoozeUntil) : base;
 }
 
@@ -270,6 +278,7 @@ export function isSnoozed(stat: ItemStat, now: number): boolean {
 }
 
 export function lifeRemaining(stat: ItemStat, now: number): number {
+  if (isEmpty(stat)) return 0;
   if (!stat.lastPurchasedAt) return 1;
   const span = effectiveInterval(stat) * DAY;
   if (span <= 0) return 1;
@@ -301,6 +310,7 @@ export type StockTone = 'learning' | 'ok' | 'low' | 'crit';
  * between two receipts.
  */
 export function stockTone(stat: ItemStat, now: number): StockTone {
+  if (isEmpty(stat)) return 'crit';
   if (!stat.lastPurchasedAt || dueAt(stat) <= stat.lastPurchasedAt) return 'learning';
   if (isSnoozed(stat, now)) return 'ok';
   const left = lifeRemaining(stat, now);
@@ -326,7 +336,7 @@ export function stockTone(stat: ItemStat, now: number): StockTone {
 export function isLowStat(stat: ItemStat, queued: Set<string>, now: number): boolean {
   // Queued first: something on a list is low BECAUSE it is on the list, and a
   // snooze must not hide a row the shopper is about to go and buy.
-  if (queued.has(stat.key)) return true;
+  if (queued.has(stat.key) || isEmpty(stat)) return true;
   if (isSnoozed(stat, now)) return false;
   return lifeRemaining(stat, now) < LOW_THRESHOLD;
 }
@@ -452,6 +462,7 @@ export type Translate = (key: string, options?: Record<string, unknown>) => stri
  * not already carry.
  */
 export function statusLabel(stat: ItemStat, now: number, t: Translate): string {
+  if (isEmpty(stat)) return t('status.usedUp');
   if (!stat.lastPurchasedAt) return t('status.learning');
   const days = Math.ceil((dueAt(stat) - now) / DAY);
   if (days > 0) return t('status.daysLeft', { count: days });
@@ -829,7 +840,7 @@ export function stillGoodDays(stat: ItemStat): number {
 export function applyStillGood(stats: StatMap, key: string, now: number = Date.now()): StatMap {
   const s = stats[key];
   if (!s) return stats;
-  return { ...stats, [key]: { ...s, snoozeUntil: now + stillGoodDays(s) * DAY } };
+  return { ...stats, [key]: { ...s, emptiedAt: null, snoozeUntil: now + stillGoodDays(s) * DAY } };
 }
 
 /**
@@ -849,6 +860,22 @@ export function applyAlmostOut(stats: StatMap, key: string, now: number = Date.n
     sampleCount = Math.max(1, sampleCount);
   }
   return { ...stats, [key]: { ...s, intervalDays, sampleCount, snoozeUntil: now + 2 * DAY } };
+}
+
+/**
+ * "Used up", said after cooking, for several things at once.
+ *
+ * It teaches the pace what "almost out" does, and leaves no pause: an empty jar
+ * is due now, unless it is on a list already, which every caller checks.
+ */
+export function applyUsedUp(stats: StatMap, keys: readonly string[], now: number = Date.now()): StatMap {
+  let next = stats;
+  for (const key of keys) {
+    if (!next[key]) continue;
+    next = applyAlmostOut(next, key, now);
+    next = { ...next, [key]: { ...next[key], emptiedAt: now, snoozeUntil: null } };
+  }
+  return next;
 }
 
 /**

@@ -18,6 +18,7 @@ import { HouseholdSwitcher } from "@/components/household-switcher";
 import { MemberAvatars, type AvatarMember } from "@/components/member-avatars";
 import { usePlusGate } from "@/lib/plus-gate";
 import { PlusBadge } from "@/components/plus-badge";
+import { RecipeStrip } from "@/components/recipe-strip";
 import { HouseholdNudge } from "@/components/household-nudge";
 import { SyncNote } from "@/components/sync-note";
 import { JoinRequests } from "@/components/join-requests";
@@ -326,6 +327,9 @@ function Lists() {
         {/* Renders nothing at all unless a free month is genuinely days from
             ending on an account that could act on it. See the component. */}
         <TrialNudge />
+
+        {/* Out of the way while baskets are being dragged about. */}
+        {!editing && <RecipeStrip />}
 
         {empty ? (
           <>

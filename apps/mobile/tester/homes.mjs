@@ -2,6 +2,8 @@
  * Ready-made people, for stories that do not start on day one. Everybody and
  * everything here is invented.
  */
+import { RECIPE, STEPS } from './ai.mjs';
+
 const DAY = 864e5;
 const iso = (daysAgo = 0) => new Date(Date.now() - daysAgo * DAY).toISOString();
 const key = (n) => n.trim().toLowerCase();
@@ -28,7 +30,16 @@ export function item(server, list, name, category, extra = {}) {
 }
 
 export function list(server, home, name, position = 0, shop = null) {
-  return store(server, 'shopping_lists', { id: id(), household_id: home.id, name, store: shop, archived: false, created_at: iso(40), position });
+  return store(server, 'shopping_lists', { id: id(), household_id: home.id, name, store: shop, archived: false, created_at: iso(40), position, recipe_id: null, recipe_servings: null });
+}
+
+/** Kept from an import. The ingredients and steps are the ones the stand-in AI sends. */
+export function recipe(server, home, over = {}) {
+  return store(server, 'recipes', {
+    id: id(), household_id: home.id, added_by: null, name: RECIPE.name, servings: RECIPE.servings, minutes: RECIPE.minutes,
+    source_url: 'https://my-kitchen.example/tomato-pasta', items: RECIPE.items.map(({ name, quantity, unit }) => ({ name, quantity, unit })),
+    steps: STEPS, own_words: false, created_at: iso(2), ...over,
+  });
 }
 
 /** Alex, who has used Korb for months: two lists, a pantry, prices from four shops. */
@@ -55,7 +66,7 @@ export function alex(server, { trial = 'plus', say = (s) => s, shops = SHOPS } =
     store(server, 'pantry_items', {
       id: id(), household_id: home.id, name: key(name), category, stock_level: 1, avg_purchase_interval_days: every, last_purchased_at: iso(ago),
       predicted_out_at: null, created_at: iso(150), item_key: key(name), display_name: name, sample_count: 6, snooze_until: null,
-      keep_stocked: english === 'Milk', cadence_days: null, archived_at: null, home_list_id: weekly.id,
+      keep_stocked: english === 'Milk', cadence_days: null, archived_at: null, emptied_at: null, home_list_id: weekly.id,
     });
     for (let d = ago, k = 0; d < 140; d += every, k++) {
       const shop = shops[(k + english.length) % 5];

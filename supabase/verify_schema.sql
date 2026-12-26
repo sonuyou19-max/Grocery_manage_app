@@ -291,6 +291,10 @@ checks as (
          exists (select 1 from pg_publication_tables
                  where pubname = 'supabase_realtime' and schemaname = 'public'
                    and tablename = 'recipes')
+  union all select '0053 pantry_items.emptied_at exists',
+         exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'pantry_items'
+                   and column_name = 'emptied_at')
   union all select '0053 shopping_lists.recipe_id exists',
          exists (select 1 from information_schema.columns
                  where table_schema = 'public' and table_name = 'shopping_lists'

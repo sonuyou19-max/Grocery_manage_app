@@ -34,6 +34,7 @@ import {
   type OutboxRow,
   type PendingWrite,
 } from '@/lib/outbox-core';
+import { carryRecipes } from '@/lib/recipe-carry';
 import { supabase } from '@/lib/supabase';
 import { useAppActive } from '@/lib/use-app-active';
 import { uuidv4 } from '@/lib/uuid';
@@ -146,6 +147,15 @@ export interface List {
   name: string;
   store: string | null;
   items: Item[];
+  /** The recipe it was made from, and for how many. Absent on lists kept from before. */
+  recipeId?: string | null;
+  recipeServings?: number | null;
+}
+
+/** What a new list was made from. */
+export interface FromRecipe {
+  recipeId: string;
+  servings: number | null;
 }
 
 /**
@@ -160,7 +170,7 @@ export type AddOutcome = 'added' | 'revived' | 'already';
 interface GroceriesContext {
   lists: List[];
   /** `id` only for a list whose id was chosen beforehand. See idForKorbGreen. */
-  addList: (name: string, id?: string) => string;
+  addList: (name: string, id?: string, from?: FromRecipe) => string;
   /** Rename in place. A blank or unchanged name is a no-op, so the caller
    *  can hand the prompt's raw value straight over. */
   renameList: (listId: string, name: string) => void;
@@ -353,6 +363,15 @@ const boughtRow = (
   priceCents: detail.priceCents ?? null,
   checked: true,
   checkedAt: now,
+});
+
+const newList = (id: string, name: string, from?: FromRecipe): List => ({
+  id,
+  name,
+  store: null,
+  items: [],
+  recipeId: from?.recipeId ?? null,
+  recipeServings: from?.servings ?? null,
 });
 
 const newItem = (name: string, category: ItemCategory, opts: Partial<Item> = {}): Item => ({
@@ -591,8 +610,8 @@ function LocalGroceriesProvider({ children }: PropsWithChildren) {
   const value = useMemo<GroceriesContext>(
     () => ({
       lists: visibleLists,
-      addList: (name, id = uuidv4()) => {
-        setLists((prev) => [...prev, { id, name, store: null, items: [] }]);
+      addList: (name, id = uuidv4(), from) => {
+        setLists((prev) => [...prev, newList(id, name, from)]);
         return id;
       },
       renameList: (listId, name) => {
@@ -808,6 +827,8 @@ interface DbList {
   name: string;
   store: string | null;
   position: number;
+  recipe_id: string | null;
+  recipe_servings: number | null;
   list_items: DbItem[] | null;
 }
 
@@ -834,6 +855,8 @@ const mapList = (r: DbList): List => ({
   id: r.id,
   name: r.name,
   store: canonicalStore(r.store),
+  recipeId: r.recipe_id,
+  recipeServings: r.recipe_servings,
   items: [...(r.list_items ?? [])]
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .map(mapItem),
@@ -850,6 +873,8 @@ function withUnsent(rows: DbList[], writes: PendingWrite[], householdId: string)
   if (writes.length === 0) return rows;
   return applyWrites(rows, writes, 'shopping_lists', { household_id: householdId }, () => ({
     store: null,
+    recipe_id: null,
+    recipe_servings: null,
   }))
     .map((l) => ({
       ...l,
@@ -896,6 +921,8 @@ async function migrateLocalLists(householdId: string, userId: string | null): Pr
       AsyncStorage.getItem(LOCAL_KEY),
     ]);
     if (done === '1') return;
+    // A list made from a recipe must not get there first.
+    await carryRecipes(householdId);
 
     const parsed = raw ? JSON.parse(raw) : [];
     const local: List[] = Array.isArray(parsed) ? parsed : [];
@@ -944,6 +971,8 @@ async function migrateLocalLists(householdId: string, userId: string | null): Pr
         name: l.name,
         store: l.store ?? null,
         position: i,
+        recipe_id: l.recipeId ?? null,
+        recipe_servings: l.recipeServings ?? null,
       })),
       { onConflict: 'id', ignoreDuplicates: true },
     );
@@ -1061,7 +1090,7 @@ function CloudGroceriesProvider({
        * check-list-sweep now compares this string against mapItem.
        */
       .select(
-        'id, name, store, position, list_items(id, name, category, quantity, unit, packs, price_cents, store, checked, checked_at, created_at, claimed_by, claimed_at, bio)',
+        'id, name, store, position, recipe_id, recipe_servings, list_items(id, name, category, quantity, unit, packs, price_cents, store, checked, checked_at, created_at, claimed_by, claimed_at, bio)',
       )
       .eq('household_id', householdId)
       .eq('archived', false)
@@ -1403,13 +1432,21 @@ function CloudGroceriesProvider({
 
     return {
       lists: visibleLists,
-      addList: (name, id = uuidv4()) => {
-        setLists((prev) => [...prev, { id, name, store: null, items: [] }]);
+      addList: (name, id = uuidv4(), from) => {
+        setLists((prev) => [...prev, newList(id, name, from)]);
         queueWrite({
           op: 'shopping_lists.insert',
           table: 'shopping_lists',
           verb: 'insert',
-          rows: [{ id, household_id: householdId, name, position: lists.length }],
+          rows: [
+            {
+              id,
+              household_id: householdId,
+              name,
+              position: lists.length,
+              ...(from ? { recipe_id: from.recipeId, recipe_servings: from.servings } : {}),
+            },
+          ],
         });
         return id;
       },

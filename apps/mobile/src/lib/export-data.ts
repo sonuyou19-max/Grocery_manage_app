@@ -24,6 +24,7 @@ export const EXPORT_TABLES = {
   consumption_events: 'id',
   price_entries: 'id',
   receipts: 'id',
+  recipes: 'id',
   household_recaps: 'household_id',
   subscriptions: 'user_id',
 } as const;

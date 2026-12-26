@@ -7,12 +7,17 @@
  * without a device, a database or a network.
  */
 
-export type OutboxTable = 'shopping_lists' | 'list_items' | 'pantry_items' | 'price_entries';
+export type OutboxTable = 'shopping_lists' | 'list_items' | 'pantry_items' | 'price_entries' | 'recipes';
 
-export type Cell = string | number | boolean | null;
+/**
+ * The last one is a recipe's ingredients or steps. They go as they are: as text
+ * the database would store one long string and refuse it.
+ */
+export type Cell = string | number | boolean | null | readonly object[];
 /** A row as the DATABASE names it: snake_case columns, ISO dates. */
 export type OutboxRow = Record<string, Cell>;
-export type OutboxMatch = [column: string, op: 'eq' | 'in' | 'is', value: Cell | Cell[]];
+type Key = string | number | boolean | null;
+export type OutboxMatch = [column: string, op: 'eq' | 'in' | 'is', value: Key | Key[]];
 
 export interface WriteSpec {
   /** A fixed string per call site, for crash reports. Never interpolated. */
@@ -71,8 +76,16 @@ export function keysOf(w: WriteSpec): { on: string[]; needs: string[] } {
 
   switch (w.table) {
     case 'shopping_lists':
-      for (const r of rows) on.push(`list:${r.id}`);
+      for (const r of rows) {
+        on.push(`list:${r.id}`);
+        if (r.recipe_id) needs.push(`recipe:${r.recipe_id}`);
+      }
       for (const id of valuesOf(w, 'id')) on.push(`list:${id}`);
+      if (w.set?.recipe_id) needs.push(`recipe:${w.set.recipe_id}`);
+      break;
+    case 'recipes':
+      for (const r of rows) on.push(`recipe:${r.id}`);
+      for (const id of valuesOf(w, 'id')) on.push(`recipe:${id}`);
       break;
     case 'list_items':
       for (const r of rows) {
@@ -199,7 +212,7 @@ export function applyWrites<T extends object>(
   const matches = (row: T, match: OutboxMatch[]) =>
     match.every(([col, op, value]) => {
       const has = read(row, col) ?? null;
-      if (op === 'in') return (value as Cell[]).includes(has as Cell);
+      if (op === 'in') return (value as Key[]).includes(has as Key);
       return has === value;
     });
 

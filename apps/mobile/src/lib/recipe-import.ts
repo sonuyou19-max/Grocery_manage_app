@@ -1,8 +1,6 @@
-import { asUnit } from '@korb/shared';
-
+import type { ParsedRecipe } from '@/lib/recipe';
+import { asItems, asSteps, type RecipeStep } from '@/lib/recipe-book';
 import { aiFunctionHeaders, supabaseUrl } from '@/lib/supabase';
-
-import type { ParsedRecipe, Shelf } from '@/lib/recipe';
 
 /**
  * The client half of recipe import: one call, three outcomes.
@@ -14,7 +12,17 @@ import type { ParsedRecipe, Shelf } from '@/lib/recipe';
  * survivable — scraping the open web fails often and normally.
  */
 export type ImportOutcome =
-  | { status: 'ok'; recipe: ParsedRecipe }
+  | {
+      status: 'ok';
+      recipe: ParsedRecipe;
+      /**
+       * What a web page says to do, word for word. Only to be handed to
+       * `shortenSteps`: it is not Korb's to show or to keep.
+       */
+      method: string[];
+      /** The steps of a pasted text, in its own words and ready to show. */
+      steps: RecipeStep[] | null;
+    }
   /** Fetched nothing: blocked, offline, not a page, too many redirects. */
   | { status: 'unreachable' }
   /** Got the page, found no ingredients in it. */
@@ -22,8 +30,6 @@ export type ImportOutcome =
   /** Rate limited or the AI budget is spent — worth saying, and try later. */
   | { status: 'busy' }
   | { status: 'failed' };
-
-const SHELVES = new Set<Shelf>(['tinned', 'dried', 'frozen']);
 
 export async function importRecipe(input: { url?: string; text?: string }): Promise<ImportOutcome> {
   try {
@@ -44,18 +50,12 @@ export async function importRecipe(input: { url?: string; text?: string }): Prom
     const data = (await res.json()) as {
       name?: string;
       servings?: number | null;
-      items?: Array<{ name?: string; quantity?: number | null; unit?: string | null; shelf?: string }>;
+      minutes?: number | null;
+      items?: unknown;
+      method?: unknown;
+      steps?: unknown;
     };
-    const items = (data.items ?? [])
-      .map((it) => ({
-        name: String(it.name ?? '').trim(),
-        quantity: typeof it.quantity === 'number' && it.quantity > 0 ? it.quantity : null,
-        // asUnit, not a cast: the function validates too, but a client that
-        // trusts a server's contract is one that breaks when the contract does.
-        unit: asUnit(it.unit),
-        ...(SHELVES.has(it.shelf as Shelf) ? { shelf: it.shelf as Shelf } : {}),
-      }))
-      .filter((it) => it.name);
+    const items = asItems(data.items);
 
     // The function already refuses to return an empty list, but a client that
     // trusts a server's contract is a client that crashes when the contract
@@ -67,10 +67,37 @@ export async function importRecipe(input: { url?: string; text?: string }): Prom
       recipe: {
         name: String(data.name ?? '').trim(),
         servings: typeof data.servings === 'number' ? data.servings : null,
+        minutes: typeof data.minutes === 'number' ? data.minutes : null,
         items,
       },
+      method: Array.isArray(data.method) ? data.method.filter((m): m is string => typeof m === 'string') : [],
+      steps: asSteps(data.steps, items.length),
     };
   } catch {
     return { status: 'unreachable' };
+  }
+}
+
+/**
+ * A website's method in Korb's own, shorter words.
+ *
+ * Null when what came back could not be held against the page: then there is
+ * the link, and nothing made up. 'busy' is worth another try later.
+ */
+export async function shortenSteps(
+  method: readonly string[],
+  ingredients: readonly string[],
+): Promise<RecipeStep[] | 'busy' | null> {
+  try {
+    const res = await fetch(`${supabaseUrl}/functions/v1/recipe-steps`, {
+      method: 'POST',
+      headers: await aiFunctionHeaders(),
+      body: JSON.stringify({ method, ingredients }),
+    });
+    if (res.status === 429 || res.status === 503) return 'busy';
+    if (!res.ok) return null;
+    return asSteps(((await res.json()) as { steps?: unknown }).steps, ingredients.length);
+  } catch {
+    return 'busy';
   }
 }

@@ -46,6 +46,7 @@ globalThis.__world = {
   forgetStorePrefs: note('shops'),
   forgetAiConsent: note('ai'),
   forgetSwaps: note('swaps'),
+  forgetCooking: note('timers'),
 };
 const body = ts
   .transpileModule(read('lib', 'local-data.ts'), {
@@ -72,6 +73,8 @@ const HOUSE = {
   'korb.purchaseLog.cloud.H': '[]',
   'korb.weeklyRecap.v2': '{}',
   'korb.askedHouseholds.v1': JSON.stringify({ userId: 'u', homes: ['H2'] }),
+  'korb.cooking.v1': '{}',
+  'korb.recipes.cloud.H': lists('soup'),
   'korb.locale.v1': '{}',
   'korb.loyaltyCards.v1.u': '[]',
   'korb.profileName.v1.u': 'Alex',
@@ -87,12 +90,18 @@ await clearAccountDataFromDevice();
 check('with a household, only settings and cards stay', [...phone.keys()].sort(), ['korb.locale.v1', 'korb.loyaltyCards.v1.u']);
 check('...and typed names go, in memory too', TYPED.every((t) => forgot.includes(t)));
 check('...and unsent changes go', forgot.includes('unsent'));
+check('...and no kitchen timer rings any more', forgot.includes('timers'));
 check('...and the yes to AI, which was this person\'s', forgot.includes('ai'));
 
 start({ ...HOUSE, 'korb.lists.v2': lists('weekly', 'camping'), 'korb.lists.migrated.v1': '1' });
 await clearAccountDataFromDevice();
 check('a guest list that never reached the cloud stays', kept(), ['camping']);
 check('...and can still be carried over later', phone.has('korb.lists.migrated.v1'), false);
+
+start({ ...HOUSE, 'korb.recipes.v1': lists('soup', 'cake', 'pie'), 'korb.recipes.uploaded.v1': '["pie"]' });
+await clearAccountDataFromDevice();
+check('a recipe the cloud never got stays, the others go',
+  JSON.parse(phone.get('korb.recipes.v1') ?? '[]').map((r) => r.id), ['cake']);
 
 start({ ...HOUSE, 'korb.lists.v2': lists('camping'), 'korb.purchaseLog.v1': '[1]' });
 await clearAccountDataFromDevice();
@@ -101,12 +110,13 @@ check('purchases not carried over yet stay', phone.get('korb.purchaseLog.v1'), '
 /* ------------------------------------------------- signed in, no household */
 
 const ALONE = { 'korb.roster.v1': JSON.stringify({ userId: 'u', households: [], members: {} }),
-  'korb.lists.v2': lists('mine'), 'korb.purchaseLog.v1': '[1]', 'korb.purchaseLog.migrated.v1': '1' };
+  'korb.lists.v2': lists('mine'), 'korb.recipes.v1': lists('soup'), 'korb.purchaseLog.v1': '[1]', 'korb.purchaseLog.migrated.v1': '1' };
 start({ ...ALONE, 'korb.profileName.v1.u': 'Alex' });
 check('no household is recognised', await hasHousehold(), false);
 await clearAccountDataFromDevice();
 check('without a household the lists stay', kept(), ['mine']);
 check('...and the purchases', phone.get('korb.purchaseLog.v1'), '[1]');
+check('...and the recipes', phone.get('korb.recipes.v1'), lists('soup'));
 check('...and what was learned from them', TYPED.some((t) => forgot.includes(t)), false);
 check('...and the name, which nothing else has', phone.get('korb.profileName.v1.u'), 'Alex');
 check('...but not who the account knows', phone.has('korb.roster.v1'), false);
@@ -118,6 +128,7 @@ for (const [name, world] of [['with', { ...HOUSE, 'korb.lists.v2': lists('campin
   await clearAccountDataFromDevice({ everything: true });
   check(`a deleted account ${name} a household leaves no list`, kept(), []);
   check('...no purchase', phone.has('korb.purchaseLog.v1'), false);
+  check('...no recipe', phone.has('korb.recipes.v1'), false);
   check('...and no typed name', TYPED.every((t) => forgot.includes(t)));
 }
 
@@ -132,7 +143,7 @@ const gone = auth.slice(auth.indexOf('deleteAccount: async'));
 check('deleting the account clears everything', /clearAccountDataFromDevice\(\{ everything: true \}\)/.test(gone));
 check('...and restarts the stores that hold it in memory',
   /setWipes\(/.test(gone) &&
-    ['groceries.tsx', 'pantry-intel.tsx'].every((f) => /Provider key=\{`local-\$\{wipes\}`\}/.test(read('store', f))));
+    ['groceries.tsx', 'pantry-intel.tsx', 'recipes.tsx'].every((f) => /key=\{(householdId \?\? )?`local-\$\{wipes\}`\}/.test(read('store', f))));
 check('uploaded lists are recorded as uploaded', read('store', 'groceries.tsx').includes("'korb.lists.uploaded.v1'"));
 const settings = read('app', '(tabs)', 'settings.tsx');
 check('the dialog says which of the two happens',

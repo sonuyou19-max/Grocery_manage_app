@@ -68,7 +68,7 @@ import { reportWriteFailure } from '@/lib/monitoring';
 type PushModule = typeof import('expo-notifications');
 
 let loaded: PushModule | null | undefined;
-function notifications(): PushModule | null {
+export function notifications(): PushModule | null {
   if (loaded !== undefined) return loaded;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports

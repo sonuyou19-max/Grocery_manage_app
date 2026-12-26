@@ -122,3 +122,8 @@ drop trigger if exists recipe_saved on recipes;
 create trigger recipe_saved
   before insert or update on recipes
   for each row execute function recipe_saved();
+
+-- "Used up", said after cooking. The pantry reckons from the last purchase, and
+-- by that reckoning what was bought and cooked on the same day is all still
+-- there. This outranks it until the thing is bought again.
+alter table pantry_items add column if not exists emptied_at timestamptz;

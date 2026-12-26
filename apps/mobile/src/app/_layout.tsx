@@ -40,6 +40,7 @@ import { EntitlementProvider } from '@/store/entitlement';
 import { HouseholdProvider } from '@/store/household';
 import { LocaleProvider } from '@/store/locale';
 import { PantryIntelProvider } from '@/store/pantry-intel';
+import { RecipesProvider } from '@/store/recipes';
 import { palette } from '@/theme';
 
 // Before the first render, not in an effect, so the read is already under way when
@@ -153,6 +154,7 @@ export default function RootLayout() {
                 show. See components/boot-gate. */}
             <BootGate>
             <GroceriesProvider>
+              <RecipesProvider>
               <PantryIntelProvider>
                 <AppGate>
                 {/* Coach marks draw here, above the tab bar and the safe
@@ -176,6 +178,10 @@ export default function RootLayout() {
                   />
                   <Stack.Screen name="receipt/review" />
                   <Stack.Screen name="receipts" />
+                  <Stack.Screen name="recipes/index" />
+                  <Stack.Screen name="recipes/[id]" />
+                  <Stack.Screen name="recipes/cook" options={{ animation: 'slide_from_bottom' }} />
+                  <Stack.Screen name="recipes/used" />
                   <Stack.Screen name="food" />
                   <Stack.Screen name="climate" />
                   <Stack.Screen name="cards/index" />
@@ -192,6 +198,7 @@ export default function RootLayout() {
                 </CoachMarkHost>
                 </AppGate>
               </PantryIntelProvider>
+              </RecipesProvider>
             </GroceriesProvider>
             </BootGate>
             <StatusBar style="auto" />

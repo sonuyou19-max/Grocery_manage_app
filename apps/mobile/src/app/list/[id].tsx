@@ -47,6 +47,7 @@ import { ecoScoreFor } from "@/lib/item-carbon";
 import { ItemEmoji } from "@/components/item-emoji";
 import { ItemSheet } from "@/components/item-sheet";
 import { ListPantryStrip } from "@/components/list-pantry-strip";
+import { RecipeSlip } from "@/components/recipe-slip";
 import { SyncNote } from "@/components/sync-note";
 import { MeshBackground } from "@/components/mesh-background";
 import { QuickAddSheet } from "@/components/quick-add-sheet";
@@ -70,6 +71,8 @@ import { HoldStill } from "@/store/hold-still";
 import { useHousehold } from "@/store/household";
 import { currencySymbolFor } from "@/i18n/regions";
 import { useLocale } from "@/store/locale";
+import { startCooking } from "@/store/cooking";
+import { useRecipe } from "@/store/recipes";
 import { usePantryIntel, type PurchaseDetail } from "@/store/pantry-intel";
 import { radii, spacing, type, useScrollIndicator, useTheme } from "@/theme";
 
@@ -124,6 +127,8 @@ function ListDetail() {
   const { t, money } = useLocale();
   const { openOrRedirect } = usePlusRoute();
   const list = useList(id);
+  /** What it was made from, while that is still kept. */
+  const recipe = useRecipe(list?.recipeId);
   const leaving = useItemLeaving();
   const { addItem, toggleItem, setClaim, shoppersOnline } =
     useGroceries();
@@ -736,7 +741,30 @@ function ListDetail() {
                     </Text>
                   </PressScale>
                 )}
+                {/* Everything is at home, so what comes next is the stove. Also
+                    the day after, when the ticked rows have left the list. */}
+                {leftCount === 0 && recipe && (
+                  <PressScale
+                    onPress={() => {
+                      haptics.tick();
+                      const params = { id: recipe.id };
+                      // Without steps there is the page with the link on it.
+                      if (!recipe.steps) return router.push({ pathname: "/recipes/[id]", params });
+                      startCooking(recipe.id, list.recipeServings ?? recipe.servings);
+                      router.push({ pathname: "/recipes/cook", params });
+                    }}
+                    accessibilityRole="button"
+                    style={styles.primaryBtn}
+                  >
+                    <Ionicons name="flame" size={20} color={tint.front} />
+                    <Text style={[type.body, styles.btnLabel, { color: tint.front }]}>
+                      {t("recipes.cook")}
+                    </Text>
+                  </PressScale>
+                )}
               </View>
+
+              {recipe && <RecipeSlip recipe={recipe} servings={list.recipeServings ?? null} />}
 
               {/* Pantry, surfaced where you'd act on it: things you usually buy on this
               list that are due. A view over the one pantry, not a per-list copy. */}

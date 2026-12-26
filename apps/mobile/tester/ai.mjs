@@ -1,5 +1,5 @@
 /**
- * Stand-ins for the seven AI helpers. They answer in the real shape and after a
+ * Stand-ins for the AI helpers. They answer in the real shape and after a
  * believable wait, so a story can follow what the app does with an answer. They
  * say nothing about how GOOD the real AI is: `pnpm check:recipe-set` and the
  * receipt tests are for that.
@@ -65,8 +65,19 @@ export function receipt({ store = 'rewe', at = PRINTED, lines } = {}) {
   };
 }
 
-const RECIPE = {
-  name: 'Tomato pasta', servings: 2, source: 'structured',
+/** A step as the helper sends it: `time` is where the timer hangs, and how long. */
+const cook = (text, uses, time, seconds) => ({
+  text, uses, timers: time ? [{ at: text.indexOf(time), len: time.length, seconds }] : [],
+});
+export const STEPS = [
+  cook('Boil the spaghetti in salted water for 10 minutes.', [0], '10 minutes', 600),
+  cook('Fry the garlic in the olive oil for 1 minute.', [2, 3], '1 minute', 60),
+  cook('Add the tomatoes and let the sauce simmer for 15 minutes.', [1], '15 minutes', 900),
+  cook('Toss the spaghetti with the sauce and the parmesan.', [4]),
+];
+
+export const RECIPE = {
+  name: 'Tomato pasta', servings: 2, minutes: 25, source: 'structured',
   items: [
     ['Spaghetti', 250, 'g'], ['Tomatoes', 400, 'g'], ['Garlic', 2, 'pcs'], ['Olive oil', 30, 'ml'], ['Parmesan cheese', 50, 'g'],
   ].map(([name, quantity, unit]) => ({ name, quantity, unit, ...about(name) })),
@@ -92,7 +103,12 @@ export async function answer(name, body) {
       await wait(1800);
       if (/unreachable|nowhere/.test(body.url ?? '')) return { status: 422, body: { error: 'unreachable' } };
       if (/norecipe/.test(`${body.url ?? ''}${body.text ?? ''}`)) return { status: 422, body: { error: 'no_recipe' } };
-      return ok(RECIPE);
+      // A website's steps go to the next helper; a pasted text keeps its own.
+      if (body.url) return ok({ ...RECIPE, method: /nosteps/.test(body.url) ? [] : STEPS.map((x) => x.text), steps: null });
+      return ok({ ...RECIPE, method: [], steps: STEPS });
+    case 'recipe-steps':
+      await wait(2200);
+      return ok({ steps: STEPS });
     case 'suggest-swaps':
       await wait(1000);
       return ok({

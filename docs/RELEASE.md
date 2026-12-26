@@ -43,7 +43,7 @@ the question against the actual database, which is the only answer worth having.
 
 ### Edge functions
 
-All seven, after the migrations (0049 changed how AI spending is counted, and the
+All eight, after the migrations (0049 changed how AI spending is counted, and the
 functions call it). `--project-ref` is unnecessary once linked:
 
 ```
@@ -54,6 +54,7 @@ npx supabase functions deploy weekly-recap
 npx supabase functions deploy receipt-scan
 npx supabase functions deploy receipt-match
 npx supabase functions deploy recipe-import
+npx supabase functions deploy recipe-steps
 ```
 
 `billing-webhook` is deployed separately with `--no-verify-jwt` — see §3a.

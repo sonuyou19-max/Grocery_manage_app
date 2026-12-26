@@ -12,7 +12,7 @@
  * listing's "Privacy Policy URL" field needs a hosted URL regardless.
  */
 
-export const PRIVACY_LAST_UPDATED = '25 December 2026';
+export const PRIVACY_LAST_UPDATED = '26 December 2026';
 export const TERMS_LAST_UPDATED = '25 December 2026';
 
 /** Hosted URLs — leave empty to use the bundled in-app screens. */
@@ -33,13 +33,14 @@ Korb is intended for users aged 16 and over. It is not directed at children, and
 
 ## If you use Korb without an account
 
-Your lists, your pantry and everything you type stay on your phone, and we do not receive them. The one exception is something you start yourself: if you use quick add, scan a receipt, import a recipe or ask for a lighter alternative, what you typed, photographed or tapped is sent to be read, as described under "AI features" below.
+Your lists, your pantry, your recipes and everything you type stay on your phone, and we do not receive them. The one exception is something you start yourself: if you use quick add, scan a receipt, import a recipe or ask for a lighter alternative, what you typed, photographed or tapped is sent to be read, as described under "AI features" below.
 
 ## If you have an account
 
 - **Account data** — your email address, used to send you a sign-in code, and the display name you choose.
 - **Household data** — the household name and invite code, which accounts are members, and requests to join.
 - **Grocery and pantry data** — the lists and items you create, with amounts, prices, shops and who added or claimed an item; which items you check off; and what we work out from that, such as how often you buy something.
+- **Recipes** — the ones you import: name, link, servings, cooking time, ingredients and steps, and which of your lists was made from one.
 - **Receipts** — if you scan one, its shop, date, lines, prices, discounts and totals are saved for your household.
 - **Notifications** — if you allow them, an address for your phone that lets us tell you when somebody asks to join your household or answers your request.
 - **Subscription status** — if you subscribe to Korb Plus, the date your access runs until, which store sold it, and that purchase's identifier.
@@ -50,7 +51,7 @@ Everything in a household can be seen and changed by all of its members.
 
 - A session token that keeps you signed in. Signing out removes it, and your household's lists, from the phone.
 - A daily count of how often AI features were used, per account, or per internet address (IP address) if you are not signed in. It stops abuse and runaway costs.
-- Crash reports. They describe the fault, the phone model and the screen you were on, never the contents of your lists or receipts.
+- Crash reports. They describe the fault, the phone model and the screen you were on, never the contents of your lists, recipes or receipts.
 - Short-lived server logs at our hosting provider, which include internet addresses.
 
 ## The website, and writing to us
@@ -70,7 +71,7 @@ Some features send text or pictures to our server, and from there to Anthropic, 
 - **Sorting an item** — when you are signed in and add a word the app does not know, that word.
 - **Quick add** — the sentence you typed.
 - **Scanning a receipt** — the photos or the PDF you choose. The pictures are read and not kept. What was read is held for up to a day so that a lost connection does not cost you the scan. A receipt can show more than groceries, so photograph only what you want read.
-- **Importing a recipe** — our server fetches the page you linked, or reads the text you pasted, and takes the recipe's name, its serving count and its ingredients. For a video link it reads the description its creator wrote. We do not keep the page, the text or the recipe.
+- **Importing a recipe** — our server fetches the page you linked, or reads the text you pasted, and takes the recipe's name, its serving count, its cooking time and its ingredients. If the page has cooking steps, they are sent once more, to be written down in short. For a video link it reads the description its creator wrote. We do not keep the page. The recipe itself is saved for you, as listed above, with the steps in short, or in the words you pasted.
 - **Lighter alternatives** — the name of the item you tapped.
 - **Weekly recap** — a short summary of your household's week, such as totals and item names.
 
@@ -97,7 +98,7 @@ For a store card, the camera or the picture you choose is used only to read the 
 - **Google** — keeps our mailbox (Gmail), where what you write to support@korb.app arrives.
 - **Expo**, and **the maker of your phone's system** (Apple or Google) — deliver notifications to your phone, if you allow them. A notification contains the household's name and the display name of the person asking.
 - **Sentry** — receives crash reports, stored in the EU (Germany).
-- **The app store you got Korb from**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry or household data, and we never see your payment details.
+- **The app store you got Korb from**, and **RevenueCat** — handle payment if you buy Korb Plus and tell us until when it is active. They receive no grocery, pantry, recipe or household data, and we never see your payment details.
 
 We may also disclose data if the law requires it.
 
@@ -107,11 +108,12 @@ Some of these companies process data outside the EU/EEA, for example in the Unit
 
 - Your account and household data: for as long as your account exists.
 - Purchases: one year. Older ones are deleted automatically.
+- Recipes: until somebody in your household deletes them, or your household is deleted.
 - Receipts: until your household is deleted, or until you ask us to remove them.
 - What was read from a receipt but not yet saved: up to a day or two.
 - Counts of AI use, including internet addresses: about a week.
 
-When you delete your account in Settings, we remove it and the data tied to it. If you are the last member of a household, that household goes too, with its lists, pantry and receipts. If others are still in it, the lists stay with them, without your name. Backups are overwritten on our provider's schedule.
+When you delete your account in Settings, we remove it and the data tied to it. If you are the last member of a household, that household goes too, with its lists, pantry, recipes and receipts. If others are still in it, the lists and recipes stay with them, without your name. Backups are overwritten on our provider's schedule.
 
 Ending a Korb Plus subscription does **not** delete anything: older history stops being shown beyond the free window, and is shown again if you subscribe again.
 
