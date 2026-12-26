@@ -588,7 +588,7 @@ Deno.serve(async (req) => {
   const inputUrl = typeof url === 'string' ? url.trim() : '';
   // Room for a whole blog page with the recipe at the end. What goes to the AI
   // is bounded separately: an unbounded paste is an unbounded bill.
-  const inputText = typeof text === 'string' ? text.trim().slice(0, 60000) : '';
+  const inputText = typeof text === 'string' ? text.trim().slice(0, 60000).normalize('NFC') : '';
 
   if (!inputUrl && !inputText) {
     return Response.json({ error: 'Give a url or some text' }, { status: 400 });
@@ -608,7 +608,7 @@ Deno.serve(async (req) => {
   let whole = inputText;
 
   if (inputUrl) {
-    const html = await fetchPage(inputUrl);
+    const html = (await fetchPage(inputUrl))?.normalize('NFC');
     if (!html) {
       // One message for "blocked", "unreachable", "not html" and "too many
       // redirects" on purpose: the differences are not actionable by the user,

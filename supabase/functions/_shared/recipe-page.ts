@@ -333,11 +333,11 @@ const CLOCK = /^\d{1,2}:\d{2}|^\d+\s*(?:min|h\b|hours?|std|stunden?|heures?|ore\
 const BLURB = /https?:|www\.|#\p{L}|@\p{L}/iu;
 const UNIT_LAST = /^\p{L}[^.!?]*\s\d[\d.,/]*\s?(?:g|gr|kg|ml|cl|dl|l)\s*$/iu;
 
-const servesLine = (line: string) => new RegExp(String.raw`^(?:(?:ca|circa|about|environ|około|ongeveer|für|pour|per|voor|para|dla|for|serves|makes|ergibt)\.?\s+)*\d{1,2}(?:\s*(?:-|–|à|bis|to|a|tot|do)\s*\d{1,2})?\s*(?:${EATERS})(?![\p{L}])\s*(?:$|[,;:(|–-]|à |je )`, 'iu').test(line);
+const servesLine = (line: string) => new RegExp(String.raw`^(?:(?:ca|circa|about|environ|około|ok|ongeveer|für|pour|per|voor|para|dla|for|serves|makes|ergibt)\.?\s+)*\d{1,2}(?:\s*(?:-|–|à|bis|to|a|tot|do)\s*\d{1,2})?\s*(?:${EATERS})(?![\p{L}])\s*(?:$|[,;:(|–-]|à |je )`, 'iu').test(line);
 
 /** Does this line open the way ingredients do? */
 const amountFirst = (line: string): boolean =>
-  line.length <= 120 && (FIGURE_FIRST.test(line) || UNIT_LAST.test(line)) && !NUMBERED.test(line) && !CLOCK.test(line) && !BLURB.test(line) && !servesLine(line);
+  line.length <= 120 && /\p{L}/u.test(line) && (FIGURE_FIRST.test(line) || UNIT_LAST.test(line)) && !NUMBERED.test(line) && !CLOCK.test(line) && !BLURB.test(line) && !servesLine(line);
 
 /**
  * The ingredient lines in a text, or null when there is no telling.
@@ -374,15 +374,33 @@ export function listIn(text: string): Listed | null {
 
   /*
    * Where it starts. Pages say "Ingredients" more than once (a menu, "jump to
-   * ingredients"), so it is the title with a list under it that counts.
+   * ingredients"), so it is the title with a list under it that counts. And a
+   * menu can be a list: "Ingredients: groats, eggs, meat…", all the site has
+   * recipes for. Those have no amounts, so a list that has them is preferred.
    */
   let best: Listed | null = null;
+  const solid = (l: Listed) => {
+    const n = l.lines.filter(amountFirst).length;
+    return n >= 3 && n >= l.lines.length / 4;
+  };
   const titles = lines.flatMap((_, i) => (page.title[i] && !page.amount[i] ? [i + 1] : [])).slice(0, 20);
-  for (const from of [...titles, 0]) {
+  const under = (from: number) => {
     const steps = page.steps.indexOf(true, from);
-    const got = take(page, from, steps === -1 ? rows.length : steps);
-    if (got && (!best || got.lines.length > best.lines.length)) best = got;
-    if (best && from > 0 && best.lines.filter(amountFirst).length >= 3) break;
+    return take(page, from, steps === -1 ? rows.length : steps);
+  };
+  /** Bullets and not one amount, up to the next title: that is the menu. */
+  const isMenu = (from: number, to: number) => {
+    const between = lines.map((_, i) => i).slice(from, to);
+    return between.filter((i) => page.bullet[i]).length >= 5 && !between.some((i) => page.amount[i]);
+  };
+  for (const [k, from] of [...titles, 0].entries()) {
+    if (k + 1 < titles.length && isMenu(from, titles[k + 1])) {
+      const real = under(titles[k + 1]);
+      if (real && solid(real)) continue;
+    }
+    const got = under(from);
+    if (got && (!best || (solid(got) === solid(best) ? got.lines.length > best.lines.length : solid(got)))) best = got;
+    if (best && from > 0 && solid(best)) break;
   }
   return best;
 }
@@ -399,7 +417,14 @@ function take({ lines, bullet, amount, title }: Rows, from: number, to: number):
   const usable = (i: number) =>
     amount[i] ||
     (lines[i].length > 1 && !title[i] && !isHeading(lines[i]) && !BLURB.test(lines[i]) && !CLOCK.test(lines[i]) && !servesLine(lines[i]));
-  const region = lines.map((_, i) => i).slice(from, to);
+  let region = lines.map((_, i) => i).slice(from, to);
+  if (from > 0) {
+    // Under its own title a list ends where somebody starts to talk. Behind that
+    // come the tags of the page, and they have bullets too.
+    const third = region.filter((i) => bullet[i] && usable(i))[2];
+    const talk = region.find((i) => i > third && !bullet[i] && !amount[i] && lines[i].length > 80 && /[.!?](?:\s|$)/.test(lines[i]));
+    if (third != null && talk != null) region = region.filter((i) => i < talk);
+  }
   const bulleted = region.filter((i) => bullet[i] && usable(i));
 
   let picked: number[] = [];
@@ -439,7 +464,7 @@ function take({ lines, bullet, amount, title }: Rows, from: number, to: number):
 const STEP_NUMBER = /^(?:\d\uFE0F?\u20E3\s*|(?:(?:step|schritt|[ée]tape|paso|passo|fase|stap|krok)\s*)?\d{1,2}\s?[.):](?=\s|\p{L})\s*|(?:step|schritt|[ée]tape|paso|passo|fase|stap|krok)\s*\d{1,2}\s*[-–]?\s*)/iu;
 /** What follows the last step on a page: tips, the calories, what others say. */
 const AFTERWARDS =
-  /^[\s#*•\-–—]*(?:notes?|tips?|nutrition|calories|comments?|reviews?|related|you may also|more recipes|video|equipment|storage|faqs?|share|print|n[aä]hrwerte?|kommentare?|tipps?|notizen?|bewertung|weitere|das könnte|astuces?|conseils?|valeurs? nutri|commentaires?|vous aimerez|consejos?|trucos?|notas?|comentarios?|valor(?:es)? nutri|consigli|note|commenti|valori nutri|potrebbe|conservazione|opmerkingen|voedingswaarde|reacties|lees ook|uwagi|wskaz[oó]wki|warto[sś][cć]|komentarze|smacznego|podobne)(?!\p{L})[^.!?]{0,40}:?\s*$/iu;
+  /^[\s#*•\-–—]*(?:notes?|tips?|nutrition|calories|comments?|reviews?|related|you may also|more recipes|video|equipment|storage|faqs?|share|print|n[aä]hrwerte?|kommentare?|tipps?|notizen?|bewertung|weitere|das könnte|astuces?|conseils?|valeurs? nutri|commentaires?|vous aimerez|consejos?|trucos?|notas?|comentarios?|valor(?:es)? nutri|consigli|note|commenti|valori nutri|potrebbe|conservazione|opmerkingen|voedingswaarde|reacties|lees ook|uwagi|wskaz[oó]wki|warto[sś][cć]|komentarze|smacznego|podobne|propozycj[ae] podania|serving suggestions?|serviervorschl[aä]g|suggestions? (?:de présentation|d['’]accompagnement)|sugerencias?|suggeriment[oi]|serveertips?|serveersuggestie)(?!\p{L})[^.!?]{0,40}:?\s*$/iu;
 
 /** Numbers off, empty rows out, and "For the sauce:" put in front of what follows it. */
 function tidySteps(rows: readonly string[]): string[] {

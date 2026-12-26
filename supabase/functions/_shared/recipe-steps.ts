@@ -41,20 +41,31 @@ export interface Step {
 
 /** "ca. 10", "z. B.", "2 c. à s.", "Min.": a full stop that ends nothing. */
 const ABBREVIATED = /(?:^|[\s(.])\p{L}{1,3}\.$/u;
+/** "auf der 1. Schiene": the full stop belongs to the number. */
+const ORDINAL = /(?<!\p{L})(?:der|die|das|den|dem|am|im|zum|zur|vom|beim|jede[nrs]?|na|od|do) \d{1,2}\.$/iu;
 
 function sentences(text: string): string[] {
   const out: string[] = [];
   for (const bit of text.split(/(?<=[.!?…])\s+(?=[\p{Lu}\d¿¡"„«])/u)) {
     const last = out.at(-1);
-    if (last && ABBREVIATED.test(last)) out[out.length - 1] = `${last} ${bit}`;
+    if (last && (ABBREVIATED.test(last) || ORDINAL.test(last))) out[out.length - 1] = `${last} ${bit}`;
     else out.push(bit);
   }
   return out;
 }
 
+/** "Grate them. 2. Add the egg. 3. Fry." in one row: its own numbers say where to cut. */
+function atItsNumbers(line: string): string[] {
+  const marks = [...line.matchAll(/(?<=^|[.!?…:;)]\s+)(\d{1,2})[.)]\s+(?=\p{L})/gu)];
+  const first = Number(marks[0]?.[1]);
+  if (marks.length < 2 || first > 2 || marks.some((m, i) => Number(m[1]) !== first + i)) return [line];
+  const cuts = [{ from: 0, to: 0 }, ...marks.map((m) => ({ from: m.index, to: m.index + m[0].length }))];
+  return cuts.map((c, i) => line.slice(c.to, cuts[i + 1]?.from).replace(/\s+\d{1,2}[.)]\s*$/, '').trim()).filter(Boolean);
+}
+
 /** A wall of text into steps somebody can find their place in. No word changes. */
 export function cutLong(lines: readonly string[]): string[] {
-  return lines.flatMap((line) => {
+  return lines.flatMap(atItsNumbers).flatMap((line) => {
     if (line.length <= LONG) return [line];
     const out: string[] = [];
     for (const s of sentences(line)) {
@@ -70,28 +81,27 @@ export function cutLong(lines: readonly string[]): string[] {
 
 const VULGAR: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
 
+export type Lang = 'en' | 'de' | 'fr' | 'es' | 'it' | 'nl' | 'pl';
+
+/** By language: "four" is an oven in French, "ten" is "have" in Spanish, "sei" is "be" in German. */
+const VALUES = [1, 1.5, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20, 30, 40, 45, 60];
+const COUNTING: Record<Lang, string> = {
+  en: 'one/a/an|-|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|forty|-|sixty',
+  de: 'ein/eine/einen/einer/einem|anderthalb/eineinhalb|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwölf|fünfzehn|zwanzig|dreißig|vierzig|fünfundvierzig|sechzig',
+  fr: 'un/une|-|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|douze|quinze|vingt|trente|quarante|quarante-cinq|soixante',
+  es: 'uno/una/un|-|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|quince|veinte|treinta|cuarenta|-|sesenta',
+  it: 'uno/una/un|-|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|dodici|quindici|venti|trenta|quaranta|quarantacinque|sessanta',
+  nl: 'een/één|anderhalf/anderhalve|twee|drie|vier|vijf|zes|zeven|acht|negen|tien|twaalf|vijftien|twintig|dertig|veertig|vijfenveertig|zestig',
+  pl: 'jeden/jedna/jedną/jedno/jednej|półtora/półtorej|dwa/dwie/dwóch/dwu|trzy/trzech|cztery/czterech|pięć/pięciu|sześć/sześciu|siedem|osiem|dziewięć|dziesięć/dziesięciu|dwanaście|piętnaście/piętnastu|dwadzieścia/dwudziestu|trzydzieści/trzydziestu|czterdzieści|-|sześćdziesiąt',
+};
+/** All of them together, for times: next to "minutes" there is no mistaking them. */
 const SPELLED: Record<string, number> = {};
-for (const [value, list] of [
-  [1, 'one a an ein eine einen einer einem un une uno una een één jeden jedna jedną jedno jednej'],
-  [1.5, 'anderthalb eineinhalb anderhalf anderhalve półtora półtorej'],
-  [2, 'two zwei deux dos due twee dwa dwie dwóch dwu'],
-  [3, 'three drei trois tres tre drie trzy trzech'],
-  [4, 'four vier quatre cuatro quattro cztery czterech'],
-  [5, 'five fünf cinq cinco cinque vijf pięć pięciu'],
-  [6, 'six sechs seis sei zes sześć sześciu'],
-  [7, 'seven sieben sept siete sette zeven siedem'],
-  [8, 'eight acht huit ocho otto osiem'],
-  [9, 'nine neun neuf nueve nove negen dziewięć'],
-  [10, 'ten zehn dix diez dieci tien dziesięć dziesięciu'],
-  [12, 'twelve zwölf douze doce dodici twaalf dwanaście'],
-  [15, 'fifteen fünfzehn quinze quince quindici vijftien piętnaście piętnastu'],
-  [20, 'twenty zwanzig vingt veinte venti twintig dwadzieścia dwudziestu'],
-  [30, 'thirty dreißig trente treinta trenta dertig trzydzieści trzydziestu'],
-  [40, 'forty vierzig quarante cuarenta quaranta veertig czterdzieści'],
-  [45, 'fünfundvierzig quarante-cinq quarantacinque vijfenveertig'],
-  [60, 'sixty sechzig soixante sesenta sessanta zestig sześćdziesiąt'],
-] as const) {
-  for (const w of list.split(' ')) SPELLED[w] = value;
+const SPELLED_IN = {} as Record<Lang, Record<string, number>>;
+for (const [lang, row] of Object.entries(COUNTING) as [Lang, string][]) {
+  SPELLED_IN[lang] = {};
+  row.split('|').forEach((words, i) => {
+    for (const w of words.split('/')) if (w !== '-') SPELLED[w] = SPELLED_IN[lang][w] = VALUES[i];
+  });
 }
 const WORDS = Object.keys(SPELLED).sort((a, b) => b.length - a.length).join('|');
 const FIGURE = String.raw`(?:\d+\s+\d\/\d|\d+\s?[½¼¾⅓⅔⅛]|\d+\/\d+|\d+(?:[.,]\d+)?|[½¼¾⅓⅔⅛])`;
@@ -112,7 +122,7 @@ function valueOf(raw: string): number {
 /* ---------------------------------------------------------------- times */
 
 const SECOND = 'seconds?|secs?|sekunden?|sek|secondes?|segundos?|seg|second[oi]|seconden?|sekund[aęy]?';
-const MINUTE = 'minutes?|mins?|minuten?|minutos?|minut[oi]|minuut|minuutjes|minut[aęy]?';
+const MINUTE = 'minutes?|mins?|minuten?|minutos?|minut[ií]?(?:llos?|tos?)|minut[oi]|minuut|minuutjes?|minütchen|minut[aęy]?';
 const HOUR = 'hours?|hrs?|h|stunden?|std|heures?|horas?|or[ae]|uur|uren|uurtjes?|godzin[aęy]?|godz';
 const AND = String.raw`(?:and|und|et|y|e|en|i)`;
 /** "1 more minute", "5 bonnes minutes", "nog 3 extra minuten". */
@@ -131,6 +141,8 @@ const NAMED_TIMES: readonly (readonly [RegExp, number])[] = [
   [/(?<!\p{L})(?:half an hour|half[- ]hour|(?:eine )?halbe stunde|(?:une )?demi[- ]heure|media hora|mezz['’ ]?ora|(?:een )?half uur(?:tje)?|pół godziny)(?!\p{L})/giu, 1800],
   [/(?<!\p{L})(?:half a minute|half[- ]minute|(?:eine )?halbe minute|(?:une )?demi[- ]minute|medio minuto|mezzo minuto|(?:een )?halve minuut|pół minuty)(?!\p{L})/giu, 30],
   [/(?<!\p{L})un['’]ora e mezza(?!\p{L})/giu, 5400],
+  // "En hora y media", without the "una".
+  [/(?<!\p{L}|\d\s?|½\s?|(?<!\p{L})(?:una|dos|tres|cuatro|cinco|seis)\s)hora y media(?!\p{L})/giu, 5400],
   [/(?<!\p{L})un['’]ora(?!\p{L})/giu, 3600],
   [/(?<!\p{L}|\d\s?)godzinę(?!\p{L})/giu, 3600],
   [/(?<!\p{L}|\d\s?)minutę(?!\p{L})/giu, 60],
@@ -172,7 +184,7 @@ export function timesIn(text: string): Spell[] {
 
 const DEGREES = String.raw`(?:°|º|degrees?|grad|degrés?|grados|gradi|graden|stopni(?:e|ach)?)`;
 const HEAT = new RegExp(String.raw`(?<![\d.,])(\d{2,3})(?:${TO}(\d{2,3}))?\s?(?:${DEGREES}\s?(c|f)?(?!\p{L})|(c|f)(?!\p{L}))`, 'giu');
-const GAS = /(?:gas(?:\s?(?:mark|stufe|stand|no\.?))?|gasstufe|gasstand|thermostat|th\.?)\s?(\d)(?!\d)/giu;
+const GAS = /(?<!\p{L})(?:gas(?:\s?(?:mark|stufe|stand|no\.?))?|gasstufe|gasstand|thermostat|th\.?)\s?(\d)(?!\d)/giu;
 
 interface Heat {
   at: number;
@@ -196,11 +208,11 @@ const blank = (text: string, parts: readonly { at: number; len: number }[]): str
   parts.reduce((t, p) => t.slice(0, p.at) + ' '.repeat(p.len) + t.slice(p.at + p.len), text);
 
 /** All other numbers: amounts, pieces, the size of a tin. */
-function countsIn(text: string, { spelled }: { spelled: boolean }): number[] {
+function countsIn(text: string, { spelled }: { spelled: Lang | null }): number[] {
   const rest = blank(text, [...timesIn(text), ...heatIn(text)]);
   const out = [...rest.matchAll(new RegExp(FIGURE, 'gu'))].map((m) => valueOf(m[0]));
   // "A" and "one" are said without counting anything.
-  if (spelled) for (const w of wordsIn(rest)) if ((SPELLED[w.raw] ?? 0) > 1) out.push(SPELLED[w.raw]);
+  if (spelled) for (const w of wordsIn(rest)) if ((SPELLED_IN[spelled][w.raw] ?? 0) > 1) out.push(SPELLED_IN[spelled][w.raw]);
   return out;
 }
 
@@ -222,7 +234,29 @@ const wordsIn = (text: string): Word[] =>
     return { raw, key: BENT[key] ?? key };
   });
 /** One letter apart, and nothing to do with each other. */
-const STRANGERS = new Set(['pasta paste', 'paste pasta', 'pasta pastes', 'pastes pasta']);
+const STRANGERS = new Set(['pasta paste', 'paste pasta', 'pasta pastes', 'pastes pasta', 'pesce pesche', 'pesche pesce']);
+/** Seasoning said as something to do: "salzen" is salt, "salpimienta" is both. */
+const SEASONING: Partial<Record<Lang, readonly (readonly [RegExp, string])[]>> = {
+  de: [[/(?<!\p{L})(?:nach)?salz(?:en|e|t)(?!\p{L})/giu, 'Salz'], [/(?<!\p{L})(?:nach)?pfeffer(?:n|t|e)(?!\p{L})/giu, 'Pfeffer']],
+  fr: [[/(?<!\p{L})(?:re)?sal(?:er|ez|ons|e)(?!\p{L})/giu, 'sel'], [/(?<!\p{L})poivr(?:er|ez|ons|e)(?!\p{L})/giu, 'poivre']],
+  es: [[/(?<!\p{L})salpim(?:ent|ient)\p{L}+/giu, 'sal, pimienta'], [/(?<!\p{L})sal(?:ar|amos|a)(?!\p{L})/giu, 'sal']],
+  it: [[/(?<!\p{L})sal(?:ate|are|ando|a)(?!\p{L})/giu, 'sale'], [/(?<!\p{L})pep(?:ate|are|ando|a)(?!\p{L})/giu, 'pepe']],
+  pl: [[/(?<!\p{L})(?:po|o|do)?s[oó]l(?:|ić|imy|cie)(?!\p{L})/giu, 'sól'], [/(?<!\p{L})(?:po|do)?pieprz(?:yć|ymy|cie)?(?!\p{L})/giu, 'pieprz']],
+};
+const asFoods = (text: string, lang: Lang): string => (SEASONING[lang] ?? []).reduce((t, [says, food]) => t.replace(says, food), text);
+
+/** What a Polish noun or adjective can end in: "masł-o, -a, -em", and not "mas-a". */
+const PL_END = /^(?:|[aeiouy]|ow|om|em|am|ie|ia|ii|iu|io|iem|iom|iow|ami|ach|iami|iach|ej|ego|emu|ym|im|ych|ich|ymi|imi|k[aeiouy]|ek|kow|kom|kiem|kami|kach|c[aeu])$/;
+
+/** A slip of the pen in a long word: one letter too many, missing, or another. */
+function oneSlip(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) < 8 || Math.abs(a.length - b.length) > 1) return false;
+  let front = 0;
+  while (front < a.length && a[front] === b[front]) front += 1;
+  let back = 0;
+  while (back < Math.min(a.length, b.length) - front && a.at(-1 - back) === b.at(-1 - back)) back += 1;
+  return Math.max(a.length, b.length) - front - back <= 1;
+}
 
 /** One word in two of its forms: "carrot" and "carrots", "Zwiebel" and "Zwiebeln". */
 function alike(a: Word, b: Word, lang: Lang): boolean {
@@ -234,18 +268,27 @@ function alike(a: Word, b: Word, lang: Lang): boolean {
   if (long.startsWith(short) && more <= (short.length < 5 ? 1 : 3)) return true;
   // "berries" and "berry", "cipolle" and "cipolla", "cebolli" and "cebollas".
   if (short.length >= 5 && more <= 2 && long.startsWith(short.slice(0, -1))) return true;
+  if (oneSlip(short, long)) return true;
   // Polish bends every noun: "mąka", "mąkę"; "czosnek", "czosnku".
   if (lang !== 'pl' || more > 3) return false;
   let same = 0;
   while (same < short.length && short[same] === long[same]) same += 1;
-  return same >= Math.max(3, short.length - (short.length < 6 ? 1 : 2));
+  return same >= Math.max(3, short.length - (short.length < 6 ? 1 : 2)) && PL_END.test(short.slice(same)) && PL_END.test(long.slice(same));
 }
 
-/** "Öl" for "Olivenöl", "Nudeln" for "Eiernudeln": the end of the name, alone. */
-const endOf = (said: Word, name: Word, lang: Lang): boolean =>
-  (lang === 'de' || lang === 'nl') && (said.key.length >= 3 || /^(?:ol|ei|ui)$/.test(said.key)) && !SAYS_LITTLE.has(said.key) && !A_CUT.has(said.key) && name.key.length - said.key.length >= 3 && name.key.endsWith(said.key);
+const PLURAL = /(?:en|n|e|s)$/;
+/** "Öl" for "Olivenöl", "Nudeln" for "Eiernudeln", "Rouladen" for "Rinderroulade": the end of the name, alone. */
+function endOf(said: Word, name: Word, lang: Lang): boolean {
+  if (lang !== 'de' && lang !== 'nl') return false;
+  if ((said.key.length < 3 && !/^(?:ol|ei|ui)$/.test(said.key)) || SAYS_LITTLE.has(said.key) || A_CUT.has(said.key)) return false;
+  if (name.key.length - said.key.length >= 3 && name.key.endsWith(said.key)) return true;
+  const [end, whole] = [said.key.replace(PLURAL, ''), name.key.replace(PLURAL, '')];
+  return end.length >= 5 && whole.length - end.length >= 3 && whole.endsWith(end);
+}
+/** "Kartoffelsuppe" is the dish and not the potatoes. */
+const A_DISH = /(?:suppen?|eintopf|auflauf|salate?|kuchen|torte|pfanne|gratin|curry|gulasch|brei|soep|taart|schotel|stamppot|salade)$/;
 /** "Zwiebelwürfel" for "Zwiebel". */
-const startOf = (said: Word, name: Word): boolean => name.key.length >= 5 && said.key.startsWith(name.key.replace(/(?:en|n|e|s)$/, ''));
+const startOf = (said: Word, name: Word): boolean => name.key.length >= 5 && said.key.startsWith(name.key.replace(PLURAL, '')) && !A_DISH.test(said.key.slice(name.key.length - 2));
 
 /** Words in a name that say nothing about which ingredient it is. */
 const SAYS_LITTLE = new Set(
@@ -265,7 +308,6 @@ const A_PART = new Set(
     'zabki zabek galazki galazka liscie lisc peczek piers udka filety').split(' '),
 );
 
-export type Lang = 'en' | 'de' | 'fr' | 'es' | 'it' | 'nl' | 'pl';
 const SMALL_WORDS: Record<Lang, RegExp> = {
   en: /(?<!\p{L})(?:the|and|with|until|into|for|then|to)(?!\p{L})/giu,
   de: /(?<!\p{L})(?:und|die|der|das|mit|bis|den|dann|im|ein)(?!\p{L})/giu,
@@ -286,6 +328,22 @@ export function languageOf(text: string): Lang {
   return best;
 }
 
+/**
+ * Part of a name, and by itself something else: "all ingredients" is not the
+ * all-purpose flour, and "brown the meat" is not the brown sugar.
+ */
+const NOT_ALONE = new Set(
+  ('all purpose cooking baking frying table kosher self raising rising whole plain strong light dark heavy double single low full free fat extra virgin baby hot cold warm dry sweet sour thick thin ' +
+    'white red green black brown yellow golden ' +
+    'rote roter rotes roten weisse weisser weisses grune gruner grunes schwarze schwarzer brauner braune brauner weiche warme kalte heisse trockener trockene susse saure scharfer scharfe mittelscharfer gerauchter geraucherter natives neutrales ' +
+    'blanc blanche rouge vert verte noir noire doux douce sec entier entiere liquide epaisse fume fumee sale demi vierge cuisson ' +
+    'blanco blanca rojo roja verde negro negra dulce entero entera ' +
+    'bianco bianca rosso rossa nero nera dolce extravergine vergine intero grosso fino ' +
+    'wit witte rood rode groen groene zwarte zoete zure droge volle halfvolle milde donkere bruin bruine').split(' '),
+);
+/** "Fresh pasta for lasagne" is the pasta. Behind the "for" stands a dish. */
+const PURPOSE = /(?<=\p{L}{3}.*)\s(?:for|für|zum|zur|pour|para|per|voor|do)\s.*$/iu;
+
 interface Known {
   words: Word[];
   /** The word that names the thing itself. */
@@ -296,7 +354,7 @@ interface Known {
 const PL_ADJECTIVE = /(?:[nw]y|[nw]a|[nw]e|sk[iae]|[sc]ki[ej]?|rwon[aey]|ał[aey]|lon[aey]|łod[ak]i[ej]?)$/u;
 
 function known(name: string, lang: Lang): Known {
-  const words = wordsIn(name.replace(/\([^)]*\)/g, ' ')).filter((w) => w.key.length > 1 && !SAYS_LITTLE.has(w.key));
+  const words = wordsIn(name.replace(/\([^)]*\)/g, ' ').replace(PURPOSE, '')).filter((w) => w.key.length > 1 && !SAYS_LITTLE.has(w.key));
   const own = words.filter((w) => !A_PART.has(w.key));
   const named = own.length ? own : words;
   // "Egg noodles" are noodles, "huile d'olive" is oil.
@@ -327,6 +385,7 @@ function together(text: string, said: readonly Word[], at: readonly number[]): b
  * not the sesame oil: whoever is named most fully is meant.
  */
 export function namedIn(text: string, names: readonly string[], lang: Lang): number[] {
+  text = asFoods(text, lang);
   const said = wordsIn(text);
   const list = names.map((n) => known(n, lang));
   const found = new Set<number>();
@@ -361,7 +420,7 @@ export function namedIn(text: string, names: readonly string[], lang: Lang): num
     if (heads.length) for (const i of best(heads)) found.add(i);
     // Only a second word of the name: "the chicken" for "chicken broth".
     else {
-      const other = by((k) => k.words.filter((n) => !A_PART.has(n.key)));
+      const other = by((k) => k.words.filter((n) => !A_PART.has(n.key) && !NOT_ALONE.has(n.key) && !(lang === 'pl' && PL_ADJECTIVE.test(n.raw))));
       if (other.length) loose.push(best(other));
     }
   });
@@ -373,52 +432,66 @@ export function namedIn(text: string, names: readonly string[], lang: Lang): num
   return [...found].sort((a, b) => a - b);
 }
 
-/** Foods an AI likes to add by itself, one line each, in every language. */
-const FOODS = `milk milch lait leche latte melk mleko
-cream sahne schlagsahne crème creme nata panna room slagroom śmietana śmietanka
-butter beurre mantequilla burro boter masło
-cheese käse fromage queso formaggio kaas ser parmesan parmesano parmigiano parmezan mozzarella feta cheddar
-egg eggs ei eier œuf œufs oeuf oeufs huevo huevos uovo uova eieren jajko jajka jajek
-flour mehl farine harina farina bloem mąka
-sugar zucker sucre azúcar zucchero suiker cukier
-honey honig miel miele honing miód
-salt salz sel sal sale zout sól
-pepper pfeffer poivre pimienta pepe peper pieprz
-oil öl huile aceite olio olie olej oliwa
-vinegar essig vinaigre vinagre aceto azijn ocet
-garlic knoblauch ail ajo aglio knoflook czosnek
-onion zwiebel oignon cebolla cipolla ui uien cebula shallot schalotte échalote chalota scalogno sjalot szalotka
-tomato tomate pomodoro tomaat pomidor
-potato kartoffel patata aardappel ziemniak
-carrot karotte möhre carotte zanahoria carota wortel marchew
-mushroom champignon pilz seta champiñón fungo paddenstoel pieczarka grzyb
-lemon zitrone citron limón limone citroen cytryna
-wine wein vin vino wijn wino
-broth stock brühe fond bouillon caldo brodo bulion rosół
-soy soja sojasauce soia
-nuts nüsse noix nueces noci noten orzechy walnut walnuss hazelnut haselnuss noisette avellana nocciola hazelnoot
-almond mandel amande almendra mandorla amandel migdał
-peanut erdnuss cacahuète cacahuete arachide pinda orzeszki
-fish fisch poisson pescado pesce vis ryba salmon lachs saumon salmone zalm łosoś tuna thunfisch thon atún tonno tonijn tuńczyk
-shrimp prawn garnele crevette gamba langostino gambero garnaal krewetka
-chicken hähnchen huhn poulet pollo kip kurczak
-beef rind rindfleisch bœuf boeuf ternera manzo rundvlees wołowina
-pork schwein schweinefleisch porc cerdo maiale varkensvlees wieprzowina bacon speck lardon pancetta spek boczek ham schinken jambon jamón prosciutto szynka
-rice reis riz arroz riso rijst ryż
-parsley petersilie persil perejil prezzemolo peterselie pietruszka
-basil basilikum basilic albahaca basilico basilicum bazylia
-cinnamon zimt cannelle canela cannella kaneel cynamon
-chocolate schokolade chocolat cioccolato chocolade czekolada
-yeast hefe levure levadura lievito gist drożdże`
+/**
+ * Foods an AI likes to add by itself: en | de | fr | es | it | nl | pl.
+ *
+ * Every language only against its own column. "Fondo" is the bottom of a Spanish
+ * pan and "caldo" is hot in Italian, and neither is a broth.
+ */
+const LANGS: readonly Lang[] = ['en', 'de', 'fr', 'es', 'it', 'nl', 'pl'];
+const FOODS: readonly (readonly Word[][])[] = `milk|milch|lait|leche|latte|melk|mleko
+cream|sahne schlagsahne creme|crème|nata|panna|room slagroom|śmietana śmietanka
+butter|butter|beurre|mantequilla|burro|boter|masło
+cheese|käse|fromage|queso|formaggio|kaas|ser
+parmesan|parmesan|parmesan|parmesano|parmigiano|parmezaan|parmezan
+mozzarella|mozzarella|mozzarella|mozzarella|mozzarella|mozzarella|mozzarella
+feta|feta|feta|feta|feta|feta|feta
+egg eggs|ei eier|œuf œufs oeuf oeufs|huevo huevos|uovo uova|ei eieren|jajko jajka jajek
+flour|mehl|farine|harina|farina|bloem|mąka
+sugar|zucker|sucre|azúcar|zucchero|suiker|cukier
+honey|honig|miel|miel|miele|honing|miód
+salt|salz|sel|sal|sale|zout|sól
+pepper|pfeffer|poivre|pimienta|pepe|peper|pieprz
+oil|öl|huile|aceite|olio|olie|olej oliwa
+vinegar|essig|vinaigre|vinagre|aceto|azijn|ocet
+garlic|knoblauch|ail|ajo|aglio|knoflook|czosnek
+onion shallot|zwiebel schalotte|oignon échalote|cebolla chalota|cipolla scalogno|ui uien sjalot|cebula szalotka
+tomato|tomate|tomate|tomate|pomodoro|tomaat|pomidor
+potato|kartoffel|patate|patata|patata|aardappel|ziemniak
+carrot|karotte möhre|carotte|zanahoria|carota|wortel|marchew
+mushroom|champignon pilz|champignon|champiñón seta|fungo|champignon paddenstoel|pieczarka grzyb
+lemon|zitrone|citron|limón|limone|citroen|cytryna
+wine|wein|vin|vino|vino|wijn|wino
+broth stock|brühe|bouillon|caldo|brodo|bouillon|bulion rosół
+soy|soja sojasauce|soja|soja|soia|soja sojasaus|soja
+nuts walnut hazelnut|nüsse walnuss haselnuss|noix noisette|nueces avellana|noci nocciola|noten walnoot hazelnoot|orzechy
+almond|mandel|amande|almendra|mandorla|amandel|migdał
+peanut|erdnuss|cacahuète arachide|cacahuete|arachide|pinda|orzeszki
+fish salmon tuna|fisch lachs thunfisch|poisson saumon thon|pescado salmón atún|pesce salmone tonno|vis zalm tonijn|ryba łosoś tuńczyk
+shrimp prawn|garnele|crevette|gamba langostino|gambero|garnaal|krewetka
+chicken|hähnchen huhn|poulet|pollo|pollo|kip|kurczak
+beef|rindfleisch|bœuf boeuf|ternera|manzo|rundvlees|wołowina
+pork|schweinefleisch|porc|cerdo|maiale|varkensvlees|wieprzowina
+bacon ham|speck bacon schinken|lardon jambon|bacon panceta jamón|pancetta speck prosciutto|spek bacon ham|boczek szynka
+rice|reis|riz|arroz|riso|rijst|ryż
+parsley|petersilie|persil|perejil|prezzemolo|peterselie|pietruszka
+basil|basilikum|basilic|albahaca|basilico|basilicum|bazylia
+cinnamon|zimt|cannelle|canela|cannella|kaneel|cynamon
+chocolate|schokolade|chocolat|chocolate|cioccolato|chocolade|czekolada
+yeast|hefe|levure|levadura|lievito|gist|drożdże`
   .split('\n')
-  .map((row) => row.split(' ').map((raw) => ({ raw, key: fold(raw) })));
+  .map((row) => row.split('|').map((own) => own.split(' ').map((raw) => ({ raw, key: fold(raw) }))));
 
 /** The foods in a text, as rows of the table above. */
 function foodsIn(text: string, lang: Lang): Set<number> {
   const out = new Set<number>();
-  for (const w of wordsIn(text)) {
+  // "Ajo", "ajos".
+  // "Rapsöl" is oil. "Dabei" is no egg, and "Alkohol" no oil.
+  const inside = (f: Word, w: Word) => endOf(f, w, lang) && (f.key.length > 2 || (f.raw === 'öl' && w.raw.endsWith('öl')));
+  const short = (f: Word, w: Word) => f.key === w.key || (/^(?:en|fr|es)$/.test(lang) && `${f.key}s` === w.key);
+  for (const w of wordsIn(asFoods(text, lang))) {
     FOODS.forEach((row, i) => {
-      if (row.some((f) => (f.key.length < 4 ? f.key === w.key : alike(w, f, lang)) || endOf(f, w, lang))) out.add(i);
+      if (row[LANGS.indexOf(lang)].some((f) => (f.key.length < 4 ? short(f, w) : alike(w, f, lang)) || inside(f, w))) out.add(i);
     });
   }
   return out;
@@ -428,28 +501,112 @@ function foodsIn(text: string, lang: Lang): Set<number> {
 
 /** What the reader is told not to do. "Don't worry" and "if you don't have" are chat. */
 const DONT =
-  /(?<!if you |falls du |wenn du |si vous |si tu |se )(?<!\p{L})(?:do not|don['’]t|never|avoid|(?:nicht|nie|niemals)(?! (?:zu|ganz|nur|unbedingt|so|alle|alles)| mehr (?!(?:\p{L}+ )?\p{L}+(?:en|eln|ern)(?!\p{L})))|auf keinen fall|vermeide\w*|(?:ne|n['’]) ?\p{L}+ (?:pas|jamais)|évite[rz]?|no (?:lo |la |los |las |se |le )?(?:dejes?|dejar|hierva|remuevas?|abras?|abrir|remover|tapar|mezcles?|cocines?|pases?|quemes?)|nunca|evita(?:r|ndo)?|non (?:lo |la |li |le |si )?(?:far|fate|deve|devono|mescol|apr|bruc|cuoc|copr|lascia)\p{L}*|mai|evitare|(?:niet|nooit)(?! (?:te|helemaal|alleen|zo)| meer (?!(?:\p{L}+ )?\p{L}+en(?!\p{L})))|vermijd|nie (?!tylko|więcej)\p{L}+|nigdy|unikaj)(?!\p{L})(?! (?:worry|have|mind|like|want))/iu;
+  /(?<!if you |falls du |wenn du |si vous |si tu |se |vergiss |vergesst |vergessen sie |vergeet |aarzel )(?<!\p{L})(?:do not|don['’]t|never|avoid|(?:nicht|nie|niemals)(?! (?:vergessen|zapom\p{L}*|tylko|więcej|zu|ganz|nur|unbedingt|so|alle|alles)| mehr (?!(?:\p{L}+ )?\p{L}+(?:en|eln|ern)(?!\p{L})))|auf keinen fall|vermeide\w*|(?:ne |n['’])(?!oubli|hésit)\p{L}+ (?:pas|jamais)|évite[rz]?|no (?:lo |la |los |las |se |le )?(?:dejes?|dejar|hierva|remuevas?|abras?|abrir|remover|tapar|mezcles?|cocines?|pases?|quemes?)|nunca|evita(?:r|ndo)?|non (?:lo |la |li |le |si )?(?:far|fate|deve|devono|mescol|apr|bruc|cuoc|copr|lascia)\p{L}*|mai|evitare|(?:niet|nooit)(?! (?:vergeten|te|helemaal|alleen|zo)| meer (?!(?:\p{L}+ )?\p{L}+en(?!\p{L})))|vermijd|nie (?!tylko|więcej|zapom)\p{L}+|nigdy|unikaj)(?!\p{L})(?! (?:worry|forget|have|mind|like|want))/iu;
 const A_NO =
   /(?<!\p{L})(?:not|don['’]t|never|avoid|without|no|nicht|nie|niemals|kein\p{L}*|ohne|vermeide\w*|pas|jamais|sans|évite\p{L}*|nunca|sin|evita\p{L}*|non|mai|senza|niet|nooit|geen|zonder|vermijd|nigdy|bez|unikaj)(?!\p{L})/iu;
 /** Whether meat is safe to eat, and whether somebody gets hurt. */
 const SAFETY: readonly RegExp[] = [
-  /pink|raw(?!\p{L})|cooked through|undercooked|core temp|internal temp|run clear|rosa(?!\p{L})|(?<!\p{L})roh(?!\p{L})|durchgegart|durchgebraten|durch ist|kerntemperatur|(?<!\p{L})rosée?s?(?!\p{L})|(?<!\p{L})crue?s?(?!\p{L})|à cœur|a coeur|crud[ao]s?(?!\p{L})|rosad[ao]|(?<!\p{L})cotto al|al cuore|crudo|gaar|rauw|kerntemp|surow|różow/iu,
-  /be careful|caution|warning|danger|hot oil|hot fat|splatter|spit|allerg|vorsicht(?!ig)|achtung|gefahr|spritz|heißes? (?:öl|fett)|(?:faites |)attention|prudence|éclabouss|(?<!con )cuidado(?!samente)|peligro|salpic|attenzione|pericolo|schizz|pas op|gevaar|spatten|uwaga|uważaj|niebezp|pryska|alerg/iu,
+  /(?<!\p{L})(?:pink|raw)(?!\p{L})|cooked through|undercooked|core temp|internal temp|run clear|(?<!\p{L})(?:zart)?rosa(?!\p{L})|(?<!\p{L})roh(?!\p{L})|durchgegart|durchgebraten|durch ist|kerntemperatur|(?<!\p{L})rosée?s?(?!\p{L})|(?<!\p{L})crue?s?(?!\p{L})|à cœur|a coeur|crud[ao]s?(?!\p{L})|rosad[ao]|(?<!\p{L})cotto al|al cuore|crudo|gaar|rauw|kerntemp|surow|różow/iu,
+  /be careful|caution|warning|danger|hot oil|hot fat|splatter|(?<!\p{L})spits?(?!\p{L})|allerg|vorsicht(?!ig)|achtung|gefahr|spritz(?!beutel|tülle|gebäck)|heißes? (?:öl|fett)|(?:faites |)attention|prudence|éclabouss|(?<!con )cuidado(?!samente)|peligro|salpic|attenzione|pericolo|schizz|pas op|gevaar|spatten|uwaga|uważaj|niebezp|pryska|alerg/iu,
 ];
 
 /** How hot the hob is, and whether the lid is on: said differently, it burns or boils over. */
+const TO_MIDDLE = String.raw`(?: (?:bis|à|a|tot|do) (?:mitt|moy|med|midd|śred)\p{L}*)?`;
 const SETTINGS: readonly (readonly [RegExp, boolean])[] = [
-  [/(?:low|gentle) heat|(?:niedrig|schwach|gering|klein|sanft)\p{L}* (?:hitze|stufe|flamme)|feu doux|fuego (?:lento|bajo|suave)|fuoco (?:lento|basso|dolce)|(?:laag|zacht) vuur|(?:mał|niewielk|woln)\p{L}+ ogni/iu, true],
-  [/medium(?:[- ](?:low|high))? heat|mittler\p{L}* (?:hitze|stufe|flamme)|feu moyen|fuego medio|fuoco medio|(?:middelhoog|matig|halfhoog|middelmatig) vuur|średni\p{L}+ ogni/iu, true],
-  [/(?<!medium[- ])high heat|(?:stark|hoh|groß)\p{L}* (?:hitze|stufe|flamme)|feu vif|fuego (?:vivo|fuerte|alto)|fuoco (?:vivo|alto)|hoog vuur|(?:duż|wysok|ostr|mocn)\p{L}+ ogni/iu, true],
-  [/uncovered|without (?:a|the) lid|(?:ohne|offen\p{L}*) (?:deckel|topf)|(?<!\p{L})offen (?:k|g|e)|à découvert|sans couvercle|sin tapa|destapad|senza coperchio|scopert|zonder deksel|bez przykryc/iu, false],
-  [/(?<!un)cover(?:ed)?(?!\p{L})|lid on|zugedeckt|abgedeckt|abdecken|geschlossen\p{L}* deckel|(?<!dé)couvr|à couvert|(?<!des)tapad[ao]|coperto|coprire|afgedekt|deksel op|pod przykryciem|przykry[ćtj]/iu, false],
+  [new RegExp(String.raw`(?:low|gentle) heat|(?<!\p{L})(?:on|over|to) (?:medium[- ])?low(?!\p{L})|(?:niedrig|schwach|gering|klein|sanft|mild)\p{L}*${TO_MIDDLE} (?:hitze|stufe|flamme)|(?:feu|température) (?:très )?doux|petit feu|(?:fuego|temperatura|calor) (?:muy )?(?:lento|baj[oa]|suave)|(?:fuoco|fiamma) (?:molto )?(?:lent[oa]|bass[oa]|dolce)|(?:laag|zacht|lage|zachte) (?:vuur|stand|pit)|(?:mał|niewielk|woln)\p{L}+ ogni`, 'iu'), true],
+  [/medium(?:[- ](?:low|high))? heat|(?<!\p{L})(?:on|over|to) medium(?!\p{L})|mittler\p{L}* (?:hitze|stufe|flamme)|feu moyen|(?:fuego|temperatura|calor) medi[oa]|(?:fuoco|fiamma) medi[oa]|(?:middelhoog|matig|halfhoog|middelmatig) vuur|średni\p{L}+ ogni/iu, true],
+  [/(?<!medium[- ])high heat|(?<!\p{L})(?:on|over|to) high(?!\p{L})|(?:stark|hoh|groß)\p{L}* (?:hitze|stufe|flamme)|feu (?:vif|fort)|(?:fuego|temperatura|calor) (?:vivo|fuerte|alt[oa])|(?:fuoco|fiamma) (?:viv[oa]|vivace|alt[oa])|(?:hoog|hoge) (?:vuur|stand|pit)|(?:duż|wysok|ostr|mocn)\p{L}+ ogni/iu, true],
+  [/uncovered|without (?:a|the) lid|lid off|off (?:with )?the lid|(?:remove|lift) (?:the )?lid|(?:ohne|offen\p{L}*|geöffnet\p{L}*) (?:deckel|topf)|deckel (?:ab|öffnen|entfernen)|(?<!\p{L})offen (?:k|g|e)|à découvert|sans couvercle|(?:retir|enlev|ôt)\p{L}+ le couvercle|sin tapa|destapa|(?:quit|retir)\p{L}+ la tapa|senza coperchio|scopert|scoperchi|to(?:gli|glie)\p{L}* il coperchio|zonder deksel|deksel (?:van|af|eraf)|bez przykryc|zdejm\p{L}* pokryw|odkry[ćtj]/iu, false],
+  [/(?<!un)cover(?:ed)?(?!\p{L})|lid on|(?:with|place|put) (?:a|the) lid|zugedeckt|abgedeckt|abdecken|geschlossen\p{L}* deckel|(?<!dé)couvr|à couvert|(?<!des)tapad[ao]|(?<!s)coperto|coprire|afgedekt|deksel op|pod przykryciem|przykry[ćtj]/iu, false],
 ];
 
 /* ------------------------------------------------------------ the check */
 
+/** "For the chicken, mix the spices": the chicken is not in it yet. */
+const FOR_WHAT = /^(?:for|für|pour|para|per|voor|do|na)\s+(?:(?:the|die|den|das|la|le|les|el|los|las|il|lo|gli|i|de|het|l['’])\s*)?\p{L}+(?=[\s,:])/iu;
+
+/** The oven is hot before anything goes in. Said once is enough. */
+const HOT_OVEN =
+  /pre-?heat|(?:hot|heat(?: up)?(?: the)?) oven|vorheiz|vorgeheiz|heiß\p{L}* (?:back)?ofen|(?:back)?ofen (?:auf .{0,30})?(?:auf)?heizen|préchauff|chauff\p{L}* le four|four (?:bien |très )?chaud|precal[ie]|cal[ie]\p{L}* el horno|horno (?:ya |bien )?caliente|pre-?ri?scald|scald\p{L}+ il forno|forno (?:già |ben )?caldo|voorverwarm|verwarm\p{L}* de oven|hete oven|(?:nagrz|rozgrz)\p{L}+ (?:\p{L}+ )?piekarnik|piekarnik\p{L}* (?:nagrz|rozgrz)/iu;
+
+/** Back into it: it is hot already. */
+const IN_AGAIN = /(?<!\p{L})(?:back|return|again|zurück|wieder|nochmals?|erneut|remet\p{L}*|nouveau|encore|volver|vuelv\p{L}*|devuelv\p{L}*|otra vez|rimett\p{L}*|di nuovo|ancora|terug|opnieuw|weer|ponownie|z powrotem|znowu)(?!\p{L})/iu;
+
+/** "Reduce by a third" and "reduce to a third" are one small word apart. */
+const FRACTION = String.raw`(?:[1-5]\/[2-6]|[⅓⅔¼¾])(?!\s?(?:inch|"|cm|cups?|tsp|tbsp|[te]l|l)(?!\p{L}))|(?:(?:an?|one|two|three|ein(?:e[mnr]?)?|zwei|drei|une?|deux|trois|uno|dos|tres|due|tre|een|twee|drie)\s+)?(?:thirds?|quarters?|drittel|viertel|tiers|quarts?|tercios?|cuart[oa]s?|terz[oi]|quart[oi]|derden?|kwart)(?!\p{L})`;
+const A_FRACTION = new RegExp(String.raw`(?<![\p{L}\d/])(?:${FRACTION})`, 'iu');
+const TO_WORDS: Record<Lang, string> = { en: 'to', de: 'auf', fr: 'à|aux?', es: 'a|al', it: 'ad?|al', nl: 'tot', pl: 'do' };
+const toAFraction = (text: string, lang: Lang): boolean =>
+  new RegExp(String.raw`(?<!\p{L})(?:${TO_WORDS[lang]})\s+(?:(?:about|around|etwa|rund|ca\.?|circa|environ|ongeveer)\s+)?(?:${FRACTION})`, 'iu').test(text);
+
+/** "Half of it", "the rest": a part, without a number. */
+const A_SHARE =
+  /(?<!\p{L})(?:hal(?:f|ve)|rest|remaining|left ?over|third|quarter|hälfte|restlich|übrig|drittel|viertel|moitié|reste?|restant|tiers|quart|mitad|terci|cuart|metà|rimanent|rimast|terz|helft|overig|overgebleven|resterend|derde|kwart|połow|reszt|pozostał|jedn\p{L}+ trzeci)/iu;
+/** Where one thing ends and the next begins, but not inside "1,5". */
+const PIECES = /[;:()]|[.,](?!\d)|(?<!\p{L})(?:and|then|und|dann|et|puis|y|luego|e|poi|en|dan|i|oraz|potem)(?!\p{L})/iu;
+
+/** What an amount measures is the first thing named behind it: in "2 tbsp flour over the chicken" the flour. */
+function measuredBy(piece: string, names: readonly string[], lang: Lang): { from: number; name: number } | null {
+  const from = (new RegExp(FIGURE, 'u').exec(piece) ?? A_SHARE.exec(piece))?.index;
+  if (from == null) return null;
+  const words = piece.slice(from).split(/\s+/).slice(0, 10);
+  const upTo = (n: number) => namedIn(words.slice(0, n).join(' '), names, lang);
+  for (let n = 1; n <= words.length; n += 1) {
+    const [name] = upTo(n);
+    if (name == null) continue;
+    // "Chicken" is the chicken until "broth" comes behind it.
+    const longer = upTo(n + 1);
+    return { from, name: longer.length > 0 && !longer.includes(name) ? longer[0] : name };
+  }
+  return null;
+}
+
+/** Which ingredients go in here in part, and how often: "250 ml broth", "the rest of the broth". */
+function partsIn(text: string, names: readonly string[], lang: Lang): Map<number, number> {
+  const out = new Map<number, number>();
+  const rest = blank(text, [...timesIn(text), ...heatIn(text)]);
+  for (const piece of rest.split(PIECES)) {
+    const i = measuredBy(piece, names, lang)?.name;
+    if (i != null) out.set(i, (out.get(i) ?? 0) + 1);
+  }
+  return out;
+}
+
+const WATER = String.raw`(?:(?:salz|koch|leitungs|eis)?wasser|(?:kook|kraan|ijs)?water|eau|agua|acqua|wod[yaęą])(?!\p{L})`;
+const POURED_BY = String.raw`(?:[mcd]?l|lit(?:er|re|ro|ri|ry|r)s?|litros|pints?|cups?|tbsps?|tsps?|(?:table|tea)spoons?|[et]l|(?:ess|tee)löffel|tassen?|tasses?|gläser|glas(?:zen)?|glasses|verres?|cuill\p{L}*(?: à (?:soupe|café))?|c\.? ?à ?[sc]\.?|cucharad\p{L}*|vasos?|tazas?|cucchiai\p{L}*|bicchier\p{L}|tazz\p{L}|(?:eet|thee)lepels?|kopjes?|glazen|łyż\p{L}+|szklan\p{L}+|part[es]*|teile?|delen|części)`;
+const HOW_MUCH_WATER = new RegExp(String.raw`(${FIGURE})(?:${TO}${FIGURE})?\s?${POURED_BY}\.?(?!\p{L})\s+(?:d['’]|(?:\p{L}+['’]?\s+){0,3}?)${WATER}`, 'giu');
+
+/** "2 litres of water". It is not on the shopping list, so the app shows it nowhere else. */
+const waterIn = (text: string): { says: string; count: number }[] =>
+  [...text.matchAll(HOW_MUCH_WATER)].map((m) => ({ says: m[0], count: valueOf(m[1]) }));
+
+/**
+ * The amounts that have to stay in the text, because the app cannot show them:
+ * water, and what goes in at several places. The AI is told, step by step.
+ */
+export function amountsToKeep(was: string, names: readonly string[], before: readonly string[], after: readonly string[], lang: Lang): string[] {
+  const out = waterIn(was).map((w) => w.says);
+  const here = partsIn(was, names, lang);
+  if (here.size === 0) return out;
+  const elsewhere = [...before, ...after].map((s) => partsIn(s, names, lang));
+  for (const piece of blank(was, [...timesIn(was), ...heatIn(was)]).split(PIECES)) {
+    const of = new RegExp(FIGURE, 'u').test(piece) ? measuredBy(piece, names, lang) : null;
+    if (!of || (here.get(of.name) ?? 0) + elsewhere.reduce((n, p) => n + (p.get(of.name) ?? 0), 0) < 2) continue;
+    const says = piece.slice(of.from).trim().split(/\s+/).slice(0, 5).join(' ');
+    if (!out.some((s) => says.startsWith(s))) out.push(says);
+  }
+  return out;
+}
+
 /** What is wrong with a shortened step, in words the next AI can act on. */
-export function stepFaults(was: string, now: string, names: readonly string[], before: readonly string[], lang: Lang): string[] {
+export function stepFaults(
+  was: string,
+  now: string,
+  names: readonly string[],
+  before: readonly string[],
+  lang: Lang,
+  after: readonly string[] = [],
+): string[] {
   const faults: string[] = [];
   const earlier = [...before, was].join('\n');
   const [wasTimes, nowTimes] = [timesIn(was), timesIn(now)];
@@ -469,15 +626,43 @@ export function stepFaults(was: string, now: string, names: readonly string[], b
   const scale = wasHeat[0]?.scale;
   for (const h of wasHeat) if (h.scale === scale && !nowHeat.some((x) => x.says === h.says)) faults.push(`"${was.slice(h.at, h.at + h.len)}" is missing`);
 
-  const counted = new Set(countsIn(was, { spelled: true }).map((n) => n.toFixed(2)));
-  for (const n of countsIn(now, { spelled: true })) if (!counted.has(n.toFixed(2))) faults.push(`the number ${Number(n.toFixed(2))} is not in the original`);
+  const counted = new Set(countsIn(was, { spelled: lang }).map((n) => n.toFixed(2)));
+  for (const n of countsIn(now, { spelled: lang })) if (!counted.has(n.toFixed(2))) faults.push(`the number ${Number(n.toFixed(2))} is not in the original`);
 
-  const [has, had, everHad] = [namedIn(now, names, lang), namedIn(was, names, lang), namedIn(earlier, names, lang)];
-  const goneIn = namedIn(before.join('\n'), names, lang);
+  const doing = (text: string) => text.replace(FOR_WHAT, '');
+  const [has, had, everHad] = [namedIn(now, names, lang), namedIn(doing(was), names, lang), namedIn(earlier, names, lang)];
+  const goneIn = namedIn(before.map(doing).join('\n'), names, lang);
   for (const i of had) if (!goneIn.includes(i) && !has.includes(i)) faults.push(`${names[i]} is missing`);
   for (const i of has) if (!everHad.includes(i)) faults.push(`${names[i]} is not in the original`);
   const there = foodsIn(earlier, lang);
-  for (const f of foodsIn(now, lang)) if (!there.has(f)) faults.push(`${wordsIn(now).find((w) => foodsIn(w.raw, lang).has(f))?.raw ?? FOODS[f][0].raw} is not in the original`);
+  for (const f of foodsIn(now, lang)) if (!there.has(f)) faults.push(`${wordsIn(now).find((w) => foodsIn(w.raw, lang).has(f))?.raw ?? FOODS[f][LANGS.indexOf(lang)][0].raw} is not in the original`);
+
+  /*
+   * The app shows all of an ingredient where it is first used. Where the page
+   * pours in 250 ml now and a litre later, the step has to say so.
+   */
+  const parts = partsIn(was, names, lang);
+  if (parts.size > 0) {
+    const elsewhere = [...before, ...after].map((s) => partsIn(s, names, lang));
+    const kept = partsIn(now, names, lang);
+    const shares = now.split(PIECES).filter((p) => A_SHARE.test(p)).length;
+    for (const [i, times] of parts) {
+      const all = times + elsewhere.reduce((n, p) => n + (p.get(i) ?? 0), 0);
+      if (all > 1 && Math.max(kept.get(i) ?? 0, shares) < times) faults.push(`${names[i]} goes in at several places: say how much of it here`);
+    }
+  }
+
+  const water = waterIn(was);
+  if (water.length > 0) {
+    const said = new Set(countsIn(now, { spelled: lang }).map((n) => n.toFixed(2)));
+    const named = new RegExp(String.raw`(?<!\p{L})${WATER}`, 'iu').test(now);
+    for (const w of water) if (!named || !said.has(w.count.toFixed(2))) faults.push(`"${w.says}" is missing: the app shows water nowhere else`);
+  }
+
+  if (A_FRACTION.test(was) && A_FRACTION.test(now) && toAFraction(was, lang) !== toAFraction(now, lang)) {
+    faults.push(`"${A_FRACTION.exec(now)?.[0]}": by how much and to how much are not the same`);
+  }
+  if (HOT_OVEN.test(was) && !HOT_OVEN.test(now) && !IN_AGAIN.test(was) && !before.some((s) => HOT_OVEN.test(s))) faults.push('that the oven is hot is missing');
 
   for (const [says, both] of SETTINGS) {
     if (says.test(now) && !says.test(was)) faults.push(`"${says.exec(now)?.[0]}" is not in the original`);
@@ -487,7 +672,8 @@ export function stepFaults(was: string, now: string, names: readonly string[], b
   for (const s of SAFETY) if (s.test(was) && !s.test(now)) faults.push(`the warning "${s.exec(was)?.[0]}" is missing`);
 
   if (/https?:|www\.|[#@]\p{L}|<\w/u.test(now)) faults.push('it has a link or a tag in it');
-  if (now.length > 300 || (was.length > 160 && now.length > was.length * 0.9)) faults.push('it is too long');
+  // The page may have been short already. Then there is nothing to shorten.
+  if (now.length > 300) faults.push('it is too long');
   return faults;
 }
 
@@ -519,6 +705,6 @@ export function readySteps(texts: readonly string[], names: readonly string[]): 
         .filter((t) => t.wait && t.from >= 20 && t.from <= TIMER_MAX)
         // "25 to 30 minutes" rings at 25: looking early costs nothing.
         .map((t) => ({ at: t.at, len: t.len, seconds: t.from }));
-      return { text, uses, timers, ...(countsIn(text, { spelled: false }).length ? { amounts: true as const } : {}) };
+      return { text, uses, timers, ...(countsIn(text, { spelled: null }).length ? { amounts: true as const } : {}) };
     });
 }

@@ -56,6 +56,8 @@ export const BULLET =
 export function tidyLine(raw: string): string {
   // Longer than any line, and short enough for a line of nothing but "<".
   return decodeEntities(String(raw ?? '').slice(0, 2000))
+    // Some pages write "ä" as an "a" and two dots. No word with one is found then.
+    .normalize('NFC')
     .replace(/<[^>]*>/g, ' ')
     .replace(/\u2044/g, '/')
     .replace(/[\u00AD\u200B-\u200D\uFE0F\uFEFF]/g, '')
@@ -190,7 +192,7 @@ say('spoon', 473, 'pint, pints');
 say('spoon', 946, 'quart, quarts');
 
 say('whole', 1, [
-  'pcs, pc, piece, pieces, bunch, bunches, head, heads, bulb, bulbs, pack, packs, packet, packets, package, packages, pkg, box, boxes, bag, bags, bottle, bottles, tub, tubs, carton, cartons, loaf, loaves, block, blocks, cube, cubes, sheet, sheets, roll, rolls, punnet, punnets, ear, ears, container, small pack',
+  'pcs, pc, count, piece, pieces, bunch, bunches, head, heads, bulb, bulbs, pack, packs, packet, packets, package, packages, pkg, box, boxes, bag, bags, bottle, bottles, tub, tubs, carton, cartons, loaf, loaves, block, blocks, cube, cubes, sheet, sheets, roll, rolls, punnet, punnets, ear, ears, container, small pack',
   'stück, stücke, stk, st, bund, bd, kopf, köpfe, knolle, knollen, packung, packungen, päckchen, pck, pkt, paket, pakete, beutel, flasche, flaschen, becher, würfel, rolle, rollen, netz, schale, schalen, tüte, tüten, tafel, tafeln, kugel, kugeln',
   'pièce, pièces, botte, bottes, bouquet, bouquets, tête, têtes, paquet, paquets, sachet, sachets, bouteille, bouteilles, pot, pots, brique, briques, briquette, briquettes, barquette, barquettes, boule, boules, rouleau, rouleaux, tablette, tablettes, plaquette, plaquettes, dose, doses',
   'pezzo, pezzi, mazzo, mazzi, mazzetto, mazzetti, testa, teste, cespo, cespi, confezione, confezioni, conf, pacco, pacchi, pacchetto, pacchetti, bustina, bustine, busta, buste, bottiglia, bottiglie, rotolo, rotoli, panetto, panetti, cubetto, cubetti, tavoletta, tavolette, vaschetta, vaschette',
@@ -370,6 +372,10 @@ const AFTER = new RegExp(
 );
 /** "¾ cup + 6 tablespoons of fried onion", "1 cup plus 2 tbsp milk": two amounts of one thing. */
 const PLUS = new RegExp(String.raw`^\s*(?:\+|plus|più|más)\s*(${NUMBER})\s*(${MEASURE})${END}\s*`, 'iu');
+/** "270 ml / 1¼ cups coconut milk": the same amount once more, for another country. */
+const AGAIN = new RegExp(String.raw`^\s*[/|]\s*(?:${NUMBER})\s*-?\s*(?:${MEASURE})${END}\s*(?:${PARTICLE}(?:\s+|(?<=['’])))?`, 'iu');
+/** "geräucherter, durchwachsener Speck": two adjectives before their noun, not a name and its cut. */
+const TWO_ADJECTIVES = /^(\p{Ll}{3,}(?:er|es|en|e)),\s+(?=(?:\p{Ll}{3,}(?:er|es|en|e)\s+)+\p{Lu}\p{Ll})/u;
 /** Names that open with what is a measure anywhere else. */
 const NOT_A_MEASURE =
   /^(?:bouquet garni|pa(?:c)?k[- ](?:choi|choy|soi)|bak[- ]choi|rib[- ]?eye|strip (?:loin|steak)|côtes? (?:de |d['’])(?:porc|bœuf|boeuf|veau|agneau)|kostk\p{L}+ rosołow|head cheese|lady ?finger)/iu;
@@ -412,6 +418,7 @@ function justTheName(text: string): string {
     .replace(ALTERNATIVE, '')
     .replace(SIZE_OF_ONE, '')
     .replace(CUT, '')
+    .replace(TWO_ADJECTIVES, '$1 ')
     .split(/[,;(–—]|\s-\s/)[0]
     .replace(HOW, '')
     .trim();
@@ -425,7 +432,7 @@ function justTheName(text: string): string {
 
 /** A name from the AI, without what it should have left behind. */
 export function tidyName(raw: string): string {
-  let name = tidyLine(raw).slice(0, 120);
+  let name = tidyLine(raw).slice(0, 120).replace(TWO_ADJECTIVES, '$1 ');
   // Given back whole, amount and all.
   if (/^[\d¼-¾⅐-⅞]/u.test(name)) name = readLine(name).name;
   name = name.replace(HOW, '').trim() || name;
@@ -435,7 +442,10 @@ export function tidyName(raw: string): string {
 }
 
 export function readLine(raw: string): Reading {
-  const text = tidyLine(raw).replace(/^[^\d:()]{3,40}:\s+(?=[\d¼-¾⅐-⅞])/u, '');
+  const text = tidyLine(raw)
+    .replace(/^[^\d:()]{3,40}:\s+(?=[\d¼-¾⅐-⅞])/u, '')
+    // "Optional – 1 small onion"
+    .replace(/^(?:optional(?:ly)?|eventuell|facultatif|opcional(?:mente)?|facoltativ[oi]|optioneel|eventueel|opcjonalnie)\s*[:–—-]\s+(?=[\p{L}\d])/iu, '');
   const none: Reading = { text, amount: null, measure: null, word: '', name: justTheName(text) || text };
 
   const little = A_LITTLE.exec(text);
@@ -451,7 +461,7 @@ export function readLine(raw: string): Reading {
     const word = unit?.[1] ?? '';
     let amount = parseAmount(lead[1], word);
     let measure = MEASURES.get(measureKey(word)) ?? null;
-    let left = rest.slice(unit?.[0].length ?? 0);
+    let left = rest.slice(unit?.[0].length ?? 0).replace(unit ? AGAIN : /^$/, '');
     const more = unit && PLUS.exec(left);
     if (more) {
       left = left.slice(more[0].length);

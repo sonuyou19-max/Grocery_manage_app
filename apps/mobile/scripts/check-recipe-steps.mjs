@@ -78,7 +78,7 @@ part('how long, in seven languages');
 
 /* ----------------------------------------------- good answers get through */
 
-const wrongIn = (r, now, lang) => r.was.flatMap((was, i) => S.stepFaults(was, now[i], r.names, r.was.slice(0, i), lang).map((f) => `${i + 1}: ${f}`));
+const wrongIn = (r, now, lang) => r.was.flatMap((was, i) => S.stepFaults(was, now[i], r.names, r.was.slice(0, i), lang, r.was.slice(i + 1)).map((f) => `${i + 1}: ${f}`));
 for (const [lang, r] of Object.entries(COOKED)) {
   same(`${lang}: the language is seen`, S.languageOf(r.was.join('\n')), lang);
   same(`${lang}: a good answer has no faults`, wrongIn(r, r.now, lang), []);
@@ -157,7 +157,117 @@ const PASSES = [
   ['Leave for ½ hour.', 'Rest for 30 minutes.', ['Flour']],
 ];
 for (const [was, now, names] of PASSES) same(`"${now}" is fine for "${was}"`, S.stepFaults(was, now, names, [], 'en'), []);
-part(`${refused + REFUSED.length} wrong answers refused`);
+/** Said in other words, and refused by mistake once: seen with real pages in seven languages. */
+const FINE = [
+  // Short already, so hardly any shorter: that is no fault.
+  ['en', 'Peel the squash, halve it, scoop out the seeds and cut the flesh into cubes of about 2 cm. Toss the cubes with the oil, the salt and the chilli flakes in a big roasting tin.', 'Peel and halve the squash, scoop out the seeds and cut the flesh into cubes of about 2 cm. Toss with the oil, salt and chilli flakes in a big roasting tin.', ['squash', 'oil', 'salt', 'chilli flakes']],
+  // "with 2" is not gas mark 2.
+  ['en', 'Pull the lamb apart with 2 forks.', 'Pull the lamb apart with two forks.', ['lamb shoulder']],
+  // On high is high heat, and a lid that is off is uncovered.
+  ['en', 'Set the pan over high heat and sear the lamb.', 'Sear the lamb on high.', ['lamb shoulder']],
+  ['en', 'Take the lid off and simmer for 20 minutes.', 'Simmer uncovered for 20 minutes.', ['lamb shoulder']],
+  // Words out of a name that say nothing by themselves.
+  ['en', 'Get all of it ready. Brown the lamb. For other cooking methods see below.', 'Brown the lamb.', ['lamb shoulder', 'all-purpose flour', 'brown sugar', 'cooking salt']],
+  ['en', 'Don’t forget to scrape the bottom of the pan.', 'Scrape the bottom of the pan.', ['lamb shoulder']],
+  ['de', 'Vergiss nicht, den Topfboden abzukratzen.', 'Den Topfboden abkratzen.', ['Lammschulter']],
+  ['fr', 'N’oubliez pas de racler le fond de la casserole.', 'Raclez bien la casserole.', ['agneau']],
+  ['nl', 'Vergeet niet om de bodem los te roeren.', 'Roer de bodem los.', ['lamsvlees']],
+  ['pl', 'Nie zapomnij zeskrobać spodu garnka.', 'Zeskrob spód garnka.', ['jagnięcina']],
+  // A verb that is an ingredient.
+  ['de', 'Die Lammschulter mit Salz und Pfeffer einreiben.', 'Die Lammschulter salzen und pfeffern.', ['Lammschulter', 'Salz', 'Pfeffer']],
+  ['fr', 'Assaisonner l’agneau avec le sel et le poivre.', 'Saler et poivrer l’agneau.', ['agneau', 'sel', 'poivre']],
+  ['it', 'Condite l’agnello con sale e pepe.', 'Salate e pepate l’agnello.', ['agnello', 'sale', 'pepe']],
+  ['es', 'Sazona el cordero con sal y pimienta.', 'Salpimienta el cordero.', ['cordero', 'sal', 'pimienta']],
+  ['pl', 'Dopraw jagnięcinę solą i pieprzem.', 'Posól i popieprz jagnięcinę.', ['jagnięcina', 'sól', 'pieprz']],
+  // The end of a long name, in the plural.
+  ['de', 'Die Putenschnitzel flach klopfen und die Kalbsrouladen aufrollen.', 'Putenschnitzel flach klopfen, Rouladen aufrollen.', ['Putenschnitzel', 'Kalbsroulade']],
+  // The oven is no four, patience no ten, and generous is not pink.
+  ['fr', 'Remettre dans le four chaud pendant 12 minutes.', 'Enfourner au four 12 minutes de plus.', ['agneau']],
+  ['fr', 'Enfourner pendant 12 minutes.', 'Mettre au four 12 minutes.', ['agneau']],
+  ['es', 'La paciencia es importante: remueve despacio.', 'Ten paciencia y remueve despacio.', ['cordero']],
+  ['es', 'Añade una cantidad generosa de comino.', 'Añade el comino.', ['comino']],
+  // The bottom of the pan is no broth, and stirring is no honey.
+  ['es', 'Cubre la sartén con el aceite.', 'Cubre el fondo de la sartén con aceite.', ['aceite']],
+  ['pl', 'Wymieszać wszystko i uformować kulki.', 'Mieszaj, potem formuj kulki.', ['jagnięcina']],
+  ['pl', 'Wyrobić ciasto z mąki i wody.', 'Wyrób gładką masę z mąki i wody.', ['mąka', 'masło']],
+  ['es', 'Añade el comino y los ajos picados.', 'Añade el comino y el ajo picado.', ['comino', 'dientes de ajo']],
+  // What the ingredient is for is not what it is.
+  ['it', 'Per i cannelloni al ragù, lavate gli spinaci.', 'Lavate gli spinaci.', ['spinaci', 'sfoglia fresca per cannelloni']],
+  ['de', 'Für die Lammschulter die Gewürze im Mörser zerstoßen.', 'Gewürze im Mörser zerstoßen.', ['Lammschulter']],
+  ['de', 'Den Topf unter Rühren erhitzen.', 'Den Topf erhitzen, dabei rühren, bis der Alkohol verflogen ist.', ['Lammschulter']],
+  // The author's typo, set right.
+  ['nl', 'Voeg de gesneden pastinnaak toe.', 'Voeg de pastinaak toe.', ['pastinaak']],
+  ['es', 'Déjalo a temperatura media durante hora y media.', 'Cocina a fuego medio una hora y media.', ['cordero']],
+  ['es', 'Remueve unos 3 minutitos.', 'Remueve unos 3 minutos.', ['cordero']],
+  ['de', 'Bei leicht geöffnetem Deckel 40 Minuten köcheln.', 'Mit leicht offenem Deckel 40 Minuten köcheln.', ['Lammschulter']],
+  // Praise for the dish names the dish, not the leek.
+  ['de', 'Cremig und herrlich wärmend. Diese Lauchsuppe schmeckt an kalten Tagen.', '', ['Lauch']],
+];
+FINE.push(
+  ['en', 'Pour 1.5 litres of cold water over the beans.', 'Pour 1.5 litres of cold water over the beans.', ['beans']],
+  ['en', 'Boil 4 beetroots in water.', 'Boil the beetroots in water.', ['beetroots']],
+  ['fr', 'Saler, poivrer', 'Sale et poivre.', ['sel', 'poivre']],
+  ['it', 'Salate e pepate la zucca.', 'Sala e pepa la zucca.', ['sale', 'pepe', 'zucca']],
+  ['en', 'Add 1/3 of the squash and brown it all over.', 'Add a third of the squash and brown it all over.', ['squash']],
+  ['de', 'Den Fond auf ein Drittel einkochen lassen.', 'Fond auf ein Drittel einkochen.', ['Pilzfond']],
+  ['en', 'Put it in a preheated oven at 170°C for 25 minutes.', 'Bake in the hot oven at 170°C for 25 minutes.', ['lamb shoulder']],
+);
+for (const [lang, was, now, names] of FINE) same(`${lang}: "${now || 'nothing'}" is fine for "${was}"`, S.stepFaults(was, now, names, [], lang), []);
+/** The same rules, where there is something wrong. */
+const NOT_FINE = [
+  // Water is not on the list, so how much of it stands nowhere else.
+  ['en', 'Pour 1.5 litres of cold water over the beans and bring to the boil.', 'Pour cold water over the beans and bring to the boil.', ['beans']],
+  ['de', 'Die Linsen mit 1 Liter Wasser auffüllen und kochen.', 'Die Linsen auffüllen und kochen.', ['Linsen']],
+  ['fr', 'Verser 50 cl d’eau sur les lentilles.', 'Verser l’eau sur les lentilles.', ['lentilles']],
+  ['es', 'Añade 2 vasos de agua a la calabaza.', 'Añade agua a la calabaza.', ['calabaza']],
+  ['it', 'Versa 300 ml di acqua sulla zucca.', 'Versa l’acqua sulla zucca.', ['zucca']],
+  ['nl', 'Zet de bonen op met 2 liter water.', 'Zet de bonen op met water.', ['bonen']],
+  ['pl', 'Zalej soczewicę 2 szklankami wody.', 'Zalej soczewicę wodą.', ['soczewica']],
+  ['de', 'Den Fond um ein Drittel einkochen.', 'Den Fond auf ein Drittel einkochen.', ['Pilzfond']],
+  ['de', 'Die Hitze 2/3 zurückdrehen.', 'Die Hitze auf 2/3 zurückdrehen.', ['Linsen']],
+  ['en', 'Boil the stock down to a third.', 'Boil the stock down by a third.', ['stock']],
+  ['fr', "Laisser réduire d'un tiers.", 'Laisser réduire au tiers.', ['fond']],
+  ['es', 'Deja reducir un tercio.', 'Deja reducir a un tercio.', ['caldo']],
+  ['fr', 'Enfourner à four chaud à 170°C pour 25 minutes', 'Enfourner à 170°C pendant 25 minutes.', ['agneau']],
+  ['de', 'Im vorgeheizten Ofen bei 160 Grad 30 Minuten backen.', 'Im Ofen bei 160 Grad 30 Minuten backen.', ['Lammschulter']],
+  ['en', 'Bake at gas mark 4.', 'Bake at gas mark 6.', ['lamb shoulder']],
+  ['fr', 'Cuire au four th. 6 pendant 12 minutes.', 'Cuire au four th. 8 pendant 12 minutes.', ['agneau']],
+  ['en', 'Set the pan over low heat.', 'Set the pan on high.', ['lamb shoulder']],
+  ['en', 'Cover and simmer for 20 minutes.', 'Take off the lid and simmer for 20 minutes.', ['lamb shoulder']],
+  ['de', 'Die Lammschulter abspülen.', 'Die Lammschulter abspülen und salzen.', ['Lammschulter']],
+  ['es', 'Hornea hasta que el cordero no esté rosa.', 'Hornea el cordero.', ['cordero']],
+  ['es', 'Añade cuatro hojas.', 'Añade cinco hojas.', ['cordero']],
+  ['fr', 'Ne remuez pas la sauce.', 'Remuez la sauce.', ['agneau']],
+  ['de', 'Bei schwacher bis mittlerer Hitze schmoren.', 'Bei mittlerer Hitze schmoren.', ['Lammschulter']],
+  ['pl', 'Dodaj mąkę i wymieszaj.', 'Dodaj mąkę i masło, wymieszaj.', ['mąka']],
+  ['it', 'Scaldate la padella.', 'Scaldate il brodo nella padella.', ['agnello']],
+  ['es', 'Cocina hora y media.', 'Cocina media hora.', ['cordero']],
+  ['de', 'Die Pfanne erhitzen.', 'Rapsöl in der Pfanne erhitzen.', ['Lammschulter']],
+  ['de', 'Die Pfanne erhitzen und die Lammschulter anbraten.', 'Die Pfanne erhitzen und anbraten.', ['Lammschulter']],
+  ['en', 'Stir in the brown sugar.', 'Stir it all.', ['brown sugar']],
+  ['en', 'Rub the lamb with the spices and leave it for a while.', 'Rub the lamb. '.repeat(24), ['lamb shoulder']],
+];
+for (const [lang, was, now, names] of NOT_FINE) say(S.stepFaults(was, now, names, [], lang).length > 0, `${lang}: "${now.slice(0, 60)}" must be refused for "${was}"`);
+// One ingredient at two places: which amount goes where has to stay.
+const POURED = [
+  ['en', 'Pour in 200 ml of the stock and simmer.', 'Pour in the stock and simmer.', 'Pour in 200 ml stock and simmer.', 'Add 1 litre stock and the lentils.', ['vegetable stock', 'red lentils']],
+  ['en', 'Whisk 2 tbsp flour into the butter.', 'Whisk the flour into the butter.', 'Whisk half of the flour into the butter.', 'Dust the fish with the remaining flour.', ['plain flour', 'butter', 'cod']],
+  ['en', 'Sprinkle 2 tbsp flour over the lamb.', 'Sprinkle the flour over the lamb.', 'Sprinkle 2 tbsp flour over the lamb.', 'Stir in the remaining 2 tbsp flour and 300 ml lamb stock.', ['lamb', 'plain flour', 'lamb stock']],
+  ['de', 'Mit 150 ml Fond ablöschen und einkochen.', 'Mit dem Fond ablöschen und einkochen.', 'Mit 150 ml Fond ablöschen, einkochen.', 'Mit 750 ml Fond auffüllen.', ['Pilzfond']],
+  ['fr', 'Verser 10 cl de lait sur la farine.', 'Verser le lait sur la farine.', 'Verser 10 cl de lait sur la farine.', 'Ajouter le reste du lait.', ['lait', 'farine']],
+  ['es', 'Sofríe la calabaza en 2 cucharadas de aceite.', 'Sofríe la calabaza en el aceite.', 'Sofríe la calabaza en 2 cucharadas de aceite.', 'Aliña con 1 cucharada de aceite.', ['aceite de oliva', 'calabaza']],
+  ['it', 'Unisci 50 g di zucchero ai tuorli.', 'Unisci lo zucchero ai tuorli.', 'Unisci metà dello zucchero ai tuorli.', 'Monta gli albumi con lo zucchero rimanente, poi altri 50 g di zucchero.', ['zucchero']],
+  ['nl', 'Roer 100 ml room door de saus.', 'Roer de room door de saus.', 'Roer 100 ml room door de saus.', 'Klop de rest van de room stijf.', ['slagroom']],
+  ['pl', 'Wlać 100 ml mleka do mąki.', 'Wlej mleko do mąki.', 'Wlej 100 ml mleka do mąki.', 'Dolać resztę mleka.', ['mleko', 'mąka']],
+];
+for (const [lang, was, bad, good, later, names] of POURED) {
+  say(S.stepFaults(was, bad, names, [], lang, [later]).length > 0, `${lang}: "${bad}" must be refused: some goes in later`);
+  same(`${lang}: "${good}" says how much`, S.stepFaults(was, good, names, [], lang, [later]), []);
+  same(`${lang}: "${bad}" is fine where all of it goes in`, S.stepFaults(was, bad, names, [], lang, []), []);
+}
+same('the AI is told which amounts stay', S.amountsToKeep('Mit 150 ml Fond ablöschen. 2 EL Mehl und 1 Liter Wasser zugeben.', ['Pilzfond', 'Mehl'], [], ['Mit 750 ml Fond auffüllen.'], 'de'), ['1 Liter Wasser', '150 ml Fond ablöschen']);
+same('...and none where the app shows them all', S.amountsToKeep('Mit 150 ml Fond ablöschen. 2 EL Mehl zugeben.', ['Pilzfond', 'Mehl'], [], [], 'de'), []);
+part(`${refused + REFUSED.length + NOT_FINE.length + POURED.length} wrong answers refused, ${FINE.length + PASSES.length} right ones that look wrong let through`);
 
 /* ----------------------------------------------------- cutting a wall */
 
@@ -166,6 +276,11 @@ const cut = S.cutLong([wall]);
 say(cut.length >= 3 && cut.every((c) => c.length < 330), 'a wall of text becomes steps', cut.map((c) => c.length).join(', '));
 same('and not a word is lost', cut.join(' '), wall);
 same('a short step is left alone', S.cutLong(['Mix. Bake. Eat.']), ['Mix. Bake. Eat.']);
+const oven = 'Den Teig gut durchkneten und zugedeckt gehen lassen, bis er doppelt so groß ist. Danach auf der bemehlten Fläche rund formen und auf das Blech legen. Mit Wasser bestreichen, mit Mohn bestreuen und mit dem Messer kreuzweise einschneiden. Im heißen Ofen bei 200 Grad auf der 1. Schiene von unten backen. Auf einem Gitter abkühlen lassen und erst dann anschneiden.';
+say(S.cutLong([oven]).every((c) => !/ 1\.$/.test(c)) && S.cutLong([oven]).length > 1, '"the 1. shelf" stays in one step', S.cutLong([oven]).join(' | '));
+same('numbers inside one long line start a step', S.cutLong(['Grate the beetroot. 2. Add the egg and the flour. 3. Fry in the oil.']), ['Grate the beetroot.', 'Add the egg and the flour.', 'Fry in the oil.']);
+same('...and with the first one', S.cutLong(['1. Grate the beetroot. 2. Add the egg.']), ['Grate the beetroot.', 'Add the egg.']);
+same('...but not one that counts something', S.cutLong(['Cut each one into 2. Fry them.']), ['Cut each one into 2. Fry them.']);
 
 /* ------------------------------------------- finding them on a page */
 

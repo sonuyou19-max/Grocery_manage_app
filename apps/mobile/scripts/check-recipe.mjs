@@ -456,6 +456,12 @@ assert('a short accidental prefix does not ground a word', !groundedIn('oil', 'o
 check('a plus sign joins two amounts', line.readLine('¾ cup + 6 tablespoons of fried onion, for garnishing').name, 'fried onion');
 check('and they add up', line.quantityOf(line.readLine('1 cup plus 2 tablespoons milk')), { quantity: 270, unit: 'ml' });
 check('grams too', line.quantityOf(line.readLine('200 g + 50 g butter')), { quantity: 250, unit: 'g' });
+check('the same amount said twice, for another country', ['350 ml / 1.5 cups oat milk', '1.5 kg / 3.3lb pumpkin, cubed', '40g / 1.5 oz of raisins'].map((l) => line.readLine(l).name), ['oat milk', 'pumpkin', 'raisins']);
+check('...and a slash inside a name stays', line.readLine('2 tbsp spring onion / scallion').name, 'spring onion / scallion');
+check('"1count" is one of it', [line.readLine('1count Calabaza').name, line.quantityOf(line.readLine('3count Higos'))], ['Calabaza', { quantity: 3, unit: 'pcs' }]);
+check('two adjectives before their noun', [line.readLine('80 g gerösteter, gesalzener Mais').name, line.tidyName('gerösteter, gesalzener Mais')], ['gerösteter gesalzener Mais', 'gerösteter gesalzener Mais']);
+check('...and a cut behind it is still cut off', line.readLine('2 Kürbisse, geschält').name, 'Kürbisse');
+check('optional, and then what', ['opcjonalnie – 1 mała dynia', 'Optional: 1 pumpkin'].map((l) => line.readLine(l).name), ['dynia', 'pumpkin']);
 check('grams and a spoon do not', line.quantityOf(line.readLine('150 g + 1 EL Zucker')), { quantity: 150, unit: 'g' });
 
 // Polish bends the word after an amount. Its ending may be put back; the word may not change.
@@ -728,6 +734,11 @@ assert('bulleted sub-headings are excluded', !lines.some((l) => l.endsWith(':'))
 // Conservative on purpose: prose is left to the model rather than mangled.
 check('prose returns null so the raw text is used', ingredientLinesFromText('Just some words about a dish.'), null);
 check('one stray dash is not a list', ingredientLinesFromText('a line\n- only one\nmore prose'), null);
+// The menu of a big recipe site is a list under "Ingredients" too.
+const menu = ['Składniki', '• Dynia', '• Kasze', '• Ryby', '• Owoce', '• Grzyby', '', 'Zupa z dyni', 'Składniki', '', 'ok. 6 sztuk', '', '1 kg dyni', '', '2 łyżki oleju', '', '1/2 l bulionu', '', 'sól', '', 'Przygotowanie', '', 'Dynię pokroić i ugotować w bulionie.'].join('\n');
+check('a menu is not the ingredients', ingredientLinesFromText(menu), ['1 kg dyni', '2 łyżki oleju', '1/2 l bulionu', 'sól']);
+const tags = ['Składniki na zupę:', '', '• 1 kg dyni', '', '• 2 łyżki oleju', '', '• 1/2 l bulionu', '', '• sól', '', 'Dynię obrać i pokroić w kostkę. Gotować w bulionie do miękkości, a potem wszystko dokładnie zmiksować.', '', '14', '', 'Przeglądaj wpisy:', '', '• biały mak', '• rodzynki', '• figi'].join('\n');
+check('the tags of the page neither', ingredientLinesFromText(tags), ['1 kg dyni', '2 łyżki oleju', '1/2 l bulionu', 'sól']);
 // A pasted recipe says its name and its servings above the list, and only the list was sent.
 check('the heading of a pasted recipe is kept', page.headingOf('Kartoffelsuppe\n\nFür 4 Portionen\n- 1 kg Kartoffeln\n- Salz'), 'Kartoffelsuppe | Für 4 Portionen');
 check('...and there may be none', page.headingOf('- 1 kg Kartoffeln'), '');
